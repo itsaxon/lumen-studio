@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Lumen Studio</title>
+  <defs>
+    <linearGradient id="lumen-g" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="50%" stop-color="#c4b5fd"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#09090b"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="url(#lumen-g)" stroke-opacity="0.28" stroke-width="1.5"/>
+  <path d="M32 12C33.2 24.4 39.6 30.8 52 32C39.6 33.2 33.2 39.6 32 52C30.8 39.6 24.4 33.2 12 32C24.4 30.8 30.8 24.4 32 12Z" fill="url(#lumen-g)"/>
+</svg>

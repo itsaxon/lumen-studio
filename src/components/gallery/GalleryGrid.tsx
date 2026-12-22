@@ -1,0 +1,230 @@
+import { ArrowUpRight, Sparkles, Trash2 } from "lucide-react";
+import { motion } from "motion/react";
+import { GalleryCard } from "@/components/gallery/GalleryCard";
+import { Button } from "@/components/ui/button";
+import { cn, formatModelDisplayName } from "@/lib/utils";
+import { IS_SHOWCASE_MODE } from "@/services/api";
+import { useStudioStore } from "@/store/useStudioStore";
+import type { GalleryItem, GenerationTask } from "@/types";
+
+interface GalleryGridProps {
+  items: GalleryItem[];
+  activeTasks: GenerationTask[];
+  modelOptions: string[];
+  isLoading: boolean;
+  onOpenItem: (id: string) => void;
+  onToggleFavorite: (item: GalleryItem) => void;
+  onRestore: (item: GalleryItem) => void;
+  onDeleteForever: (item: GalleryItem) => void;
+  onEmptyTrash: () => void;
+}
+
+export function GalleryGrid({
+  items,
+  activeTasks,
+  modelOptions,
+  isLoading,
+  onOpenItem,
+  onToggleFavorite,
+  onRestore,
+  onDeleteForever,
+  onEmptyTrash,
+}: GalleryGridProps) {
+  const { activeView, filterModel, setFilterModel, setTasksDrawerOpen } = useStudioStore();
+
+  const showActiveCards =
+    !IS_SHOWCASE_MODE &&
+    activeView !== "trash" &&
+    activeView !== "favorites" &&
+    activeTasks.length > 0;
+
+  return (
+    <section
+      id="lumen-gallery"
+      className={cn(
+        "mx-auto w-full max-w-[1680px] px-4 sm:px-6",
+        IS_SHOWCASE_MODE ? "pt-6 pb-20" : "pt-22 pb-52",
+      )}
+    >
+      {/* Showcase Model Filter Strip (exact match to 05) */}
+      {IS_SHOWCASE_MODE && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setFilterModel("all")}
+              className={cn(
+                "h-7.5 rounded-full px-3.5 text-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                filterModel === "all"
+                  ? "bg-[#DADADB] font-semibold text-[#080808]"
+                  : "frost-pill text-foreground/75",
+              )}
+            >
+              全部模型
+            </button>
+            {modelOptions.slice(0, 6).map((m) => {
+              const active = filterModel === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setFilterModel(active ? "all" : m)}
+                  className={cn(
+                    "h-7.5 rounded-full px-3.5 font-mono text-[11px] tracking-[0.04em] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "bg-[#DADADB] font-semibold text-[#080808]"
+                      : "frost-pill text-foreground/75",
+                  )}
+                >
+                  {formatModelDisplayName(m)}
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-xs text-muted-foreground">
+            悬停显示模型 · 点击检视无损原画（共 {items.length} 件）
+          </span>
+        </div>
+      )}
+
+      {/* Trash Action Bar */}
+      {activeView === "trash" && !IS_SHOWCASE_MODE && (
+        <div className="frost-bar mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+          <span className="text-xs text-muted-foreground">
+            回收站中的作品可随时恢复，清空后将从本地磁盘永久移除。
+          </span>
+          {items.length > 0 && (
+            <Button variant="danger" size="sm" onClick={onEmptyTrash}>
+              <Trash2 className="h-3.5 w-3.5" />
+              清空回收站
+            </Button>
+          )}
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="mb-4 break-inside-avoid overflow-hidden rounded-[18px] border border-border bg-[#DADADB]/8 animate-pulse"
+              style={{ height: `${280 + (idx % 3) * 85}px` }}
+            />
+          ))}
+        </div>
+      ) : items.length === 0 && !showActiveCards ? (
+        <div className="flex min-h-[54vh] flex-col items-center justify-center px-6 text-center">
+          <div className="frost-pill mb-5 flex h-14 w-14 items-center justify-center rounded-2xl">
+            <Sparkles className="h-6 w-6 text-[#47C86D]" />
+          </div>
+          <h3 className="font-display text-2xl font-medium tracking-tight text-foreground">
+            {activeView === "trash"
+              ? "回收站是空的"
+              : IS_SHOWCASE_MODE
+                ? "展厅暂无作品"
+                : "画布静候光影"}
+          </h3>
+          <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+            {activeView === "trash"
+              ? "删除的作品会暂存在这里，支持一键恢复。"
+              : IS_SHOWCASE_MODE
+                ? "在本地创作并推送 ./gallery 目录后，作品将以无损原画呈现于此。"
+                : "在下方悬浮创作坞输入提示词，唤醒你的第一件原画作品。"}
+          </p>
+        </div>
+      ) : (
+        <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
+          {/* Signature Translucent Pearl-White Frosted Generating Card + Localized Green Core Orb */}
+          {showActiveCards &&
+            activeTasks.map((task) => {
+              const statusLabel =
+                task.status === "submitting"
+                  ? "提交中"
+                  : task.status === "downloading"
+                    ? "落盘中"
+                    : task.status === "polling"
+                      ? "生成中"
+                      : "排队中";
+
+              const specTag =
+                task.mediaType === "video"
+                  ? `${String(task.params?.resolution || "1080P").toUpperCase()} · ${
+                      Number(task.params?.duration) > 0 ? `${task.params.duration}S` : "AUTO"
+                    }`
+                  : String(task.params?.size || "2K").toUpperCase();
+
+              return (
+                <motion.div
+                  key={task.id}
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  onClick={() => setTasksDrawerOpen(true)}
+                  className="frost-gen-card relative mb-4 h-[312px] break-inside-avoid overflow-hidden rounded-[18px] p-4.5 cursor-pointer"
+                >
+                  {/* Localized Breathing #47C86D Green Focal Glow Orb (Reference Material Signature) */}
+                  <div
+                    aria-hidden="true"
+                    className="animate-orb-breathe pointer-events-none absolute -right-4 top-20 h-40 w-40 rounded-full"
+                    style={{
+                      background:
+                        "radial-gradient(circle, rgba(71,200,109,0.72) 0%, rgba(71,200,109,0.22) 48%, rgba(71,200,109,0) 76%)",
+                      filter: "blur(16px)",
+                    }}
+                  />
+
+                  <div className="relative z-10 flex h-full flex-col justify-between">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-[15px] font-semibold text-foreground">
+                          {statusLabel}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[10px] tracking-[0.06em] text-foreground/75">
+                          {formatModelDisplayName(task.model)} · {specTag}
+                        </div>
+                      </div>
+                      <ArrowUpRight className="h-4 w-4 text-foreground/80" />
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="font-brand text-[48px] font-light leading-none tracking-[-0.03em] text-foreground">
+                        {Math.round(task.progress)}%
+                      </span>
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#47C86D]/75 bg-[#47C86D]/30 shadow-[0_0_24px_rgba(71,200,109,0.4)]">
+                        <span className="h-2 w-2 rounded-full bg-[#080808]" />
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <p className="line-clamp-2 text-xs leading-relaxed text-foreground/85">
+                        {task.prompt}
+                      </p>
+                      <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#DADADB]/24">
+                        <motion.div
+                          className="h-full rounded-full bg-[#47C86D]"
+                          initial={{ width: "8%" }}
+                          animate={{ width: `${Math.max(10, task.progress)}%` }}
+                          transition={{ duration: 0.5, ease: "easeOut" }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+
+          {/* Saved Gallery Works */}
+          {items.map((item) => (
+            <GalleryCard
+              key={item.id}
+              item={item}
+              onOpen={onOpenItem}
+              onToggleFavorite={onToggleFavorite}
+              onRestore={onRestore}
+              onDeleteForever={onDeleteForever}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

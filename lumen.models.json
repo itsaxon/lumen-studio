@@ -1,0 +1,4 @@
+{
+  "$comment": "Optional user model overrides/additions for Lumen Studio. Entries with an existing `provider`+`id` override built-in definitions; new entries are appended to the model selector.",
+  "models": []
+}

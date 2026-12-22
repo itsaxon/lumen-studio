@@ -1,0 +1,41 @@
+{
+  "id": "rm-16-1",
+  "mediaType": "image",
+  "mode": "text-to-image",
+  "provider": "volcengine-ark",
+  "model": "doubao-seedream-5-0-pro-260628",
+  "modelName": "Seedream 5.0 Pro",
+  "prompt": "Ultra-photorealistic fashion editorial of a clearly adult young woman, youthful fresh appearance, Korean idol-like facial features, smooth V-line oval face, refined jawline and chin, ultra-white cold-toned porcelain skin with a translucent dewy sheen, realistic visible pores and subtle natural texture. Narrow, elongated, slightly-tipsy fox eyes with softly upturned outer corners, hazy dreamy gaze, curled eyelashes, delicate youthful features. Douyin/Ulzzang soft-glam makeup with luminous complexion, subtle contour, high-set pink Igari blush across cheekbones and under-eyes, soft eye shimmer, natural brows, glossy pink gradient/ombre lips.\n\nShoulder-length ash-blonde/light ash-brown wavy hair, loose messy-chic volume, wispy see-through bangs, individual strands naturally separated and gently blown by wind, realistic texture and movement.\n\nWearing an elegant pastel-pink off-shoulder sabrina dress with layered ruffles, lightweight translucent organza/tulle fabric, realistic fine fibers, natural folds and wrinkles, dramatically flowing and billowing in the breeze. Subtle white inner layer visible beneath the translucent pink fabric.\nThe skirt is highly voluminous but remains airy and weightless, with individual petal layers clearly separated and visible. A subtle white inner layer is visible between the translucent pink petals, creating depth and a soft luminous effect. The outer petals extend outward and upward naturally as if gently caught by a breeze, producing dynamic flowing movement while maintaining the recognizable flower-petal shape.\n\nThe petal edges are delicate, slightly wavy and organically curved rather than perfectly symmetrical or geometric. Fine translucent fabric fibers, subtle wrinkles, realistic folds, soft overlapping shadows, and physically accurate fabric movement make every petal look like real lightweight couture fabric. The overall silhouette resembles an enormous blooming pastel-pink flower surrounding the lower body, elegant, whimsical, ethereal, sophisticated, and couture-fashion inspired — never resembling a conventional layered skirt or tutu.\nLarge dangling cluster-petal/pearl earrings, two thin layered bracelets on left wrist including a tiny black ribbon detail, delicate ring on left index finger.\n\nGRACEFUL OVER-THE-SHOULDER POSE: body slightly turned away, looking back naturally over the left shoulder toward camera, upper back and shoulders exposed, right shoulder uncovered, left arm relaxed naturally in front of the dress, fingers softly curved, believable body weight and anatomy, elegant spontaneous movement rather than mannequin-like posing.\n\nEye-level camera, medium-full fashion shot from head to mid-thigh/above knees, 85mm full-frame portrait lens aesthetic, shallow natural depth of field, sharp eyes, realistic optical perspective, high-resolution 8K photographic detail.\n\nExtremely bright high-key diffused studio lighting, soft even illumination, luminous highlights, minimal harsh shadows, ethereal magical atmosphere while preserving realistic skin dimension; the ultra-white porcelain skin keeps its cool tone and visible pore texture even in this high-key light, never clipped into flat featureless white. Clean seamless solid-white background transitioning naturally into a dreamy wildflower meadow filled with pastel-pink and pale-yellow flowers, slender green stems reaching thigh height, realistic botanical detail, natural depth and subtle foreground blur.\n\nPHOTOREALISM LOCK: real human photography, natural anatomy, realistic hands/fingers, skin pores, individual hair strands, physically accurate translucent fabric, realistic jewelry reflections, authentic camera optics, HDR, premium luxury fashion photography, natural colors.\n\nANTI-OLD / ANTI-CARTOON: youthful adult 20–26, fresh facial structure, firm natural skin, no wrinkles, no crow's feet, no sagging, no mature/middle-aged/elderly appearance. NO cartoon, anime, illustration, painting, CGI, 3D render, doll face, plastic/waxy skin, excessive beauty filter, fake hair, distorted anatomy, deformed hands, extra fingers, stiff pose, dead expression, harsh shadows, oversaturation, uncanny valley.",
+  "params": {
+    "Model": "SEEDREAM 5.0 PRO"
+  },
+  "createdAt": "2026-12-05T10:16:30.000Z",
+  "filePath": "public/2026-12/rm-16-1.jpg",
+  "thumbPath": "public/2026-12/rm-16-1.thumb.webp",
+  "fileSize": 935658,
+  "width": 1584,
+  "height": 2816,
+  "favorite": false,
+  "isPrivate": false,
+  "trashed": false,
+  "albums": [
+    "REAL MEDIA"
+  ],
+  "tags": [
+    "Portrait"
+  ],
+  "batchId": "rm-work-16",
+  "rawRequest": {
+    "source": "real-media",
+    "workId": "16",
+    "title": "Work 16"
+  },
+  "rawResponse": {
+    "source": null,
+    "shotCount": 1,
+    "shotIndex": 1,
+    "originalImage": "media/prompt/images/work-16.jpg",
+    "originalWidth": 1584,
+    "originalHeight": 2816
+  }
+}

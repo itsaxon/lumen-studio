@@ -1,0 +1,622 @@
+import type {
+  GenerationMode,
+  GenerationTask,
+  ModelConfig,
+  ProviderId,
+  ReferenceAsset,
+  UsageInfo,
+} from "@/types";
+
+export interface GeneratedMediaOutput {
+  sourceUrl?: string;
+  sourceBase64?: string;
+  sourceMimeType?: string;
+  seed?: number;
+}
+
+export type SubmitResult =
+  | {
+      kind: "immediate";
+      outputs: GeneratedMediaOutput[];
+      usage?: UsageInfo;
+      rawRequest: Record<string, unknown>;
+      rawResponse: Record<string, unknown>;
+    }
+  | {
+      kind: "async";
+      remoteTaskId: string;
+      rawRequest: Record<string, unknown>;
+      rawResponse: Record<string, unknown>;
+    };
+
+export interface PollResult {
+  status: "pending" | "running" | "succeeded" | "failed";
+  remoteStatus: string;
+  progress: number;
+  outputs?: GeneratedMediaOutput[];
+  usage?: UsageInfo;
+  error?: string;
+  rawResponse: Record<string, unknown>;
+}
+
+function cleanParams(params: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null || v === "") continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+async function resolveAssetToDataUrl(ref: ReferenceAsset): Promise<string> {
+  if (
+    ref.url.startsWith("data:") ||
+    ref.url.startsWith("http://") ||
+    ref.url.startsWith("https://")
+  ) {
+    return ref.url;
+  }
+  // Relative gallery path -> fetch locally and convert to data URL for upstream API
+  const url = ref.url.startsWith("/") ? ref.url : `/gallery/${ref.url}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`Failed to load reference image: ${ref.name}`);
+  const blob = await resp.blob();
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Failed to encode reference image"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function extractApiError(data: Record<string, unknown>, status: number): string {
+  const err = data.error as Record<string, unknown> | string | undefined;
+  if (typeof err === "string" && err) return `${status}: ${err}`;
+  if (err && typeof err === "object") {
+    const msg = err.message || err.code || JSON.stringify(err);
+    return `${status}: ${String(msg)}`;
+  }
+  if (typeof data.message === "string" && data.message) {
+    const code = typeof data.code === "string" ? `[${data.code}] ` : "";
+    return `${status}: ${code}${data.message}`;
+  }
+  return `HTTP ${status}`;
+}
+
+async function proxyFetchJson(
+  provider: ProviderId,
+  upstreamPath: string,
+  options: {
+    method?: "GET" | "POST" | "DELETE";
+    headers?: Record<string, string>;
+    body?: unknown;
+  } = {},
+): Promise<Record<string, unknown>> {
+  const pathClean = upstreamPath.startsWith("/") ? upstreamPath : `/${upstreamPath}`;
+  const resp = await fetch(`/api/proxy/${provider}${pathClean}`, {
+    method: options.method || "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  const text = await resp.text();
+  let json: Record<string, unknown> = {};
+  try {
+    json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    json = { rawText: text };
+  }
+
+  if (!resp.ok) {
+    throw new Error(extractApiError(json, resp.status));
+  }
+  return json;
+}
+
+export async function buildProviderRequest(
+  task: Pick<
+    GenerationTask,
+    "provider" | "model" | "mode" | "prompt" | "negativePrompt" | "params" | "references"
+  >,
+  modelConfig: ModelConfig,
+): Promise<{
+  endpoint: string;
+  headers?: Record<string, string>;
+  body: Record<string, unknown>;
+}> {
+  const params = cleanParams(task.params);
+  const refs = task.references ?? [];
+  const resolvedRefs = await Promise.all(
+    refs.map(async (r) => ({ ...r, url: await resolveAssetToDataUrl(r) })),
+  );
+
+  // 1. OpenAI (Images: /images/generations & JSON /images/edits)
+  if (task.provider === "openai") {
+    const isEdit = task.mode === "image-to-image" && resolvedRefs.length > 0;
+    const outputFormat = String(params.output_format || "png");
+    const body: Record<string, unknown> = {
+      model: task.model,
+      prompt: task.prompt,
+      size: params.size || "auto",
+      quality: params.quality || "high",
+      background: params.background || "auto",
+      output_format: outputFormat,
+      moderation: params.moderation || "auto",
+      n: Number(params.n) || 1,
+    };
+    if (params.complexity) body.complexity = params.complexity;
+    if ((outputFormat === "webp" || outputFormat === "jpeg") && params.output_compression) {
+      body.output_compression = Number(params.output_compression);
+    }
+
+    if (isEdit) {
+      const imageRefs = resolvedRefs.filter((r) => r.role !== "mask");
+      const maskRef = resolvedRefs.find((r) => r.role === "mask");
+      body.images = imageRefs.map((r) => ({ image_url: r.url }));
+      if (maskRef) {
+        body.mask = { image_url: maskRef.url };
+      }
+      return { endpoint: "/images/edits", body };
+    }
+    return { endpoint: "/images/generations", body };
+  }
+
+  // 2. Volcengine Ark (Seedream Images & Seedance Videos)
+  if (task.provider === "volcengine-ark") {
+    if (modelConfig.mediaType === "image") {
+      const body: Record<string, unknown> = {
+        model: task.model,
+        prompt: task.prompt,
+        size: params.size || "2K",
+        response_format: "url",
+        watermark: params.watermark ?? false,
+      };
+      if (params.output_format) body.output_format = params.output_format;
+      if (params.background && params.output_format !== "jpeg") {
+        body.background = params.background;
+      }
+      if (task.mode === "image-to-image" && resolvedRefs.length > 0) {
+        body.image =
+          resolvedRefs.length === 1 ? resolvedRefs[0]!.url : resolvedRefs.map((r) => r.url);
+      }
+      return { endpoint: modelConfig.endpoint || "/images/generations", body };
+    }
+
+    // Seedance Video (/contents/generations/tasks)
+    const content: Array<Record<string, unknown>> = [];
+    if (task.prompt.trim()) {
+      content.push({ type: "text", text: task.prompt.trim() });
+    }
+
+    if (task.mode === "image-to-video" && resolvedRefs.length > 0) {
+      const firstFrame = resolvedRefs.find((r) => r.role === "first_frame");
+      const lastFrame = resolvedRefs.find((r) => r.role === "last_frame");
+      const refImages = resolvedRefs.filter((r) => r.role === "reference");
+
+      if (firstFrame) {
+        content.push({
+          type: "image_url",
+          image_url: { url: firstFrame.url },
+          role: "first_frame",
+        });
+        if (lastFrame) {
+          content.push({
+            type: "image_url",
+            image_url: { url: lastFrame.url },
+            role: "last_frame",
+          });
+        }
+      } else if (refImages.length > 0) {
+        for (const img of refImages) {
+          content.push({
+            type: "image_url",
+            image_url: { url: img.url },
+            role: "reference_image",
+          });
+        }
+      }
+    }
+
+    // Seedance 2.5/2.6 requires ratio: "adaptive" for first_frame / first+last frame tasks
+    const hasFirstFrame = resolvedRefs.some((r) => r.role === "first_frame");
+    const ratio = hasFirstFrame ? "adaptive" : String(params.ratio || "16:9");
+
+    const body: Record<string, unknown> = {
+      model: task.model,
+      content,
+      resolution: params.draft ? "480p" : params.resolution || "720p",
+      ratio,
+      duration: params.duration !== undefined ? Number(params.duration) : 5,
+      generate_audio: params.generate_audio ?? true,
+      watermark: params.watermark ?? false,
+    };
+    if (params.output_format) body.output_format = params.output_format;
+    if (params.draft) body.draft = true;
+
+    return { endpoint: modelConfig.endpoint || "/contents/generations/tasks", body };
+  }
+
+  // 3 & 4. Alibaba Bailian (Pay-as-you-go & TokenPlan share DashScope Native API)
+  if (modelConfig.mediaType === "image") {
+    const content: Array<Record<string, unknown>> = [];
+    if (task.mode === "image-to-image" && resolvedRefs.length > 0) {
+      for (const ref of resolvedRefs) {
+        content.push({ image: ref.url });
+      }
+    }
+    content.push({ text: task.prompt });
+
+    const parameters: Record<string, unknown> = {
+      ...params,
+      watermark: params.watermark ?? false,
+    };
+
+    if (modelConfig.supportsBatchCount && params.n) {
+      parameters.n = Number(params.n);
+    } else if (task.model !== "z-image-turbo") {
+      parameters.n = 1;
+    }
+
+    if (modelConfig.supportsNegativePrompt && task.negativePrompt?.trim()) {
+      parameters.negative_prompt = task.negativePrompt.trim();
+    }
+
+    if (parameters.seed !== undefined) {
+      parameters.seed = Number(parameters.seed);
+    }
+
+    // Wan 2.7: 4K only valid for Pro pure T2I
+    if (
+      task.model.startsWith("wan2.7-image") &&
+      task.mode === "image-to-image" &&
+      parameters.size === "4K"
+    ) {
+      parameters.size = "2K";
+    }
+
+    return {
+      endpoint: modelConfig.endpoint || "/api/v1/services/aigc/multimodal-generation/generation",
+      body: {
+        model: task.model,
+        input: {
+          messages: [{ role: "user", content }],
+        },
+        parameters,
+      },
+    };
+  }
+
+  // Bailian Video (Async video-synthesis)
+  const input: Record<string, unknown> = {};
+  if (task.prompt.trim()) input.prompt = task.prompt.trim();
+  if (modelConfig.supportsNegativePrompt && task.negativePrompt?.trim()) {
+    input.negative_prompt = task.negativePrompt.trim();
+  }
+
+  if (task.mode === "image-to-video" && resolvedRefs.length > 0) {
+    const firstFrame = resolvedRefs.find((r) => r.role === "first_frame");
+    const lastFrame = resolvedRefs.find((r) => r.role === "last_frame");
+    const refImages = resolvedRefs.filter((r) => r.role === "reference");
+
+    const media: Array<{ type: string; url: string }> = [];
+    if (task.model.includes("r2v")) {
+      for (const r of resolvedRefs) {
+        media.push({ type: "reference_image", url: r.url });
+      }
+    } else if (firstFrame) {
+      media.push({ type: "first_frame", url: firstFrame.url });
+      if (lastFrame && modelConfig.supportsFirstLastFrame) {
+        media.push({ type: "last_frame", url: lastFrame.url });
+      }
+    } else if (refImages.length > 0) {
+      if (task.model.includes("i2v")) {
+        media.push({ type: "first_frame", url: refImages[0]!.url });
+      } else {
+        for (const r of refImages) {
+          media.push({ type: "reference_image", url: r.url });
+        }
+      }
+    }
+    if (media.length > 0) {
+      input.media = media;
+    }
+  }
+
+  const parameters: Record<string, unknown> = {
+    ...params,
+    watermark: params.watermark ?? false,
+  };
+  if (parameters.duration !== undefined) {
+    parameters.duration = Number(parameters.duration);
+  }
+  if (parameters.seed !== undefined) {
+    parameters.seed = Number(parameters.seed);
+  }
+  // HappyHorse I2V does not accept ratio
+  if (task.model.includes("happyhorse") && task.model.includes("i2v")) {
+    delete parameters.ratio;
+  }
+  // HappyWan: reference_task_type
+  if (task.model.startsWith("happywan")) {
+    parameters.reference_task_type =
+      task.mode === "image-to-video" &&
+      resolvedRefs.some((r) => r.role === "reference") &&
+      !resolvedRefs.some((r) => r.role === "first_frame")
+        ? "reference"
+        : "auto";
+    if (parameters.resolution !== "4K") {
+      delete parameters.dynamic_range;
+    }
+  }
+
+  return {
+    endpoint: modelConfig.endpoint || "/api/v1/services/aigc/video-generation/video-synthesis",
+    headers: { "X-DashScope-Async": "enable" },
+    body: {
+      model: task.model,
+      input,
+      parameters,
+    },
+  };
+}
+
+function parseUsage(provider: ProviderId, raw: Record<string, unknown>): UsageInfo | undefined {
+  const u = raw.usage as Record<string, unknown> | undefined;
+  if (!u || typeof u !== "object") return undefined;
+
+  if (provider === "openai") {
+    return {
+      inputTokens: Number(u.input_tokens) || undefined,
+      outputTokens: Number(u.output_tokens) || undefined,
+      totalTokens: Number(u.total_tokens) || undefined,
+      raw: u,
+    };
+  }
+  if (provider === "volcengine-ark") {
+    return {
+      imageCount: Number(u.generated_images) || undefined,
+      outputTokens: Number(u.output_tokens || u.completion_tokens) || undefined,
+      totalTokens: Number(u.total_tokens) || undefined,
+      raw: u,
+    };
+  }
+  return {
+    imageCount: Number(u.output_image_count || u.image_count) || undefined,
+    videoDurationSec:
+      Number(u.output_video_duration || u.duration || u.video_duration) || undefined,
+    videoRatio: typeof u.ratio === "string" ? u.ratio : undefined,
+    inputTokens: Number(u.input_tokens) || undefined,
+    outputTokens: Number(u.output_tokens) || undefined,
+    totalTokens: Number(u.total_tokens) || undefined,
+    raw: u,
+  };
+}
+
+export async function submitGeneration(
+  task: Pick<
+    GenerationTask,
+    "provider" | "model" | "mode" | "prompt" | "negativePrompt" | "params" | "references"
+  >,
+  modelConfig: ModelConfig,
+): Promise<SubmitResult> {
+  const req = await buildProviderRequest(task, modelConfig);
+  const rawResponse = await proxyFetchJson(task.provider, req.endpoint, {
+    method: "POST",
+    headers: req.headers,
+    body: req.body,
+  });
+
+  // Sanitize base64 strings from rawRequest before persisting into metadata JSON
+  const sanitizedReq = sanitizeRawPayload(req.body);
+
+  // Async video tasks
+  if (modelConfig.async) {
+    if (task.provider === "volcengine-ark") {
+      const id = String(rawResponse.id || "");
+      if (!id) throw new Error("Volcengine Ark did not return a task id");
+      return { kind: "async", remoteTaskId: id, rawRequest: sanitizedReq, rawResponse };
+    }
+    const output = rawResponse.output as Record<string, unknown> | undefined;
+    const taskId = String(output?.task_id || "");
+    if (!taskId) throw new Error("Alibaba Bailian did not return a task_id");
+    return { kind: "async", remoteTaskId: taskId, rawRequest: sanitizedReq, rawResponse };
+  }
+
+  // Immediate (sync) image outputs
+  const outputs: GeneratedMediaOutput[] = [];
+
+  if (task.provider === "openai") {
+    const format = String(rawResponse.output_format || task.params.output_format || "png");
+    const mime = `image/${format === "jpg" ? "jpeg" : format}`;
+    const list = (rawResponse.data as Array<Record<string, unknown>>) || [];
+    for (const entry of list) {
+      if (typeof entry.b64_json === "string") {
+        outputs.push({ sourceBase64: entry.b64_json, sourceMimeType: mime });
+      } else if (typeof entry.url === "string") {
+        outputs.push({ sourceUrl: entry.url, sourceMimeType: mime });
+      }
+    }
+  } else if (task.provider === "volcengine-ark") {
+    const list = (rawResponse.data as Array<Record<string, unknown>>) || [];
+    for (const entry of list) {
+      if (typeof entry.url === "string") {
+        outputs.push({ sourceUrl: entry.url });
+      } else if (typeof entry.b64_json === "string") {
+        outputs.push({ sourceBase64: entry.b64_json, sourceMimeType: "image/png" });
+      }
+    }
+  } else {
+    // Bailian DashScope multimodal-generation response
+    const output = rawResponse.output as Record<string, unknown> | undefined;
+    const choices = (output?.choices as Array<Record<string, unknown>>) || [];
+    for (const choice of choices) {
+      const msg = choice.message as Record<string, unknown> | undefined;
+      const contents = (msg?.content as Array<Record<string, unknown>>) || [];
+      for (const part of contents) {
+        if (typeof part.image === "string" && part.image) {
+          if (part.image.startsWith("data:")) {
+            outputs.push({ sourceBase64: part.image });
+          } else {
+            outputs.push({ sourceUrl: part.image });
+          }
+        }
+      }
+    }
+  }
+
+  if (outputs.length === 0) {
+    throw new Error("Provider returned no media outputs");
+  }
+
+  return {
+    kind: "immediate",
+    outputs,
+    usage: parseUsage(task.provider, rawResponse),
+    rawRequest: sanitizedReq,
+    rawResponse: sanitizeRawPayload(rawResponse),
+  };
+}
+
+export async function pollAsyncTask(
+  provider: ProviderId,
+  remoteTaskId: string,
+): Promise<PollResult> {
+  if (provider === "volcengine-ark") {
+    const raw = await proxyFetchJson(
+      provider,
+      `/contents/generations/tasks/${encodeURIComponent(remoteTaskId)}`,
+      {
+        method: "GET",
+      },
+    );
+    const statusStr = String(raw.status || "").toLowerCase();
+    if (statusStr === "succeeded") {
+      const content = raw.content as Record<string, unknown> | undefined;
+      const videoUrl = typeof content?.video_url === "string" ? content.video_url : "";
+      if (!videoUrl) {
+        return {
+          status: "failed",
+          remoteStatus: statusStr,
+          progress: 0,
+          error: "Task succeeded without video_url",
+          rawResponse: raw,
+        };
+      }
+      return {
+        status: "succeeded",
+        remoteStatus: statusStr,
+        progress: 100,
+        outputs: [{ sourceUrl: videoUrl, sourceMimeType: "video/mp4" }],
+        usage: parseUsage(provider, raw),
+        rawResponse: raw,
+      };
+    }
+    if (statusStr === "failed" || statusStr === "cancelled" || statusStr === "expired") {
+      const errObj = raw.error as Record<string, unknown> | undefined;
+      return {
+        status: "failed",
+        remoteStatus: statusStr,
+        progress: 0,
+        error: String(errObj?.message || `Task ${statusStr}`),
+        rawResponse: raw,
+      };
+    }
+    return {
+      status: statusStr === "running" ? "running" : "pending",
+      remoteStatus: statusStr || "queued",
+      progress: statusStr === "running" ? 55 : 18,
+      rawResponse: raw,
+    };
+  }
+
+  // Bailian & Bailian TokenPlan: GET /api/v1/tasks/{task_id}
+  const raw = await proxyFetchJson(provider, `/api/v1/tasks/${encodeURIComponent(remoteTaskId)}`, {
+    method: "GET",
+  });
+  const output = (raw.output as Record<string, unknown>) || {};
+  const taskStatus = String(output.task_status || "UNKNOWN").toUpperCase();
+
+  if (taskStatus === "SUCCEEDED") {
+    const outputs: GeneratedMediaOutput[] = [];
+    if (typeof output.video_url === "string" && output.video_url) {
+      outputs.push({ sourceUrl: output.video_url, sourceMimeType: "video/mp4" });
+    }
+    const choices = (output.choices as Array<Record<string, unknown>>) || [];
+    for (const c of choices) {
+      const msg = c.message as Record<string, unknown> | undefined;
+      const parts = (msg?.content as Array<Record<string, unknown>>) || [];
+      for (const p of parts) {
+        if (typeof p.image === "string") outputs.push({ sourceUrl: p.image });
+      }
+    }
+    if (outputs.length === 0) {
+      return {
+        status: "failed",
+        remoteStatus: taskStatus,
+        progress: 0,
+        error: "Bailian task succeeded without media URL",
+        rawResponse: raw,
+      };
+    }
+    return {
+      status: "succeeded",
+      remoteStatus: taskStatus,
+      progress: 100,
+      outputs,
+      usage: parseUsage(provider, raw),
+      rawResponse: raw,
+    };
+  }
+
+  if (taskStatus === "FAILED" || taskStatus === "CANCELED" || taskStatus === "UNKNOWN") {
+    return {
+      status: "failed",
+      remoteStatus: taskStatus,
+      progress: 0,
+      error: String(output.message || output.code || `Task ${taskStatus}`),
+      rawResponse: raw,
+    };
+  }
+
+  return {
+    status: taskStatus === "RUNNING" ? "running" : "pending",
+    remoteStatus: taskStatus,
+    progress: taskStatus === "RUNNING" ? 55 : 18,
+    rawResponse: raw,
+  };
+}
+
+/** Strip huge base64 strings before saving rawRequest/rawResponse into JSON metadata */
+export function sanitizeRawPayload(value: unknown): Record<string, unknown> {
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") {
+      if (
+        v.length > 512 &&
+        (v.startsWith("data:") || /^[A-Za-z0-9+/=]{500,}$/.test(v.slice(0, 520)))
+      ) {
+        return `<omitted base64 (${v.length} chars)>`;
+      }
+      return v;
+    }
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") {
+      const obj: Record<string, unknown> = {};
+      for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+        obj[k] =
+          k === "b64_json" && typeof val === "string"
+            ? `<omitted b64_json (${val.length} chars)>`
+            : walk(val);
+      }
+      return obj;
+    }
+    return v;
+  };
+  return (walk(value) as Record<string, unknown>) || {};
+}
+
+export function isModeVideo(mode: GenerationMode): boolean {
+  return mode === "text-to-video" || mode === "image-to-video";
+}

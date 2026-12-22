@@ -1,0 +1,353 @@
+import {
+  CheckSquare,
+  Download,
+  Github,
+  Moon,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Sun,
+  X,
+} from "lucide-react";
+import { motion } from "motion/react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PROVIDER_META } from "@/config/models";
+import { cn, formatModelDisplayName, startViewTransitionSafe } from "@/lib/utils";
+import { IS_SHOWCASE_MODE } from "@/services/api";
+import { useTaskStore } from "@/services/taskRunner";
+import { type DateFilter, type NavView, useStudioStore } from "@/store/useStudioStore";
+import type { ProviderId } from "@/types";
+
+interface TopBarProps {
+  modelOptions: string[];
+  totalFiltered: number;
+  onExportSelected: () => void;
+}
+
+const BASE = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
+
+export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBarProps) {
+  const {
+    theme,
+    toggleTheme,
+    activeView,
+    setActiveView,
+    searchQuery,
+    setSearchQuery,
+    filterProvider,
+    setFilterProvider,
+    filterModel,
+    setFilterModel,
+    filterDate,
+    setFilterDate,
+    sortOrder,
+    setSortOrder,
+    selectMode,
+    toggleSelectMode,
+    selectedIds,
+    setSettingsOpen,
+    setTasksDrawerOpen,
+  } = useStudioStore();
+
+  const tasks = useTaskStore((s) => s.tasks);
+  const activeTaskCount = tasks.filter(
+    (tk) =>
+      tk.status === "queued" ||
+      tk.status === "submitting" ||
+      tk.status === "polling" ||
+      tk.status === "downloading",
+  ).length;
+
+  const navItems: Array<{ id: NavView; label: string }> = [
+    { id: "all", label: "全部" },
+    { id: "images", label: "图片" },
+    { id: "videos", label: "视频" },
+    { id: "favorites", label: "收藏" },
+    ...(!IS_SHOWCASE_MODE ? [{ id: "trash" as NavView, label: "回收站" }] : []),
+  ];
+
+  const hasFilters = filterProvider !== "all" || filterModel !== "all" || filterDate !== "all";
+
+  const handleToggleTheme = () => {
+    startViewTransitionSafe(() => {
+      toggleTheme();
+    });
+  };
+
+  const logoSrc = `${BASE}/${theme === "dark" ? "logo-dark.png" : "logo-light.png"}`;
+
+  return (
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pt-3.5 sm:px-6">
+      <div className="frost-bar pointer-events-auto mx-auto flex h-[54px] max-w-[1680px] items-center justify-between gap-3 rounded-full px-3.5 sm:px-4">
+        {/* Left: User Logo + Brand Wordmark ONLY */}
+        <button
+          type="button"
+          onClick={() => setActiveView("all")}
+          className="group flex shrink-0 items-center gap-2.5 pl-1 pr-2 cursor-pointer"
+        >
+          <img
+            src={logoSrc}
+            alt="Lumen"
+            className="h-7 w-7 rounded-[6px] object-contain transition-transform duration-300 group-hover:scale-105"
+          />
+          <span className="font-brand text-[16px] font-semibold tracking-tight text-foreground">
+            Lumen
+          </span>
+        </button>
+
+        {/* Center: Translucent Frosted Nav Pill Track (NO pure black background!) */}
+        <nav
+          aria-label="主导航"
+          className="frost-track hidden h-9 items-center gap-0.5 rounded-full p-[3px] lg:flex"
+        >
+          {navItems.map((item) => {
+            const active = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveView(item.id)}
+                className={cn(
+                  "relative flex h-full items-center rounded-full px-4 text-[13px] transition-colors cursor-pointer",
+                  active
+                    ? "font-semibold text-[#080808]"
+                    : "font-normal text-foreground/72 hover:bg-[#DADADB]/12 hover:text-foreground",
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="lumen-nav-pill"
+                    transition={{ type: "spring", stiffness: 440, damping: 34 }}
+                    className="absolute inset-0 rounded-full bg-[#DADADB] shadow-[0_2px_10px_rgba(218,218,219,0.28)]"
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right Controls */}
+        <div className="flex items-center justify-end gap-2">
+          {!IS_SHOWCASE_MODE ? (
+            <>
+              {/* Frosted Search Capsule (NO black fill!) */}
+              <div className="frost-track relative hidden h-8.5 w-44 items-center rounded-full sm:flex md:w-52">
+                <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜索提示词、模型…"
+                  className="h-full w-full rounded-full bg-transparent pl-8.5 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="清空搜索"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Filters Popover */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="筛选作品"
+                    className={cn(
+                      "frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs text-foreground/90 cursor-pointer",
+                      hasFilters && "border-[#47C86D]/60",
+                    )}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    <span className="hidden xl:inline">筛选</span>
+                    {hasFilters && <span className="h-1.5 w-1.5 rounded-full bg-[#47C86D]" />}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-foreground">
+                      筛选与排序（共 {totalFiltered} 件）
+                    </span>
+                    {hasFilters && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilterProvider("all");
+                          setFilterModel("all");
+                          setFilterDate("all");
+                        }}
+                        className="text-xs text-[#47C86D] hover:underline cursor-pointer"
+                      >
+                        重置
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-muted-foreground">模型提供商</div>
+                    <select
+                      value={filterProvider}
+                      onChange={(e) => setFilterProvider(e.target.value as ProviderId | "all")}
+                      className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 text-xs text-foreground outline-none"
+                    >
+                      <option value="all">全部提供商</option>
+                      {(Object.keys(PROVIDER_META) as ProviderId[]).map((pid) => (
+                        <option key={pid} value={pid}>
+                          {PROVIDER_META[pid].name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-muted-foreground">模型</div>
+                    <select
+                      value={filterModel}
+                      onChange={(e) => setFilterModel(e.target.value)}
+                      className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 font-mono text-xs text-foreground outline-none"
+                    >
+                      <option value="all">全部模型</option>
+                      {modelOptions.map((m) => (
+                        <option key={m} value={m}>
+                          {formatModelDisplayName(m)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] text-muted-foreground">创作时间</div>
+                      <select
+                        value={filterDate}
+                        onChange={(e) => setFilterDate(e.target.value as DateFilter)}
+                        className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
+                      >
+                        <option value="all">全部时间</option>
+                        <option value="today">今天</option>
+                        <option value="week">近 7 天</option>
+                        <option value="month">近 30 天</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] text-muted-foreground">排序</div>
+                      <select
+                        value={sortOrder}
+                        onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+                        className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
+                      >
+                        <option value="newest">最新创作</option>
+                        <option value="oldest">最早创作</option>
+                      </select>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              {/* Multi-Select & Batch Export ZIP */}
+              <button
+                type="button"
+                onClick={() => toggleSelectMode()}
+                title="批量选择并导出 ZIP"
+                className={cn(
+                  "frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs cursor-pointer",
+                  selectMode ? "bg-[#DADADB] text-[#080808] font-medium" : "text-foreground/90",
+                )}
+              >
+                <CheckSquare className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">
+                  {selectMode ? `已选 ${selectedIds.length}` : "选择"}
+                </span>
+              </button>
+
+              {selectMode && selectedIds.length > 0 && (
+                <Button variant="accent" size="sm" onClick={onExportSelected}>
+                  <Download className="h-3.5 w-3.5" />
+                  <span>导出 ZIP</span>
+                </Button>
+              )}
+
+              {/* Live Task Queue Capsule (Frosted white + single surgical #47C86D pulse dot!) */}
+              <button
+                type="button"
+                onClick={() => setTasksDrawerOpen(true)}
+                title="查看任务队列"
+                className="frost-pill flex h-8.5 items-center gap-2 rounded-full px-3 text-xs font-medium text-foreground cursor-pointer"
+              >
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    activeTaskCount > 0
+                      ? "animate-pulse bg-[#47C86D] shadow-[0_0_8px_#47C86D]"
+                      : "bg-[#DADADB]/45",
+                  )}
+                />
+                <span>{activeTaskCount > 0 ? `${activeTaskCount} 生成中` : "任务队列"}</span>
+              </button>
+
+              {/* Config & Recovery Modal Button */}
+              <button
+                type="button"
+                aria-label="工作室配置与本地恢复"
+                title="工作室配置与本地恢复"
+                onClick={() => setSettingsOpen(true)}
+                className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
+              >
+                <Settings className="h-3.5 w-3.5" />
+              </button>
+            </>
+          ) : (
+            <a
+              href="https://github.com"
+              target="_blank"
+              rel="noreferrer"
+              className="frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-foreground"
+            >
+              <Github className="h-3.5 w-3.5" />
+              <span>本地部署</span>
+            </a>
+          )}
+
+          {/* Theme Toggle */}
+          <button
+            type="button"
+            aria-label="切换明暗主题"
+            title="切换明暗主题"
+            onClick={handleToggleTheme}
+            className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
+          >
+            {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Compact Mobile Nav Strip */}
+      <div className="frost-bar pointer-events-auto mx-auto mt-2 flex max-w-md items-center justify-center gap-1 rounded-full p-1 lg:hidden">
+        {navItems.map((item) => {
+          const active = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveView(item.id)}
+              className={cn(
+                "rounded-full px-3 py-1 text-xs transition-colors cursor-pointer",
+                active ? "bg-[#DADADB] font-semibold text-[#080808]" : "text-foreground/75",
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+    </header>
+  );
+}

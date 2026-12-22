@@ -1,0 +1,41 @@
+{
+  "id": "rm-07-1",
+  "mediaType": "image",
+  "mode": "text-to-image",
+  "provider": "volcengine-ark",
+  "model": "doubao-seedream-5-0-pro-260628",
+  "modelName": "Seedream 5.0 Pro",
+  "prompt": "A vertical full-length outdoor snapshot of a clearly adult woman in her mid-twenties with a polished influencer-beauty face, standing on a pebble lakeshore, photographed with a phone camera in soft late-afternoon light. She is slim, with ultra-white cool-toned porcelain skin and a dewy glass-skin sheen, an extremely small heart-shaped V-line face with a softly pointed chin, big bright double-lidded eyes with a wide glistening crease, plump aegyo-sal under the eyes, long individual lash extensions, fine soft-brown eyeliner and a faint wing at the outer corner, a tall narrow nose with a high bridge and a tiny glossy highlighted tip, plump glossy rose-pink lips slightly parted, softly arched filled brows, light contour along the jawline and a touch of pink blush high on the cheekbones, and extremely long straight jet-black hair parted in the middle, falling in two heavy glossy sheets over both shoulders down past her waist. She stands facing the camera squarely, shoulders relaxed, upper arms close to her body, both hands lowered in front of her hips gripping the thin double handles of a large dark brown-black woven leather tote bag that hangs in front of her skirt. She wears a flowing ivory-cream maxi dress with a deep V neckline, short gathered puff sleeves ending above the elbow, a fitted seamed waist and a long softly gathered skirt with vertical folds falling to her ankles; fabric is matte lightweight cotton-linen with a slight crepe texture. On her head is a white woven straw boater hat with a wide flat brim, a black band around the crown and a black-and-white checkered woven pattern running around the crown. Accessories: large silver leaf-shaped dangle earrings with a hammered surface, a wide hammered silver cuff bracelet on her right wrist, two thin silver rings on her fingers, no necklace. Setting: a calm grey-blue lake stretching to the horizon, a dark low mountain ridge along the far shore, dead branches half-submerged in the water, a dramatic partly cloudy sky with big white cumulus clouds and patches of pale blue above the ridge; in the foreground a beach of smooth rounded grey, beige and white pebbles and flat stones; a thick pale bleached dead tree trunk leans diagonally in from the upper left, and a darker leaning dead tree with a few small green leaves frames the right side. Lighting is soft diffused daylight just before sunset, gently warm on her skin, a faint shadow from the hat brim across her forehead, flat even exposure on the dress, cool grey reflections in the water, background slightly darker than the subject. Composition: portrait orientation, camera at chest height, subject centered in the lower two thirds, hat and sky in the upper third, the two dead tree trunks forming a loose frame around her, feet cropped just below the dress hem, generous sky above. Natural muted color grade, off-white and grey-blue palette with dark hair and warm skin as the only accents, moderate contrast, mild smartphone HDR look, real skin texture with visible fine grain, no beauty filter, no retouching, casual travel-photo realism.",
+  "params": {
+    "Model": "SEEDREAM 5.0 PRO"
+  },
+  "createdAt": "2026-12-04T10:07:30.000Z",
+  "filePath": "public/2026-12/rm-07-1.jpg",
+  "thumbPath": "public/2026-12/rm-07-1.thumb.webp",
+  "fileSize": 1326412,
+  "width": 1584,
+  "height": 2816,
+  "favorite": false,
+  "isPrivate": false,
+  "trashed": false,
+  "albums": [
+    "REAL MEDIA"
+  ],
+  "tags": [
+    "Portrait"
+  ],
+  "batchId": "rm-work-7",
+  "rawRequest": {
+    "source": "real-media",
+    "workId": "7",
+    "title": "Work 07"
+  },
+  "rawResponse": {
+    "source": null,
+    "shotCount": 1,
+    "shotIndex": 1,
+    "originalImage": "media/prompt/images/work-07.jpg",
+    "originalWidth": 1584,
+    "originalHeight": 2816
+  }
+}
