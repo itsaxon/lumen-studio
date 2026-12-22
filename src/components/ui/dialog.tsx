@@ -1,11 +1,25 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import type { ComponentProps } from "react";
+import { type ComponentProps, type MutableRefObject, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
+
+/**
+ * Radix Dialog restores focus to its <Trigger> on close, but these dialogs open
+ * programmatically (no Trigger), so the default would drop focus to <body>.
+ * Capture the opener element while the content mounts (before Radix moves focus
+ * inward) and restore it on close.
+ */
+function CaptureOpener({ openerRef }: { openerRef: MutableRefObject<HTMLElement | null> }) {
+  useLayoutEffect(() => {
+    openerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }, [openerRef]);
+  return null;
+}
 
 export function DialogContent({
   className,
@@ -13,6 +27,7 @@ export function DialogContent({
   hideClose = false,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & { hideClose?: boolean }) {
+  const openerRef = useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#050507]/82 transition-opacity" />
@@ -23,7 +38,14 @@ export function DialogContent({
           className,
         )}
         {...props}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const opener = openerRef.current;
+          if (opener?.isConnected) opener.focus({ preventScroll: true });
+          props.onCloseAutoFocus?.(event);
+        }}
       >
+        <CaptureOpener openerRef={openerRef} />
         {children}
         {!hideClose && (
           <DialogPrimitive.Close className="frost-pill absolute right-5 top-5 flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/80 hover:text-foreground cursor-pointer">

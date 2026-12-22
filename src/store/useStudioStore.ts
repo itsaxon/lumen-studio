@@ -191,7 +191,9 @@ export const useStudioStore = create<StudioState>()(
       setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
       setTasksDrawerOpen: (tasksDrawerOpen) => set({ tasksDrawerOpen }),
 
-      setMode: (mode) => set({ mode }),
+      // Switching modes drops leftover reference images so they can never
+      // bypass prompt validation or leak into an unrelated generation.
+      setMode: (mode) => set((s) => (s.mode === mode ? s : { mode, references: [] })),
       setProviderAndModel: (provider, modelId, defaultParams) =>
         set((s) => ({
           provider,

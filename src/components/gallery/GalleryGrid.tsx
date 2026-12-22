@@ -1,11 +1,11 @@
-import { ArrowUpRight, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, RefreshCw, SearchX, Sparkles, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
 import { memo, useMemo } from "react";
 import { GalleryCard } from "@/components/gallery/GalleryCard";
 import { Button } from "@/components/ui/button";
 import { cn, formatModelDisplayName } from "@/lib/utils";
 import { IS_SHOWCASE_MODE } from "@/services/api";
-import { useTaskStore } from "@/services/taskRunner";
+import { useTaskStore } from "@/store/useTaskStore";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { GalleryItem } from "@/types";
 
@@ -13,6 +13,8 @@ interface GalleryGridProps {
   items: GalleryItem[];
   modelOptions: string[];
   isLoading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onOpenItem: (id: string) => void;
   onToggleFavorite: (item: GalleryItem) => void;
   onRestore: (item: GalleryItem) => void;
@@ -24,6 +26,8 @@ export const GalleryGrid = memo(function GalleryGrid({
   items,
   modelOptions,
   isLoading,
+  error,
+  onRetry,
   onOpenItem,
   onToggleFavorite,
   onRestore,
@@ -33,6 +37,12 @@ export const GalleryGrid = memo(function GalleryGrid({
   const activeView = useStudioStore((s) => s.activeView);
   const filterModel = useStudioStore((s) => s.filterModel);
   const setFilterModel = useStudioStore((s) => s.setFilterModel);
+  const searchQuery = useStudioStore((s) => s.searchQuery);
+  const filterProvider = useStudioStore((s) => s.filterProvider);
+  const filterDate = useStudioStore((s) => s.filterDate);
+  const setSearchQuery = useStudioStore((s) => s.setSearchQuery);
+  const setFilterProvider = useStudioStore((s) => s.setFilterProvider);
+  const setFilterDate = useStudioStore((s) => s.setFilterDate);
   const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
   const tasks = useTaskStore((s) => s.tasks);
   const activeTasks = useMemo(
@@ -47,6 +57,19 @@ export const GalleryGrid = memo(function GalleryGrid({
     [tasks],
   );
 
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    filterProvider !== "all" ||
+    filterModel !== "all" ||
+    filterDate !== "all";
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setFilterProvider("all");
+    setFilterModel("all");
+    setFilterDate("all");
+  };
+
   const showActiveCards =
     !IS_SHOWCASE_MODE &&
     activeView !== "trash" &&
@@ -58,8 +81,13 @@ export const GalleryGrid = memo(function GalleryGrid({
       id="lumen-gallery"
       className={cn(
         "mx-auto w-full max-w-[1680px] px-3 sm:px-6",
-        IS_SHOWCASE_MODE ? "pt-6 pb-20" : "pt-22 pb-48 sm:pb-52",
+        IS_SHOWCASE_MODE ? "pt-6 pb-20" : "pb-48 sm:pb-52",
       )}
+      style={
+        IS_SHOWCASE_MODE
+          ? undefined
+          : { paddingTop: "calc(var(--topbar-h, 76px) + 12px)" }
+      }
     >
       {/* Showcase Model Filter Strip (exact match to 05) */}
       {IS_SHOWCASE_MODE && (
@@ -77,7 +105,7 @@ export const GalleryGrid = memo(function GalleryGrid({
             >
               全部模型
             </button>
-            {modelOptions.slice(0, 6).map((m) => {
+            {modelOptions.map((m) => {
               const active = filterModel === m;
               return (
                 <button
@@ -117,7 +145,26 @@ export const GalleryGrid = memo(function GalleryGrid({
         </div>
       )}
 
-      {isLoading ? (
+      {error ? (
+        <div
+          role="alert"
+          className="flex min-h-[54vh] flex-col items-center justify-center px-6 text-center"
+        >
+          <div className="frost-pill mb-5 flex h-14 w-14 items-center justify-center rounded-2xl">
+            <AlertTriangle className="h-6 w-6 text-amber-400" aria-hidden="true" />
+          </div>
+          <h3 className="font-display text-2xl font-medium tracking-tight text-foreground">
+            画廊加载失败
+          </h3>
+          <p className="mt-2 max-w-md break-all text-sm text-muted-foreground">{error}</p>
+          {onRetry && (
+            <Button variant="frost" size="sm" className="mt-5" onClick={onRetry}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              重试
+            </Button>
+          )}
+        </div>
+      ) : isLoading ? (
         <div className="columns-1 gap-3 sm:columns-2 sm:gap-4 lg:columns-3 xl:columns-4">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
@@ -130,22 +177,35 @@ export const GalleryGrid = memo(function GalleryGrid({
       ) : items.length === 0 && !showActiveCards ? (
         <div className="flex min-h-[54vh] flex-col items-center justify-center px-6 text-center">
           <div className="frost-pill mb-5 flex h-14 w-14 items-center justify-center rounded-2xl">
-            <Sparkles className="h-6 w-6 text-[#47C86D]" />
+            {hasActiveFilters && activeView !== "trash" ? (
+              <SearchX className="h-6 w-6 text-foreground/70" aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-6 w-6 text-foreground/70" aria-hidden="true" />
+            )}
           </div>
           <h3 className="font-display text-2xl font-medium tracking-tight text-foreground">
             {activeView === "trash"
               ? "回收站是空的"
-              : IS_SHOWCASE_MODE
-                ? "展厅暂无作品"
-                : "画布静候光影"}
+              : hasActiveFilters
+                ? "没有匹配的作品"
+                : IS_SHOWCASE_MODE
+                  ? "展厅暂无作品"
+                  : "画布静候光影"}
           </h3>
           <p className="mt-2 max-w-sm text-sm text-muted-foreground">
             {activeView === "trash"
               ? "删除的作品会暂存在这里，支持一键恢复。"
-              : IS_SHOWCASE_MODE
-                ? "在本地创作并推送 ./gallery 目录后，作品将以无损原画呈现于此。"
-                : "在下方悬浮创作坞输入提示词，唤醒你的第一件原画作品。"}
+              : hasActiveFilters
+                ? "试试调整搜索关键词或筛选条件。"
+                : IS_SHOWCASE_MODE
+                  ? "在本地创作并推送 ./gallery 目录后，作品将以无损原画呈现于此。"
+                  : "在下方悬浮创作坞输入提示词，唤醒你的第一件原画作品。"}
           </p>
+          {hasActiveFilters && activeView !== "trash" && (
+            <Button variant="frost" size="sm" className="mt-5" onClick={clearFilters}>
+              清除搜索与筛选
+            </Button>
+          )}
         </div>
       ) : (
         <div className="columns-1 gap-3 sm:columns-2 sm:gap-4 lg:columns-3 xl:columns-4">
@@ -173,8 +233,17 @@ export const GalleryGrid = memo(function GalleryGrid({
                   key={task.id}
                   initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${statusLabel}，打开任务抽屉`}
                   onClick={() => setTasksDrawerOpen(true)}
-                  className="frost-gen-card relative mb-4 h-[312px] break-inside-avoid overflow-hidden rounded-[18px] p-4.5 cursor-pointer"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setTasksDrawerOpen(true);
+                    }
+                  }}
+                  className="frost-gen-card relative mb-4 h-[312px] break-inside-avoid overflow-hidden rounded-[18px] p-4.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                 >
                   {/* Localized Breathing #47C86D Green Focal Glow Orb (Reference Material Signature) */}
                   <div
@@ -190,7 +259,7 @@ export const GalleryGrid = memo(function GalleryGrid({
                   <div className="relative z-10 flex h-full flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-[15px] font-semibold text-foreground">
+                        <div className="text-[15px] font-semibold text-foreground" aria-live="polite">
                           {statusLabel}
                         </div>
                         <div className="mt-0.5 font-mono text-[10px] tracking-[0.06em] text-foreground/75">

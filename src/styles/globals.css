@@ -3,6 +3,8 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* Fixed top bar height (incl. mobile nav strip) so anchors/toasts clear it */
+  --topbar-h: 76px;
   --background: #f5f5f7;
   --foreground: #0c0c0e;
   --surface: #ffffff;
@@ -107,6 +109,7 @@
     margin: 0;
     min-height: 100dvh;
     overflow-x: hidden;
+    /* biome-ignore lint/suspicious/noDuplicateProperties: intentional fallback — clip where supported, hidden elsewhere */
     overflow-x: clip;
     background-color: var(--background);
     color: var(--foreground);
@@ -126,6 +129,7 @@
   }
 
   .lenis.lenis-smooth {
+    /* biome-ignore lint/complexity/noImportantStyles: Lenis requires !important to override native smooth scrolling */
     scroll-behavior: auto !important;
   }
 
@@ -134,8 +138,32 @@
   }
 
   ::selection {
-    background: rgba(71, 200, 109, 0.28);
+    background: rgba(128, 128, 132, 0.35);
   }
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --topbar-h: 116px;
+  }
+}
+
+#lumen-gallery {
+  scroll-margin-top: calc(var(--topbar-h, 76px) + 16px);
+}
+
+/* Sonner injects its own [data-sonner-toast] styles at runtime; this
+   higher-specificity override keeps toasts on the frosted theme surface. */
+[data-sonner-toast].frost-panel {
+  background: var(--frost-surface);
+  color: var(--foreground);
+  border: 1px solid var(--frost-border);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+[data-sonner-toast].frost-panel [data-description] {
+  color: var(--muted-foreground);
 }
 
 /* Minimal hair-thin scrollbars */
@@ -354,7 +382,6 @@
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-
 /* Reveal secondary controls only on hover-capable fine pointers; always show on touch */
 .hover-reveal {
   opacity: 0;
@@ -380,6 +407,7 @@
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
   textarea,
   select {
+    /* biome-ignore lint/complexity/noImportantStyles: prevents iOS Safari auto-zoom on focused form fields */
     font-size: 16px !important;
   }
 
@@ -405,11 +433,41 @@
   }
 }
 
+/* Showcase hero marquee: content drifts rightward in a seamless loop.
+   Pauses on hover, keyboard focus, user toggle, or when scrolled offscreen. */
+@keyframes lumen-marquee-right {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.lumen-marquee-track {
+  animation: lumen-marquee-right var(--marquee-duration, 60s) linear infinite;
+  will-change: transform;
+}
+.lumen-marquee:hover .lumen-marquee-track,
+.lumen-marquee:focus-within .lumen-marquee-track,
+.lumen-marquee[data-paused="true"] .lumen-marquee-track,
+.lumen-marquee[data-offscreen="true"] .lumen-marquee-track {
+  animation-play-state: paused;
+}
+
 /* Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
+  .lumen-marquee {
+    overflow-x: auto;
+  }
+  .lumen-marquee-track {
+    animation: none;
+    will-change: auto;
+  }
   .composer-glow-ring::before,
   .composer-glow-ring[data-focused="true"]::before,
-  .animate-orb-breathe {
+  .animate-orb-breathe,
+  .animate-pulse,
+  .animate-spin {
     animation: none;
   }
   .animate-media-reveal {

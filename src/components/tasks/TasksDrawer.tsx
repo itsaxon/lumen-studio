@@ -1,10 +1,12 @@
 import { AlertTriangle, CheckCircle2, Clock, Loader2, RotateCcw, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatModelDisplayName } from "@/lib/utils";
-import { useTaskStore } from "@/services/taskRunner";
 import { useStudioStore } from "@/store/useStudioStore";
+import { useTaskStore } from "@/store/useTaskStore";
 import type { GenerationTask } from "@/types";
 
 interface TasksDrawerProps {
@@ -21,11 +23,65 @@ const STATUS_LABELS: Record<GenerationTask["status"], string> = {
   downloading: "下载落盘中",
   succeeded: "已完成",
   failed: "失败",
+  cancelled: "已取消",
 };
 
 export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: TasksDrawerProps) {
-  const { tasksDrawerOpen, setTasksDrawerOpen } = useStudioStore();
+  const { tasksDrawerOpen, setTasksDrawerOpen } = useStudioStore(
+    useShallow((s) => ({
+      tasksDrawerOpen: s.tasksDrawerOpen,
+      setTasksDrawerOpen: s.setTasksDrawerOpen,
+    })),
+  );
   const tasks = useTaskStore((s) => s.tasks);
+  const asideRef = useRef<HTMLElement | null>(null);
+
+  // Dialog semantics for the custom drawer: Esc closes, Tab is trapped inside,
+  // focus moves in on open and returns to the trigger on close.
+  useEffect(() => {
+    if (!tasksDrawerOpen) return;
+    const aside = asideRef.current;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const focusables = () =>
+      Array.from(
+        aside?.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((el) => !el.hasAttribute("disabled"));
+
+    (focusables()[0] ?? aside)?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setTasksDrawerOpen(false);
+        return;
+      }
+      if (e.key !== "Tab" || !aside) return;
+      const list = focusables();
+      if (list.length === 0) return;
+      const first = list[0]!;
+      const last = list[list.length - 1]!;
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !aside.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !aside.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      const active = document.activeElement;
+      if (aside && (active === document.body || aside.contains(active))) {
+        previous?.focus();
+      }
+    };
+  }, [tasksDrawerOpen, setTasksDrawerOpen]);
 
   return (
     <AnimatePresence>
@@ -39,6 +95,11 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
           onClick={() => setTasksDrawerOpen(false)}
         >
           <motion.aside
+            ref={asideRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="任务队列"
+            tabIndex={-1}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
@@ -70,7 +131,10 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
               </div>
             </div>
 
-            <div data-lenis-prevent className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4">
+            <div
+              data-lenis-prevent
+              className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4"
+            >
               {tasks.length === 0 ? (
                 <div className="flex h-52 flex-col items-center justify-center text-center text-xs text-muted-foreground">
                   <Clock className="mb-2.5 h-6 w-6 opacity-50" />

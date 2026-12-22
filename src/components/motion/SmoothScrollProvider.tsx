@@ -2,10 +2,18 @@ import Lenis from "lenis";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useStudioStore } from "@/store/useStudioStore";
 
-export function SmoothScrollProvider({ children }: { children: ReactNode }) {
-  const modalOpen = useStudioStore(
+export function SmoothScrollProvider({
+  children,
+  extraLocked = false,
+}: {
+  children: ReactNode;
+  /** Additional lock sources not tracked in the store (e.g. confirm dialogs). */
+  extraLocked?: boolean;
+}) {
+  const storeLocked = useStudioStore(
     (s) => Boolean(s.selectedItemId) || s.settingsOpen || s.tasksDrawerOpen,
   );
+  const modalOpen = storeLocked || extraLocked;
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {

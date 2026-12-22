@@ -24,7 +24,7 @@ export function formatDuration(ms?: number): string {
 }
 
 export function formatVideoClock(sec?: number): string {
-  if (!sec || !Number.isFinite(sec) || sec <= 0) return "0:05";
+  if (!sec || !Number.isFinite(sec) || sec <= 0) return "—:—";
   const total = Math.round(sec);
   const mins = Math.floor(total / 60);
   const rem = total % 60;
@@ -100,16 +100,18 @@ export function formatShortModelBadge(modelId: string): string {
   return full.replace(" SUNBURST", "").replace(" FLARE", "");
 }
 
+const DATE_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 export function formatDate(iso: string): string {
   try {
     const d = new Date(iso);
-    return new Intl.DateTimeFormat("zh-CN", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(d);
+    return DATE_FORMATTER.format(d);
   } catch {
     return iso;
   }

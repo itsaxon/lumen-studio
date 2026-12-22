@@ -10,13 +10,14 @@ import {
   X,
 } from "lucide-react";
 import { motion } from "motion/react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PROVIDER_META } from "@/config/models";
 import { cn, formatModelDisplayName, startViewTransitionSafe } from "@/lib/utils";
 import { IS_SHOWCASE_MODE } from "@/services/api";
-import { useTaskStore } from "@/services/taskRunner";
 import { type DateFilter, type NavView, useStudioStore } from "@/store/useStudioStore";
+import { useTaskStore } from "@/store/useTaskStore";
 import type { ProviderId } from "@/types";
 
 interface TopBarProps {
@@ -47,6 +48,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
   const selectedIds = useStudioStore((s) => s.selectedIds);
   const setSettingsOpen = useStudioStore((s) => s.setSettingsOpen);
   const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const activeTaskCount = useTaskStore(
     (s) =>
@@ -83,12 +85,13 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
         {/* Left: User Logo + Brand Wordmark ONLY */}
         <button
           type="button"
+          aria-label="Lumen 首页"
           onClick={() => setActiveView("all")}
           className="group flex shrink-0 items-center gap-2.5 pl-1 pr-2 cursor-pointer"
         >
           <img
             src={logoSrc}
-            alt="Lumen"
+            alt=""
             className="h-7 w-7 rounded-[6px] object-contain transition-transform duration-300 group-hover:scale-105"
           />
           <span className="font-brand text-[16px] font-semibold tracking-tight text-foreground">
@@ -130,128 +133,145 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
 
         {/* Right Controls */}
         <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
-          {!IS_SHOWCASE_MODE ? (
-            <>
-              {/* Frosted Search Capsule (NO black fill!) */}
-              <div className="frost-track relative hidden h-8.5 w-44 items-center rounded-full sm:flex md:w-52">
-                <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="搜索提示词、模型…"
-                  className="h-full w-full rounded-full bg-transparent pl-8.5 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-                />
-                {searchQuery && (
+          {/* Frosted Search Capsule — available in BOTH studio and showcase (>=sm) */}
+          <div className="frost-track relative hidden h-8.5 w-44 items-center rounded-full focus-within:ring-2 focus-within:ring-ring sm:flex md:w-52">
+            <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索提示词、模型…"
+              aria-label="搜索作品"
+              className="h-full w-full rounded-full bg-transparent pl-8.5 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="清空搜索"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Mobile (<640px) search toggle — both modes */}
+          <button
+            type="button"
+            aria-label={mobileSearchOpen ? "收起搜索" : "展开搜索"}
+            aria-expanded={mobileSearchOpen}
+            aria-controls="lumen-mobile-search"
+            onClick={() => setMobileSearchOpen((o) => !o)}
+            className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer sm:hidden"
+          >
+            <Search className="h-3.5 w-3.5" />
+          </button>
+
+          {/* Filters Popover — both modes */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label="筛选作品"
+                className={cn(
+                  "frost-pill flex h-8.5 w-8.5 items-center justify-center gap-1.5 rounded-full text-xs text-foreground/90 cursor-pointer xl:w-auto xl:px-3",
+                  hasFilters && "border-[#47C86D]/60",
+                )}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">筛选</span>
+                {hasFilters && <span className="h-1.5 w-1.5 rounded-full bg-[#47C86D]" />}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-foreground">
+                  筛选与排序（共 {totalFiltered} 件）
+                </span>
+                {hasFilters && (
                   <button
                     type="button"
-                    aria-label="清空搜索"
-                    onClick={() => setSearchQuery("")}
-                    className="absolute right-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                    onClick={() => {
+                      setFilterProvider("all");
+                      setFilterModel("all");
+                      setFilterDate("all");
+                    }}
+                    className="text-xs text-[#47C86D] hover:underline cursor-pointer"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    重置
                   </button>
                 )}
               </div>
 
-              {/* Filters Popover */}
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="筛选作品"
-                    className={cn(
-                      "frost-pill flex h-8.5 w-8.5 items-center justify-center gap-1.5 rounded-full text-xs text-foreground/90 cursor-pointer xl:w-auto xl:px-3",
-                      hasFilters && "border-[#47C86D]/60",
-                    )}
+              <div className="space-y-1.5">
+                <div className="text-[11px] text-muted-foreground">模型提供商</div>
+                <select
+                  value={filterProvider}
+                  onChange={(e) => setFilterProvider(e.target.value as ProviderId | "all")}
+                  aria-label="按模型提供商筛选"
+                  className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 text-xs text-foreground outline-none"
+                >
+                  <option value="all">全部提供商</option>
+                  {(Object.keys(PROVIDER_META) as ProviderId[]).map((pid) => (
+                    <option key={pid} value={pid}>
+                      {PROVIDER_META[pid].name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] text-muted-foreground">模型</div>
+                <select
+                  value={filterModel}
+                  onChange={(e) => setFilterModel(e.target.value)}
+                  aria-label="按模型筛选"
+                  className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 font-mono text-xs text-foreground outline-none"
+                >
+                  <option value="all">全部模型</option>
+                  {modelOptions.map((m) => (
+                    <option key={m} value={m}>
+                      {formatModelDisplayName(m)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1.5">
+                  <div className="text-[11px] text-muted-foreground">创作时间</div>
+                  <select
+                    value={filterDate}
+                    onChange={(e) => setFilterDate(e.target.value as DateFilter)}
+                    aria-label="按创作时间筛选"
+                    className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
                   >
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    <span className="hidden xl:inline">筛选</span>
-                    {hasFilters && <span className="h-1.5 w-1.5 rounded-full bg-[#47C86D]" />}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-foreground">
-                      筛选与排序（共 {totalFiltered} 件）
-                    </span>
-                    {hasFilters && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFilterProvider("all");
-                          setFilterModel("all");
-                          setFilterDate("all");
-                        }}
-                        className="text-xs text-[#47C86D] hover:underline cursor-pointer"
-                      >
-                        重置
-                      </button>
-                    )}
-                  </div>
+                    <option value="all">全部时间</option>
+                    <option value="today">今天</option>
+                    <option value="week">近 7 天</option>
+                    <option value="month">近 30 天</option>
+                  </select>
+                </div>
 
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] text-muted-foreground">模型提供商</div>
-                    <select
-                      value={filterProvider}
-                      onChange={(e) => setFilterProvider(e.target.value as ProviderId | "all")}
-                      className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 text-xs text-foreground outline-none"
-                    >
-                      <option value="all">全部提供商</option>
-                      {(Object.keys(PROVIDER_META) as ProviderId[]).map((pid) => (
-                        <option key={pid} value={pid}>
-                          {PROVIDER_META[pid].name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="space-y-1.5">
+                  <div className="text-[11px] text-muted-foreground">排序</div>
+                  <select
+                    value={sortOrder}
+                    onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+                    aria-label="排序方式"
+                    className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
+                  >
+                    <option value="newest">最新创作</option>
+                    <option value="oldest">最早创作</option>
+                  </select>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
 
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] text-muted-foreground">模型</div>
-                    <select
-                      value={filterModel}
-                      onChange={(e) => setFilterModel(e.target.value)}
-                      className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 font-mono text-xs text-foreground outline-none"
-                    >
-                      <option value="all">全部模型</option>
-                      {modelOptions.map((m) => (
-                        <option key={m} value={m}>
-                          {formatModelDisplayName(m)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] text-muted-foreground">创作时间</div>
-                      <select
-                        value={filterDate}
-                        onChange={(e) => setFilterDate(e.target.value as DateFilter)}
-                        className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
-                      >
-                        <option value="all">全部时间</option>
-                        <option value="today">今天</option>
-                        <option value="week">近 7 天</option>
-                        <option value="month">近 30 天</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] text-muted-foreground">排序</div>
-                      <select
-                        value={sortOrder}
-                        onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
-                        className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
-                      >
-                        <option value="newest">最新创作</option>
-                        <option value="oldest">最早创作</option>
-                      </select>
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
-
+          {!IS_SHOWCASE_MODE && (
+            <>
               {/* Multi-Select & Batch Export ZIP */}
               <button
                 type="button"
@@ -312,15 +332,18 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
                 <Settings className="h-3.5 w-3.5" />
               </button>
             </>
-          ) : (
+          )}
+
+          {IS_SHOWCASE_MODE && (
             <a
-              href="https://github.com"
+              href="https://github.com/itsaxon/lumen-studio"
               target="_blank"
               rel="noreferrer"
+              aria-label="GitHub 仓库"
               className="frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground sm:px-3.5"
             >
               <Github className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">本地部署</span>
+              <span className="hidden sm:inline">GitHub</span>
             </a>
           )}
 
@@ -337,8 +360,47 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
         </div>
       </div>
 
+      {/* Expanded Mobile Search Row (<640px, both modes) */}
+      {mobileSearchOpen && (
+        <div
+          id="lumen-mobile-search"
+          className="frost-bar pointer-events-auto mx-auto mt-2 flex h-10 max-w-[1680px] items-center gap-2 rounded-full px-3.5 sm:hidden"
+        >
+          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="搜索提示词、模型…"
+            aria-label="搜索作品"
+            className="h-full w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => setSearchQuery("")}
+              className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="收起搜索"
+            onClick={() => setMobileSearchOpen(false)}
+            className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Compact Mobile Nav Strip */}
-      <div className="frost-bar pointer-events-auto mx-auto mt-2 flex w-fit max-w-full items-center justify-center gap-0.5 rounded-full p-1 lg:hidden">
+      <nav
+        aria-label="主导航（移动端）"
+        className="frost-bar pointer-events-auto mx-auto mt-2 flex w-fit max-w-full items-center justify-center gap-0.5 rounded-full p-1 lg:hidden"
+      >
         {navItems.map((item) => {
           const active = activeView === item.id;
           return (
@@ -355,7 +417,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
             </button>
           );
         })}
-      </div>
+      </nav>
     </header>
   );
 }

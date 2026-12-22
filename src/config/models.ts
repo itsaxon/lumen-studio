@@ -1,4 +1,5 @@
 import type { ModelConfig, ParamFieldSchema, ProviderId } from "@/types";
+import { filterValidModels } from "./modelSchema.ts";
 
 const OPENAI_IMAGE_PARAMS: ParamFieldSchema[] = [
   {
@@ -1097,24 +1098,28 @@ export const BUILTIN_MODELS: ModelConfig[] = [
 ];
 
 export function mergeModelConfigs(customModels: ModelConfig[]): ModelConfig[] {
-  if (!customModels || customModels.length === 0) return BUILTIN_MODELS;
+  const valid = filterValidModels(customModels);
+  if (valid.length === 0) return BUILTIN_MODELS;
   const map = new Map<string, ModelConfig>();
   for (const m of BUILTIN_MODELS) {
     map.set(`${m.provider}::${m.id}`, m);
   }
-  for (const cm of customModels) {
-    if (!cm.provider || !cm.id) continue;
+  for (const cm of valid) {
     const key = `${cm.provider}::${cm.id}`;
     const existing = map.get(key);
-    map.set(key, existing ? { ...existing, ...cm } : cm);
+    map.set(
+      key,
+      existing ? { ...existing, ...cm, endpoint: cm.endpoint || existing.endpoint } : cm,
+    );
   }
   return Array.from(map.values());
 }
 
 export function getDefaultParams(model: ModelConfig): Record<string, unknown> {
   const defaults: Record<string, unknown> = {};
+  if (!Array.isArray(model.params)) return defaults;
   for (const field of model.params) {
-    if (field.defaultValue !== undefined) {
+    if (field && typeof field.key === "string" && field.defaultValue !== undefined) {
       defaults[field.key] = field.defaultValue;
     }
   }

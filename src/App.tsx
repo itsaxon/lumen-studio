@@ -1,17 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
-import { useCallback, useEffect, useMemo } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Toaster, toast } from "sonner";
-import { PromptComposer } from "@/components/composer/PromptComposer";
 import { DetailModal } from "@/components/gallery/DetailModal";
 import { GalleryGrid } from "@/components/gallery/GalleryGrid";
 import { TopBar } from "@/components/layout/TopBar";
 import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
-import { SettingsModal } from "@/components/settings/SettingsModal";
-import { ShowcaseHero } from "@/components/showcase/ShowcaseHero";
-import { TasksDrawer } from "@/components/tasks/TasksDrawer";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getDefaultParams, mergeModelConfigs } from "@/config/models";
+import { resolveDetailSelection } from "@/lib/detailSelection";
+import { formatBytes } from "@/lib/utils";
 import {
   deleteGalleryItem,
   emptyGalleryTrash,
@@ -26,11 +25,22 @@ import {
   saveCustomModels,
   updateGalleryItem,
 } from "@/services/api";
-import { useTaskRunner } from "@/services/taskRunner";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { GalleryItem, ModelConfig } from "@/types";
 
+// Mode-exclusive layers are lazy so the showcase bundle never ships studio
+// generation code, and the studio bundle never ships the WebGL hero.
+const ShowcaseHero = lazy(() =>
+  import("@/components/showcase/ShowcaseHero").then((m) => ({ default: m.ShowcaseHero })),
+);
+const StudioLayer = lazy(() => import("@/components/StudioLayer"));
+
 const EMPTY_ITEMS: GalleryItem[] = [];
+
+type ConfirmState =
+  | { kind: "deleteForever"; item: GalleryItem }
+  | { kind: "emptyTrash"; count: number; bytes: number }
+  | null;
 
 export function App() {
   const queryClient = useQueryClient();
@@ -46,6 +56,9 @@ export function App() {
   const selectedIds = useStudioStore((s) => s.selectedIds);
   const clearSelection = useStudioStore((s) => s.clearSelection);
   const loadRemix = useStudioStore((s) => s.loadRemix);
+
+  const [confirmState, setConfirmState] = useState<ConfirmState>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -100,8 +113,6 @@ export function App() {
     () => mergeModelConfigs(customModelsQuery.data ?? []),
     [customModelsQuery.data],
   );
-
-  const { enqueueTasks, retryTask, dismissTask, clearDone } = useTaskRunner(models);
 
   const allItems = galleryQuery.data?.items ?? EMPTY_ITEMS;
 
@@ -164,60 +175,121 @@ export function App() {
     return list;
   }, [allItems, activeView, filterProvider, filterModel, filterDate, searchQuery, sortOrder]);
 
-  const selectedIndex = useMemo(
-    () => (selectedItemId ? filteredItems.findIndex((i) => i.id === selectedItemId) : -1),
-    [filteredItems, selectedItemId],
+  // Selection stays consistent with filters/deletes: resolve against the
+  // filtered list first, then all non-trashed items (hero can open any item).
+  const detail = useMemo(
+    () => resolveDetailSelection(selectedItemId, filteredItems, allItems),
+    [selectedItemId, filteredItems, allItems],
   );
-  const selectedItem = selectedIndex >= 0 ? (filteredItems[selectedIndex] ?? null) : null;
+
+  // A dangling id (item deleted/filtered away everywhere) must never keep the
+  // modal-less scroll lock engaged — clear it so Lenis resumes.
+  useEffect(() => {
+    if (selectedItemId && !galleryQuery.isLoading && !detail.item) {
+      setSelectedItemId(null);
+    }
+  }, [selectedItemId, detail.item, galleryQuery.isLoading, setSelectedItemId]);
 
   const invalidateGallery = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ["gallery"] }),
     [queryClient],
   );
 
-  const handleToggleFavorite = useCallback(
-    async (item: GalleryItem) => {
-      await updateGalleryItem(item.id, { favorite: !item.favorite });
-      await invalidateGallery();
+  const runGuarded = useCallback(async (fn: () => Promise<void>, fallbackMsg: string) => {
+    try {
+      await fn();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : fallbackMsg);
+    }
+  }, []);
+
+  const handleOpenItem = useCallback(
+    (id: string) => {
+      if (!allItems.some((i) => i.id === id)) {
+        toast.error("作品不存在或已被删除");
+        setSelectedItemId(null);
+        return;
+      }
+      setSelectedItemId(id);
     },
-    [invalidateGallery],
+    [allItems, setSelectedItemId],
+  );
+
+  const handleToggleFavorite = useCallback(
+    (item: GalleryItem) => {
+      void runGuarded(async () => {
+        // Use the freshest favorite flag, not a possibly stale card snapshot.
+        const latest = allItems.find((i) => i.id === item.id) ?? item;
+        await updateGalleryItem(latest.id, { favorite: !latest.favorite });
+        await invalidateGallery();
+      }, "收藏操作失败");
+    },
+    [allItems, invalidateGallery, runGuarded],
   );
 
   const handleTrash = useCallback(
-    async (item: GalleryItem) => {
-      await deleteGalleryItem(item.id, false);
-      if (selectedItemId === item.id) setSelectedItemId(null);
-      await invalidateGallery();
-      toast.success("已移入回收站");
+    (item: GalleryItem) => {
+      void runGuarded(async () => {
+        await deleteGalleryItem(item.id, false);
+        if (selectedItemId === item.id) setSelectedItemId(null);
+        await invalidateGallery();
+        toast.success("已移入回收站");
+      }, "移入回收站失败");
     },
-    [invalidateGallery, selectedItemId, setSelectedItemId],
+    [invalidateGallery, runGuarded, selectedItemId, setSelectedItemId],
   );
 
   const handleRestore = useCallback(
-    async (item: GalleryItem) => {
-      await restoreGalleryItem(item.id);
-      if (selectedItemId === item.id) setSelectedItemId(null);
-      await invalidateGallery();
-      toast.success("已恢复作品");
+    (item: GalleryItem) => {
+      void runGuarded(async () => {
+        await restoreGalleryItem(item.id);
+        if (selectedItemId === item.id) setSelectedItemId(null);
+        await invalidateGallery();
+        toast.success("已恢复作品");
+      }, "恢复作品失败");
     },
-    [invalidateGallery, selectedItemId, setSelectedItemId],
+    [invalidateGallery, runGuarded, selectedItemId, setSelectedItemId],
   );
 
-  const handleDeleteForever = useCallback(
-    async (item: GalleryItem) => {
-      await deleteGalleryItem(item.id, true);
-      if (selectedItemId === item.id) setSelectedItemId(null);
-      await invalidateGallery();
-      toast.success("已永久删除");
-    },
-    [invalidateGallery, selectedItemId, setSelectedItemId],
-  );
+  // Irreversible actions always go through an accessible confirmation dialog.
+  const handleDeleteForever = useCallback((item: GalleryItem) => {
+    setConfirmState({ kind: "deleteForever", item });
+  }, []);
 
-  const handleEmptyTrash = useCallback(async () => {
-    const count = await emptyGalleryTrash();
-    await invalidateGallery();
-    toast.success(`已清空回收站（${count} 件）`);
-  }, [invalidateGallery]);
+  const handleEmptyTrash = useCallback(() => {
+    const count = allItems.filter((i) => i.trashed).length;
+    if (count === 0) {
+      toast.info("回收站已经是空的");
+      return;
+    }
+    setConfirmState({
+      kind: "emptyTrash",
+      count,
+      bytes: galleryQuery.data?.stats?.trashBytes ?? 0,
+    });
+  }, [allItems, galleryQuery.data?.stats?.trashBytes]);
+
+  const runConfirm = useCallback(async () => {
+    if (!confirmState) return;
+    setConfirmBusy(true);
+    try {
+      if (confirmState.kind === "deleteForever") {
+        await deleteGalleryItem(confirmState.item.id, true);
+        if (selectedItemId === confirmState.item.id) setSelectedItemId(null);
+        await invalidateGallery();
+        toast.success("已永久删除");
+      } else {
+        const count = await emptyGalleryTrash();
+        await invalidateGallery();
+        toast.success(`已清空回收站（${count} 件）`);
+      }
+      setConfirmState(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "操作失败，请重试");
+    } finally {
+      setConfirmBusy(false);
+    }
+  }, [confirmState, invalidateGallery, selectedItemId, setSelectedItemId]);
 
   const handleRemix = useCallback(
     (item: GalleryItem) => {
@@ -296,13 +368,9 @@ export function App() {
 
   const handleImportZip = useCallback(
     async (file: File) => {
-      try {
-        const res = await importGalleryZip(file);
-        await invalidateGallery();
-        toast.success(`成功导入 ${res.imported} 件作品`);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "导入失败");
-      }
+      const res = await importGalleryZip(file);
+      await invalidateGallery();
+      toast.success(`成功导入 ${res.imported} 件作品`);
     },
     [invalidateGallery],
   );
@@ -322,20 +390,33 @@ export function App() {
   const handleCloseDetail = useCallback(() => setSelectedItemId(null), [setSelectedItemId]);
 
   const handlePrev = useCallback(() => {
-    if (selectedIndex > 0) setSelectedItemId(filteredItems[selectedIndex - 1]!.id);
-  }, [filteredItems, selectedIndex, setSelectedItemId]);
+    if (detail.index > 0) setSelectedItemId(detail.navList[detail.index - 1]!.id);
+  }, [detail, setSelectedItemId]);
 
   const handleNext = useCallback(() => {
-    if (selectedIndex >= 0 && selectedIndex < filteredItems.length - 1) {
-      setSelectedItemId(filteredItems[selectedIndex + 1]!.id);
+    if (detail.index >= 0 && detail.index < detail.navList.length - 1) {
+      setSelectedItemId(detail.navList[detail.index + 1]!.id);
     }
-  }, [filteredItems, selectedIndex, setSelectedItemId]);
+  }, [detail, setSelectedItemId]);
+
+  const galleryError = galleryQuery.isError
+    ? galleryQuery.error instanceof Error
+      ? galleryQuery.error.message
+      : "无法加载画廊数据"
+    : null;
 
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider delayDuration={200}>
-        <SmoothScrollProvider>
+        <SmoothScrollProvider extraLocked={confirmState !== null}>
           <div className="relative min-h-dvh bg-background text-foreground">
+            <a
+              href="#lumen-gallery"
+              className="frost-pill sr-only rounded-full px-4 py-2 text-sm text-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70]"
+            >
+              跳到作品集
+            </a>
+
             {/* Subtle Translucent Pearl-White Top Mist (Studio Mode) */}
             {!IS_SHOWCASE_MODE && (
               <div
@@ -355,11 +436,13 @@ export function App() {
             />
 
             {IS_SHOWCASE_MODE && (
-              <ShowcaseHero
-                items={showcaseItems}
-                onExplore={handleExplore}
-                onOpenItem={setSelectedItemId}
-              />
+              <Suspense fallback={null}>
+                <ShowcaseHero
+                  items={showcaseItems}
+                  onExplore={handleExplore}
+                  onOpenItem={handleOpenItem}
+                />
+              </Suspense>
             )}
 
             <main>
@@ -367,7 +450,9 @@ export function App() {
                 items={filteredItems}
                 modelOptions={modelOptions}
                 isLoading={galleryQuery.isLoading}
-                onOpenItem={setSelectedItemId}
+                error={galleryError}
+                onRetry={() => void galleryQuery.refetch()}
+                onOpenItem={handleOpenItem}
                 onToggleFavorite={handleToggleFavorite}
                 onRestore={handleRestore}
                 onDeleteForever={handleDeleteForever}
@@ -376,21 +461,9 @@ export function App() {
             </main>
 
             {!IS_SHOWCASE_MODE && (
-              <>
-                <PromptComposer
+              <Suspense fallback={null}>
+                <StudioLayer
                   models={models}
-                  providers={providersQuery.data ?? []}
-                  onSubmitTasks={enqueueTasks}
-                />
-
-                <TasksDrawer
-                  onRetry={(tk) => void retryTask(tk)}
-                  onDismiss={(id) => void dismissTask(id)}
-                  onClearDone={() => void clearDone()}
-                  onOpenItem={(id) => setSelectedItemId(id)}
-                />
-
-                <SettingsModal
                   providers={providersQuery.data ?? []}
                   stats={galleryQuery.data?.stats}
                   customModels={customModelsQuery.data ?? []}
@@ -398,16 +471,17 @@ export function App() {
                   onRescan={handleRescan}
                   onImportZip={handleImportZip}
                   onExportAllZip={handleExportAllZip}
+                  onOpenItem={handleOpenItem}
                 />
-              </>
+              </Suspense>
             )}
 
             <DetailModal
-              item={selectedItem}
-              currentIndex={selectedIndex}
-              totalCount={filteredItems.length}
-              hasPrev={selectedIndex > 0}
-              hasNext={selectedIndex >= 0 && selectedIndex < filteredItems.length - 1}
+              item={detail.item}
+              currentIndex={detail.index}
+              totalCount={detail.totalCount}
+              hasPrev={detail.index > 0}
+              hasNext={detail.index >= 0 && detail.index < detail.navList.length - 1}
               onClose={handleCloseDetail}
               onPrev={handlePrev}
               onNext={handleNext}
@@ -419,13 +493,51 @@ export function App() {
               onDeleteForever={handleDeleteForever}
             />
 
+            <ConfirmDialog
+              open={confirmState !== null}
+              danger
+              busy={confirmBusy}
+              title={confirmState?.kind === "emptyTrash" ? "清空回收站？" : "永久删除这件作品？"}
+              description={
+                confirmState?.kind === "emptyTrash" ? (
+                  <>
+                    <p>
+                      将永久删除回收站中的全部{" "}
+                      <strong className="text-foreground">{confirmState.count} 件</strong> 作品
+                      {confirmState.bytes > 0 && `（约 ${formatBytes(confirmState.bytes)}）`}
+                      ，文件会从本地磁盘移除，此操作不可撤销。
+                    </p>
+                    <p>如仍需保留，请先恢复相关作品。</p>
+                  </>
+                ) : confirmState?.kind === "deleteForever" ? (
+                  <>
+                    <p>此操作不可撤销，文件将从本地磁盘永久移除：</p>
+                    <p className="frost-track rounded-lg p-2.5 text-foreground/90">
+                      {confirmState.item.prompt.slice(0, 80) || "（无提示词）"}
+                      {confirmState.item.fileSize > 0 &&
+                        ` · ${formatBytes(confirmState.item.fileSize)}`}
+                    </p>
+                  </>
+                ) : null
+              }
+              confirmLabel={
+                confirmState?.kind === "emptyTrash"
+                  ? `永久删除 ${confirmState.count} 件`
+                  : "永久删除"
+              }
+              onCancel={() => {
+                if (!confirmBusy) setConfirmState(null);
+              }}
+              onConfirm={() => void runConfirm()}
+            />
+
             <Toaster
               theme={theme}
               position="top-center"
-              offset={84}
-              mobileOffset={{ top: 76 }}
+              offset="calc(var(--topbar-h, 76px) + 12px)"
+              mobileOffset={{ top: "calc(var(--topbar-h, 116px) + 8px)" }}
               toastOptions={{
-                className: "!frost-panel !text-foreground !rounded-2xl",
+                className: "frost-panel text-foreground rounded-2xl",
               }}
             />
           </div>

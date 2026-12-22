@@ -11,13 +11,14 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { type ChangeEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useShallow } from "zustand/react/shallow";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { getDefaultParams, PROVIDER_META } from "@/config/models";
 import { cn, formatModelDisplayName, formatShortModelBadge } from "@/lib/utils";
-import { resolveGalleryAssetUrl } from "@/services/api";
+import { resolveGalleryAssetUrl, uploadReferenceAsset } from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
 import type {
   GenerationMode,
@@ -73,7 +74,32 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
     compareModelKeys,
     toggleCompareModel,
     setSettingsOpen,
-  } = useStudioStore();
+  } = useStudioStore(
+    useShallow((s) => ({
+      mode: s.mode,
+      setMode: s.setMode,
+      provider: s.provider,
+      modelId: s.modelId,
+      setProviderAndModel: s.setProviderAndModel,
+      prompt: s.prompt,
+      setPrompt: s.setPrompt,
+      negativePrompt: s.negativePrompt,
+      setNegativePrompt: s.setNegativePrompt,
+      params: s.params,
+      setParam: s.setParam,
+      references: s.references,
+      addReference: s.addReference,
+      removeReference: s.removeReference,
+      clearReferences: s.clearReferences,
+      batchCount: s.batchCount,
+      setBatchCount: s.setBatchCount,
+      compareMode: s.compareMode,
+      setCompareMode: s.setCompareMode,
+      compareModelKeys: s.compareModelKeys,
+      toggleCompareModel: s.toggleCompareModel,
+      setSettingsOpen: s.setSettingsOpen,
+    })),
+  );
 
   const [focused, setFocused] = useState(false);
   const [showNegative, setShowNegative] = useState(false);
@@ -147,22 +173,49 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
     role: ReferenceAsset["role"],
   ) => {
     const files = Array.from(e.target.files || []);
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) continue;
-      const dataUrl = await fileToDataUrl(file);
-      addReference({
-        role,
-        name: file.name,
-        mimeType: file.type,
-        url: dataUrl,
-      });
-    }
     e.target.value = "";
+    let added = 0;
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) {
+        toast.error(`「${file.name}」不是图片文件，已跳过`);
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error(`「${file.name}」超过 10 MB 限制，已跳过`);
+        continue;
+      }
+      if (references.length + added >= 8) {
+        toast.error("参考图最多 8 张");
+        break;
+      }
+      try {
+        const dataUrl = await fileToDataUrl(file);
+        // Persist once under gallery/refs; tasks then carry only the path,
+        // keeping .tasks.json small and refresh-resume cheap.
+        const saved = await uploadReferenceAsset({
+          dataUrl,
+          name: file.name,
+          role,
+          mimeType: file.type,
+        });
+        addReference(saved);
+        added += 1;
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : `上传「${file.name}」失败`);
+      }
+    }
   };
 
   const handleGenerate = async () => {
-    if (!selectedModel) return;
-    if (!prompt.trim() && references.length === 0) {
+    if (!selectedModel) {
+      toast.error("请先选择一个模型");
+      return;
+    }
+    if (needsReferences && references.length === 0) {
+      toast.error(mode === "image-to-video" ? "请先上传首帧图" : "请先上传参考图");
+      return;
+    }
+    if (!prompt.trim() && !(needsReferences && references.length > 0)) {
       toast.error("请输入提示词");
       return;
     }
@@ -343,7 +396,10 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                       </span>
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" className="max-h-[min(420px,70dvh)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain p-3">
+                  <PopoverContent
+                    align="end"
+                    className="max-h-[min(420px,70dvh)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain p-3"
+                  >
                     <div className="space-y-3">
                       {groupedModels.map(([pid, list]) => {
                         const status = providerStatusMap.get(pid);
@@ -425,7 +481,10 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                       <span className="font-mono text-[11px]">{paramSummary}</span>
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3">
+                  <PopoverContent
+                    align="end"
+                    className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3"
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-foreground">生成参数</span>
                       <span className="font-mono text-[10px] text-muted-foreground">
@@ -552,7 +611,11 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                     {compareMode && <span>对比 {compareModelKeys.length}</span>}
                   </button>
                 </PopoverTrigger>
-                <PopoverContent align="end" className="max-h-80 w-[min(20rem,calc(100vw-1.5rem))] space-y-2.5 overflow-y-auto overscroll-contain" data-lenis-prevent>
+                <PopoverContent
+                  align="end"
+                  className="max-h-80 w-[min(20rem,calc(100vw-1.5rem))] space-y-2.5 overflow-y-auto overscroll-contain"
+                  data-lenis-prevent
+                >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold">多模型并行对比</span>
                     <Switch checked={compareMode} onCheckedChange={setCompareMode} />
@@ -653,7 +716,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                   {mode === "image-to-video" ? (
                     <>
                       {firstFrameRef ? (
-                        <div className="relative h-12 w-16 overflow-hidden rounded-xl border border-[#47C86D]/55">
+                        <div className="relative h-12 w-16 overflow-hidden rounded-xl border border-border-strong">
                           <img
                             src={resolveGalleryAssetUrl(firstFrameRef.url)}
                             alt="首帧图"
@@ -664,8 +727,9 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                           </span>
                           <button
                             type="button"
+                            aria-label="移除首帧图"
                             onClick={() => removeReference(references.indexOf(firstFrameRef))}
-                            className="absolute right-0.5 top-0.5 rounded-full bg-[#080808]/75 p-0.5 text-white cursor-pointer"
+                            className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#080808]/85 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                           >
                             <X className="h-2.5 w-2.5" />
                           </button>
@@ -694,8 +758,9 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                             </span>
                             <button
                               type="button"
+                              aria-label="移除尾帧图"
                               onClick={() => removeReference(references.indexOf(lastFrameRef))}
-                              className="absolute right-0.5 top-0.5 rounded-full bg-[#080808]/75 p-0.5 text-white cursor-pointer"
+                              className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#080808]/85 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                             >
                               <X className="h-2.5 w-2.5" />
                             </button>
@@ -725,8 +790,9 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                             />
                             <button
                               type="button"
+                              aria-label="移除参考图"
                               onClick={() => removeReference(idx)}
-                              className="absolute right-0.5 top-0.5 rounded-full bg-[#080808]/75 p-0.5 text-white cursor-pointer"
+                              className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#080808]/85 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                             >
                               <X className="h-2.5 w-2.5" />
                             </button>
@@ -758,8 +824,9 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                           />
                           <button
                             type="button"
+                            aria-label="移除参考图"
                             onClick={() => removeReference(idx)}
-                            className="absolute right-0.5 top-0.5 rounded-full bg-[#080808]/75 p-0.5 text-white cursor-pointer"
+                            className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#080808]/85 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                           >
                             <X className="h-2.5 w-2.5" />
                           </button>
@@ -832,7 +899,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
 
             <MagneticButton
               onClick={() => void handleGenerate()}
-              disabled={submitting}
+              disabled={submitting || (needsReferences && references.length === 0)}
               className="h-[42px] shrink-0 rounded-full bg-[#47C86D] px-5.5 text-sm font-semibold text-[#080808] shadow-[0_6px_24px_rgba(71,200,109,0.36)] transition-all hover:brightness-105"
             >
               <Sparkles className="h-4 w-4" />

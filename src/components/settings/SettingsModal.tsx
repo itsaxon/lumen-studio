@@ -1,6 +1,7 @@
 import { Code, Download, RefreshCw, Save, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useShallow } from "zustand/react/shallow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +36,14 @@ export function SettingsModal({
   onExportAllZip,
 }: SettingsModalProps) {
   const { notificationsEnabled, setNotificationsEnabled, settingsOpen, setSettingsOpen } =
-    useStudioStore();
+    useStudioStore(
+      useShallow((s) => ({
+        notificationsEnabled: s.notificationsEnabled,
+        setNotificationsEnabled: s.setNotificationsEnabled,
+        settingsOpen: s.settingsOpen,
+        setSettingsOpen: s.setSettingsOpen,
+      })),
+    );
 
   const [showModelEditor, setShowModelEditor] = useState(false);
   const [modelsJson, setModelsJson] = useState("[]");
@@ -88,6 +96,8 @@ export function SettingsModal({
     setBusyAction(key);
     try {
       await fn();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "操作失败，请重试");
     } finally {
       setBusyAction(null);
     }
@@ -230,7 +240,8 @@ export function SettingsModal({
                 value={modelsJson}
                 onChange={(e) => setModelsJson(e.target.value)}
                 spellCheck={false}
-                className="w-full rounded-xl border border-border bg-[#080808]/60 p-3 font-mono text-[11px] text-foreground outline-none focus:border-[#47C86D]/60"
+                aria-label="自定义模型 JSON 配置"
+                className="w-full rounded-xl border border-border bg-muted/60 p-3 font-mono text-[11px] text-foreground outline-none focus:border-border-strong focus:ring-2 focus:ring-foreground/25"
               />
             </div>
           )}

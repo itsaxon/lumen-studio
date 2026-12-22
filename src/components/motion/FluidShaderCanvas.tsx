@@ -80,7 +80,8 @@ export function FluidShaderCanvas({ className, intensity = 1 }: FluidShaderCanva
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let reducedMotion = motionQuery?.matches ?? false;
     const gl = canvas.getContext("webgl", {
       alpha: false,
       antialias: false,
@@ -155,7 +156,8 @@ export function FluidShaderCanvas({ className, intensity = 1 }: FluidShaderCanva
     const frameInterval = coarse ? 50 : 33; // ~20fps on touch devices, ~30fps on desktop
 
     const renderFrame = (now: number) => {
-      resize();
+      // Resize is handled by ResizeObserver; reading clientWidth/Height here
+      // every frame would force layout on the main thread.
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(prog);
       gl.enableVertexAttribArray(posLoc);
@@ -206,11 +208,19 @@ export function FluidShaderCanvas({ className, intensity = 1 }: FluidShaderCanva
       io.observe(canvas);
     }
 
+    const onMotionChange = () => {
+      reducedMotion = motionQuery?.matches ?? false;
+      if (reducedMotion) renderFrame(performance.now());
+      kick();
+    };
+    motionQuery?.addEventListener("change", onMotionChange);
+
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
       io?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
+      motionQuery?.removeEventListener("change", onMotionChange);
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);

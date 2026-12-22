@@ -1,5 +1,5 @@
-import { Check, Heart, Play, RotateCcw, Trash2 } from "lucide-react";
-import { memo, useRef, useState } from "react";
+import { Check, Heart, ImageOff, Play, RotateCcw, Trash2 } from "lucide-react";
+import { memo, useEffect, useRef, useState } from "react";
 import { TiltCard } from "@/components/motion/TiltCard";
 import {
   cn,
@@ -10,6 +10,11 @@ import {
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { GalleryItem } from "@/types";
+
+// Evaluated once: hover-preview video must never mount/stream on touch devices.
+const FINE_POINTER =
+  typeof window !== "undefined" &&
+  Boolean(window.matchMedia?.("(hover: hover) and (pointer: fine)").matches);
 
 interface GalleryCardProps {
   item: GalleryItem;
@@ -30,8 +35,12 @@ function GalleryCardImpl({
   const isSelected = useStudioStore((s) => s.selectedIds.includes(item.id));
   const toggleItemSelected = useStudioStore((s) => s.toggleItemSelected);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const playTimerRef = useRef(0);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [hoveringVideo, setHoveringVideo] = useState(false);
+
+  useEffect(() => () => window.clearTimeout(playTimerRef.current), []);
 
   const thumbUrl = resolveGalleryAssetUrl(item.thumbPath || item.filePath);
   const originalUrl = resolveGalleryAssetUrl(item.filePath);
@@ -46,16 +55,15 @@ function GalleryCardImpl({
   const videoResLabel = formatResolutionBadge(item.width, item.height, item.params);
 
   const handleMouseEnter = () => {
-    if (item.mediaType !== "video") return;
-    // Never mount/stream video on touch devices (tap should open the modal).
-    if (!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) return;
+    if (item.mediaType !== "video" || !FINE_POINTER || failed) return;
     setHoveringVideo(true);
-    window.setTimeout(() => {
+    playTimerRef.current = window.setTimeout(() => {
       void videoRef.current?.play().catch(() => {});
     }, 0);
   };
 
   const handleMouseLeave = () => {
+    window.clearTimeout(playTimerRef.current);
     if (item.mediaType === "video") {
       setHoveringVideo(false);
       if (videoRef.current) {
@@ -73,6 +81,8 @@ function GalleryCardImpl({
     onOpen(item.id);
   };
 
+  const altText = item.prompt.slice(0, 100);
+
   const aspectRatio =
     item.width && item.height
       ? `${item.width} / ${item.height}`
@@ -88,9 +98,11 @@ function GalleryCardImpl({
     >
       <TiltCard
         onClick={handleClick}
+        aria-label={`${altText || "作品"}，打开详情`}
+        aria-pressed={selectMode ? isSelected : undefined}
         className={cn(
           "group relative overflow-hidden rounded-[18px] border bg-surface cursor-pointer transition-colors duration-300",
-          isSelected
+          isSelected && !IS_SHOWCASE_MODE
             ? "border-[#47C86D] ring-2 ring-[#47C86D]/50"
             : "border-[#DADADB]/16 hover:border-[#DADADB]/40",
         )}
@@ -99,14 +111,22 @@ function GalleryCardImpl({
           className="relative w-full overflow-hidden bg-[#121214]"
           style={aspectRatio ? { aspectRatio } : { minHeight: "220px" }}
         >
-          {item.mediaType === "video" ? (
+          {failed ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#1A1A1E] to-[#101013] text-[#8A8A92]">
+              <ImageOff className="h-6 w-6" aria-hidden="true" />
+              <span className="px-3 text-center font-mono text-[10px] tracking-wide">
+                {item.mediaType === "video" ? "视频预览不可用" : "图片加载失败"}
+              </span>
+            </div>
+          ) : item.mediaType === "video" ? (
             <>
               <img
                 src={thumbUrl}
-                alt={item.prompt}
+                alt={altText}
                 loading="lazy"
                 decoding="async"
                 onLoad={() => setLoaded(true)}
+                onError={() => setFailed(true)}
                 className={cn(
                   "h-full w-full object-cover transition-opacity duration-300",
                   loaded ? "opacity-100" : "opacity-0",
@@ -130,10 +150,11 @@ function GalleryCardImpl({
           ) : (
             <img
               src={thumbUrl}
-              alt={item.prompt}
+              alt={altText}
               loading="lazy"
               decoding="async"
               onLoad={() => setLoaded(true)}
+              onError={() => setFailed(true)}
               className={cn(
                 "block h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.035]",
                 loaded ? "opacity-100" : "opacity-0",
@@ -154,6 +175,7 @@ function GalleryCardImpl({
           {/* Selection Checkbox */}
           {selectMode && (
             <div
+              aria-hidden="true"
               className={cn(
                 "absolute right-3.5 top-3.5 z-20 flex h-6 w-6 items-center justify-center rounded-full border transition-colors",
                 isSelected

@@ -15,6 +15,25 @@
       content="Lumen — 本地优先的 AI 图片与视频创作工作室，无损原画归档与 GitHub Pages 展厅。"
     />
     <link rel="icon" type="image/png" href="./logo-dark.png" />
+    <script>
+      // Apply the persisted theme before first paint to avoid a dark flash
+      // for light-theme users (store key: lumen-studio-prefs-v2).
+      (() => {
+        let theme = "dark";
+        try {
+          const raw = localStorage.getItem("lumen-studio-prefs-v2");
+          const stored = raw ? JSON.parse(raw)?.state?.theme : null;
+          if (stored === "light" || stored === "dark") theme = stored;
+        } catch {
+          /* storage unavailable: keep default dark */
+        }
+        const root = document.documentElement;
+        root.classList.toggle("dark", theme === "dark");
+        root.classList.toggle("light", theme === "light");
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "light" ? "#f5f5f7" : "#080808");
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -22,7 +41,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-background text-foreground antialiased selection:bg-[#47C86D]/30 selection:text-foreground">
+  <body class="bg-background text-foreground antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
