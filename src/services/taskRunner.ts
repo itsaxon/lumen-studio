@@ -131,8 +131,6 @@ export function useTaskRunner(models: ModelConfig[]) {
       outputs: GeneratedMediaOutput[],
       meta: {
         usage?: UsageInfo;
-        rawRequest?: Record<string, unknown>;
-        rawResponse?: Record<string, unknown>;
         modelName?: string;
       },
     ) => {
@@ -160,8 +158,6 @@ export function useTaskRunner(models: ModelConfig[]) {
           tags: [],
           references: task.references,
           usage: meta.usage,
-          rawRequest: meta.rawRequest ?? task.rawRequest,
-          rawResponse: meta.rawResponse,
           batchId: task.batchId,
           sourceUrl: out.sourceUrl,
           sourceBase64: out.sourceBase64,
@@ -219,7 +215,6 @@ export function useTaskRunner(models: ModelConfig[]) {
             if (poll.status === "succeeded" && poll.outputs) {
               await finalizeOutputs(current, poll.outputs, {
                 usage: poll.usage,
-                rawResponse: poll.rawResponse,
                 modelName: modelMeta?.name,
               });
               break;
@@ -304,8 +299,6 @@ export function useTaskRunner(models: ModelConfig[]) {
         if (res.kind === "immediate") {
           await finalizeOutputs(submitting, res.outputs, {
             usage: res.usage,
-            rawRequest: res.rawRequest,
-            rawResponse: res.rawResponse,
             modelName: modelConfig.name,
           });
         } else {
@@ -314,7 +307,6 @@ export function useTaskRunner(models: ModelConfig[]) {
             status: "polling",
             progress: 20,
             remoteTaskId: res.remoteTaskId,
-            rawRequest: res.rawRequest,
           });
           void pollLoop(polling);
         }

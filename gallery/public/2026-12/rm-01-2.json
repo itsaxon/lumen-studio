@@ -24,18 +24,5 @@
   "tags": [
     "Portrait"
   ],
-  "batchId": "rm-work-1",
-  "rawRequest": {
-    "source": "real-media",
-    "workId": "1",
-    "title": "Mirror Corset · Feather Collar"
-  },
-  "rawResponse": {
-    "source": null,
-    "shotCount": 2,
-    "shotIndex": 2,
-    "originalImage": "media/prompt/images/3-镜面束腰-羽毛领-1584.jpg",
-    "originalWidth": 1584,
-    "originalHeight": 2816
-  }
+  "batchId": "rm-work-1"
 }

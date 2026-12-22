@@ -24,18 +24,5 @@
   "tags": [
     "Portrait"
   ],
-  "batchId": "rm-work-2",
-  "rawRequest": {
-    "source": "real-media",
-    "workId": "2",
-    "title": "Graffiti Shutter · Cat Ears"
-  },
-  "rawResponse": {
-    "source": null,
-    "shotCount": 2,
-    "shotIndex": 1,
-    "originalImage": "media/prompt/images/2-涂鸦卷帘门-猫耳.jpg",
-    "originalWidth": 1440,
-    "originalHeight": 2560
-  }
+  "batchId": "rm-work-2"
 }

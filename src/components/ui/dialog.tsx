@@ -15,10 +15,11 @@ export function DialogContent({
 }: ComponentProps<typeof DialogPrimitive.Content> & { hideClose?: boolean }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#050507]/78 backdrop-blur-xl transition-opacity" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#050507]/82 transition-opacity" />
       <DialogPrimitive.Content
+        data-lenis-prevent
         className={cn(
-          "frost-panel fixed left-1/2 top-1/2 z-50 w-[min(94vw,45rem)] max-h-[88vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[22px] p-6 text-foreground outline-none",
+          "frost-panel fixed left-1/2 top-1/2 z-50 w-[min(94vw,45rem)] max-h-[min(88dvh,88vh)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-[22px] p-5 text-foreground outline-none sm:p-6",
           className,
         )}
         {...props}

@@ -28,36 +28,36 @@ interface TopBarProps {
 const BASE = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
 
 export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBarProps) {
-  const {
-    theme,
-    toggleTheme,
-    activeView,
-    setActiveView,
-    searchQuery,
-    setSearchQuery,
-    filterProvider,
-    setFilterProvider,
-    filterModel,
-    setFilterModel,
-    filterDate,
-    setFilterDate,
-    sortOrder,
-    setSortOrder,
-    selectMode,
-    toggleSelectMode,
-    selectedIds,
-    setSettingsOpen,
-    setTasksDrawerOpen,
-  } = useStudioStore();
+  const theme = useStudioStore((s) => s.theme);
+  const toggleTheme = useStudioStore((s) => s.toggleTheme);
+  const activeView = useStudioStore((s) => s.activeView);
+  const setActiveView = useStudioStore((s) => s.setActiveView);
+  const searchQuery = useStudioStore((s) => s.searchQuery);
+  const setSearchQuery = useStudioStore((s) => s.setSearchQuery);
+  const filterProvider = useStudioStore((s) => s.filterProvider);
+  const setFilterProvider = useStudioStore((s) => s.setFilterProvider);
+  const filterModel = useStudioStore((s) => s.filterModel);
+  const setFilterModel = useStudioStore((s) => s.setFilterModel);
+  const filterDate = useStudioStore((s) => s.filterDate);
+  const setFilterDate = useStudioStore((s) => s.setFilterDate);
+  const sortOrder = useStudioStore((s) => s.sortOrder);
+  const setSortOrder = useStudioStore((s) => s.setSortOrder);
+  const selectMode = useStudioStore((s) => s.selectMode);
+  const toggleSelectMode = useStudioStore((s) => s.toggleSelectMode);
+  const selectedIds = useStudioStore((s) => s.selectedIds);
+  const setSettingsOpen = useStudioStore((s) => s.setSettingsOpen);
+  const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
 
-  const tasks = useTaskStore((s) => s.tasks);
-  const activeTaskCount = tasks.filter(
-    (tk) =>
-      tk.status === "queued" ||
-      tk.status === "submitting" ||
-      tk.status === "polling" ||
-      tk.status === "downloading",
-  ).length;
+  const activeTaskCount = useTaskStore(
+    (s) =>
+      s.tasks.filter(
+        (tk) =>
+          tk.status === "queued" ||
+          tk.status === "submitting" ||
+          tk.status === "polling" ||
+          tk.status === "downloading",
+      ).length,
+  );
 
   const navItems: Array<{ id: NavView; label: string }> = [
     { id: "all", label: "全部" },
@@ -78,8 +78,8 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
   const logoSrc = `${BASE}/${theme === "dark" ? "logo-dark.png" : "logo-light.png"}`;
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pt-3.5 sm:px-6">
-      <div className="frost-bar pointer-events-auto mx-auto flex h-[54px] max-w-[1680px] items-center justify-between gap-3 rounded-full px-3.5 sm:px-4">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:pt-3.5">
+      <div className="frost-bar pointer-events-auto mx-auto flex h-[54px] max-w-[1680px] items-center justify-between gap-2 rounded-full px-3 sm:gap-3 sm:px-4">
         {/* Left: User Logo + Brand Wordmark ONLY */}
         <button
           type="button"
@@ -129,7 +129,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
         </nav>
 
         {/* Right Controls */}
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
           {!IS_SHOWCASE_MODE ? (
             <>
               {/* Frosted Search Capsule (NO black fill!) */}
@@ -161,7 +161,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
                     type="button"
                     aria-label="筛选作品"
                     className={cn(
-                      "frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs text-foreground/90 cursor-pointer",
+                      "frost-pill flex h-8.5 w-8.5 items-center justify-center gap-1.5 rounded-full text-xs text-foreground/90 cursor-pointer xl:w-auto xl:px-3",
                       hasFilters && "border-[#47C86D]/60",
                     )}
                   >
@@ -170,7 +170,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
                     {hasFilters && <span className="h-1.5 w-1.5 rounded-full bg-[#47C86D]" />}
                   </button>
                 </PopoverTrigger>
-                <PopoverContent align="end" className="w-80 space-y-3.5">
+                <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-foreground">
                       筛选与排序（共 {totalFiltered} 件）
@@ -258,7 +258,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
                 onClick={() => toggleSelectMode()}
                 title="批量选择并导出 ZIP"
                 className={cn(
-                  "frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs cursor-pointer",
+                  "frost-pill flex h-8.5 w-8.5 items-center justify-center gap-1.5 rounded-full px-0 text-xs cursor-pointer xl:w-auto xl:px-3",
                   selectMode ? "bg-[#DADADB] text-[#080808] font-medium" : "text-foreground/90",
                 )}
               >
@@ -269,9 +269,15 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
               </button>
 
               {selectMode && selectedIds.length > 0 && (
-                <Button variant="accent" size="sm" onClick={onExportSelected}>
+                <Button
+                  variant="accent"
+                  size="sm"
+                  onClick={onExportSelected}
+                  aria-label="导出所选作品 ZIP"
+                  className="px-2.5 sm:px-3"
+                >
                   <Download className="h-3.5 w-3.5" />
-                  <span>导出 ZIP</span>
+                  <span className="hidden sm:inline">导出 ZIP</span>
                 </Button>
               )}
 
@@ -280,7 +286,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
                 type="button"
                 onClick={() => setTasksDrawerOpen(true)}
                 title="查看任务队列"
-                className="frost-pill flex h-8.5 items-center gap-2 rounded-full px-3 text-xs font-medium text-foreground cursor-pointer"
+                className="frost-pill flex h-8.5 items-center gap-2 rounded-full px-2.5 text-xs font-medium text-foreground cursor-pointer sm:px-3"
               >
                 <span
                   className={cn(
@@ -290,7 +296,9 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
                       : "bg-[#DADADB]/45",
                   )}
                 />
-                <span>{activeTaskCount > 0 ? `${activeTaskCount} 生成中` : "任务队列"}</span>
+                <span className="hidden sm:inline">
+                  {activeTaskCount > 0 ? `${activeTaskCount} 生成中` : "任务队列"}
+                </span>
               </button>
 
               {/* Config & Recovery Modal Button */}
@@ -309,10 +317,10 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
               href="https://github.com"
               target="_blank"
               rel="noreferrer"
-              className="frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-foreground"
+              className="frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground sm:px-3.5"
             >
               <Github className="h-3.5 w-3.5" />
-              <span>本地部署</span>
+              <span className="hidden sm:inline">本地部署</span>
             </a>
           )}
 
@@ -330,7 +338,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
       </div>
 
       {/* Compact Mobile Nav Strip */}
-      <div className="frost-bar pointer-events-auto mx-auto mt-2 flex max-w-md items-center justify-center gap-1 rounded-full p-1 lg:hidden">
+      <div className="frost-bar pointer-events-auto mx-auto mt-2 flex w-fit max-w-full items-center justify-center gap-0.5 rounded-full p-1 lg:hidden">
         {navItems.map((item) => {
           const active = activeView === item.id;
           return (
@@ -339,7 +347,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
               type="button"
               onClick={() => setActiveView(item.id)}
               className={cn(
-                "rounded-full px-3 py-1 text-xs transition-colors cursor-pointer",
+                "rounded-full px-2.5 py-1 text-xs transition-colors cursor-pointer sm:px-3",
                 active ? "bg-[#DADADB] font-semibold text-[#080808]" : "text-foreground/75",
               )}
             >

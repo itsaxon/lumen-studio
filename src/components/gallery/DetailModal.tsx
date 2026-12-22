@@ -1,5 +1,4 @@
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -69,11 +68,9 @@ export function DetailModal({
   onDeleteForever,
 }: DetailModalProps) {
   const [zoomed, setZoomed] = useState(false);
-  const [showRaw, setShowRaw] = useState(false);
 
   useEffect(() => {
     setZoomed(false);
-    setShowRaw(false);
   }, [item?.id]);
 
   useEffect(() => {
@@ -102,20 +99,30 @@ export function DetailModal({
     <AnimatePresence>
       {item && (
         <motion.div
+          key="detail-modal"
+          data-lenis-prevent
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-50 flex flex-col bg-[#050507]/96 backdrop-blur-2xl lg:flex-row"
+          transition={{ duration: 0.16, ease: "easeOut" }}
+          className="fixed inset-0 z-50 h-[100dvh] w-screen overflow-hidden bg-[#050507]/96 lg:flex-row"
           onClick={onClose}
         >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.985 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.99 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="flex h-full w-full flex-col lg:flex-row"
+          >
           {/* Left Darkroom Stage: Always Displays 100% ORIGINAL Full-Resolution Asset */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative flex min-h-[46vh] flex-1 items-center justify-center overflow-auto p-6 sm:p-10"
+            data-lenis-prevent
+            className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto overscroll-contain p-4 pt-16 sm:p-10"
           >
             {/* Top-Left Original Spec Pill */}
-            <div className="frost-pill pointer-events-none absolute left-6 top-5 z-10 flex items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[11px] text-[#F4F4F5]">
+            <div className="frost-pill pointer-events-none absolute left-3 top-3 z-10 flex max-w-[60vw] truncate items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11px] text-[#F4F4F5] sm:left-6 sm:top-5 sm:px-3.5">
               <span>原图</span>
               {item.width && item.height && (
                 <span>
@@ -127,7 +134,7 @@ export function DetailModal({
             </div>
 
             {/* Top-Right Stage Controls */}
-            <div className="absolute right-6 top-5 z-10 flex items-center gap-2">
+            <div className="absolute right-3 top-3 z-10 flex items-center gap-2 sm:right-6 sm:top-5">
               {item.mediaType === "image" && (
                 <button
                   type="button"
@@ -154,7 +161,7 @@ export function DetailModal({
                 type="button"
                 aria-label="上一件作品"
                 onClick={onPrev}
-                className="frost-pill absolute left-6 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer"
+                className="frost-pill absolute left-3 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer sm:left-6"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
@@ -164,15 +171,18 @@ export function DetailModal({
                 type="button"
                 aria-label="下一件作品"
                 onClick={onNext}
-                className="frost-pill absolute right-6 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer"
+                className="frost-pill absolute right-3 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer sm:right-6"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
             )}
 
-            {/* Shared-Element Full-Resolution Media */}
+            {/* Full-Resolution Media */}
             <motion.div
-              layoutId={`media-${item.id}`}
+              key={item.id}
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               className={cn(
                 "flex items-center justify-center",
                 zoomed ? "min-w-max cursor-zoom-out" : "max-h-full max-w-full",
@@ -188,7 +198,7 @@ export function DetailModal({
                   autoPlay
                   loop
                   playsInline
-                  className="max-h-[84vh] max-w-full rounded-2xl border border-[#DADADB]/20 shadow-[0_28px_72px_rgba(0,0,0,0.85)]"
+                  className="max-h-[52dvh] max-w-full rounded-2xl border border-[#DADADB]/20 shadow-[0_28px_72px_rgba(0,0,0,0.85)] lg:max-h-[84vh]"
                 />
               ) : (
                 <img
@@ -198,24 +208,25 @@ export function DetailModal({
                     "rounded-2xl border border-[#DADADB]/20 shadow-[0_28px_72px_rgba(0,0,0,0.85)] transition-all duration-300",
                     zoomed
                       ? "max-h-none max-w-none"
-                      : "max-h-[84vh] max-w-full object-contain cursor-zoom-in",
+                      : "max-h-[52dvh] max-w-full object-contain cursor-zoom-in lg:max-h-[84vh]",
                   )}
                 />
               )}
             </motion.div>
 
-            {/* Bottom Keyboard Counter Pill */}
-            <div className="frost-pill pointer-events-none absolute bottom-5 left-1/2 hidden -translate-x-1/2 rounded-full px-3.5 py-1.5 text-[11px] text-[#DADADB]/85 sm:block">
-              {currentIndex + 1} / {totalCount} · ← → 切换作品 · Esc 关闭
-            </div>
+          </div>
+
+          {/* Bottom Keyboard Counter Pill */}
+          <div className="frost-pill pointer-events-none absolute bottom-5 left-1/2 hidden -translate-x-1/2 rounded-full px-3.5 py-1.5 text-[11px] text-[#DADADB]/85 sm:block">
+            {currentIndex + 1} / {totalCount} · ← → 切换作品 · Esc 关闭
           </div>
 
           {/* Right Detached Floating Frosted Glass HUD Panel */}
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="p-3 lg:w-[416px] lg:p-4 lg:pl-0"
+            className="shrink-0 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 lg:w-[416px] lg:p-4 lg:pl-0"
           >
-            <div className="frost-panel flex h-full max-h-[50vh] flex-col overflow-hidden rounded-[20px] lg:max-h-full">
+            <div className="frost-panel flex h-full max-h-[44dvh] flex-col overflow-hidden rounded-[20px] lg:max-h-full">
               {/* HUD Header */}
               <div className="flex items-center justify-between border-b border-border px-5 py-4">
                 <div className="min-w-0">
@@ -242,7 +253,7 @@ export function DetailModal({
               </div>
 
               {/* Scrollable Inspector Body */}
-              <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+              <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5" data-lenis-prevent>
                 {/* Action Row */}
                 <div className="flex flex-wrap items-center gap-2">
                   {!IS_SHOWCASE_MODE && !item.trashed ? (
@@ -428,39 +439,10 @@ export function DetailModal({
                     </div>
                   </div>
                 )}
-
-                {/* Collapsible Raw Request / Response */}
-                {(item.rawRequest || item.rawResponse) && (
-                  <div className="border-t border-border pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowRaw((s) => !s)}
-                      className="flex w-full items-center justify-between py-2 text-xs font-medium text-foreground/85 hover:text-foreground cursor-pointer"
-                    >
-                      <span>原始请求与响应数据</span>
-                      <ChevronDown
-                        className={cn("h-4 w-4 transition-transform", showRaw && "rotate-180")}
-                      />
-                    </button>
-                    {showRaw && (
-                      <div className="space-y-3 pb-2">
-                        {item.rawRequest && (
-                          <pre className="max-h-44 overflow-auto rounded-xl border border-border bg-[#080808]/65 p-3 font-mono text-[10px] leading-relaxed text-foreground/80">
-                            {JSON.stringify(item.rawRequest, null, 2)}
-                          </pre>
-                        )}
-                        {item.rawResponse && (
-                          <pre className="max-h-44 overflow-auto rounded-xl border border-border bg-[#080808]/65 p-3 font-mono text-[10px] leading-relaxed text-foreground/80">
-                            {JSON.stringify(item.rawResponse, null, 2)}
-                          </pre>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           </aside>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

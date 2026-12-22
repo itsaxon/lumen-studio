@@ -24,21 +24,5 @@
   "tags": [
     "Portrait"
   ],
-  "batchId": "rm-work-65",
-  "rawRequest": {
-    "source": "real-media",
-    "workId": "65",
-    "title": "Work 65"
-  },
-  "rawResponse": {
-    "source": {
-      "jobId": "dc0b33c4-9c5b-414d-a934-efc07d7d792a",
-      "index": 0
-    },
-    "shotCount": 1,
-    "shotIndex": 1,
-    "originalImage": "media/prompt/images/gen-65-0.png",
-    "originalWidth": 1584,
-    "originalHeight": 2816
-  }
+  "batchId": "rm-work-65"
 }

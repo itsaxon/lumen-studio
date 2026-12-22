@@ -19,14 +19,10 @@ export type SubmitResult =
       kind: "immediate";
       outputs: GeneratedMediaOutput[];
       usage?: UsageInfo;
-      rawRequest: Record<string, unknown>;
-      rawResponse: Record<string, unknown>;
     }
   | {
       kind: "async";
       remoteTaskId: string;
-      rawRequest: Record<string, unknown>;
-      rawResponse: Record<string, unknown>;
     };
 
 export interface PollResult {
@@ -36,7 +32,6 @@ export interface PollResult {
   outputs?: GeneratedMediaOutput[];
   usage?: UsageInfo;
   error?: string;
-  rawResponse: Record<string, unknown>;
 }
 
 function cleanParams(params: Record<string, unknown>): Record<string, unknown> {
@@ -409,20 +404,17 @@ export async function submitGeneration(
     body: req.body,
   });
 
-  // Sanitize base64 strings from rawRequest before persisting into metadata JSON
-  const sanitizedReq = sanitizeRawPayload(req.body);
-
   // Async video tasks
   if (modelConfig.async) {
     if (task.provider === "volcengine-ark") {
       const id = String(rawResponse.id || "");
       if (!id) throw new Error("Volcengine Ark did not return a task id");
-      return { kind: "async", remoteTaskId: id, rawRequest: sanitizedReq, rawResponse };
+      return { kind: "async", remoteTaskId: id };
     }
     const output = rawResponse.output as Record<string, unknown> | undefined;
     const taskId = String(output?.task_id || "");
     if (!taskId) throw new Error("Alibaba Bailian did not return a task_id");
-    return { kind: "async", remoteTaskId: taskId, rawRequest: sanitizedReq, rawResponse };
+    return { kind: "async", remoteTaskId: taskId };
   }
 
   // Immediate (sync) image outputs
@@ -475,8 +467,6 @@ export async function submitGeneration(
     kind: "immediate",
     outputs,
     usage: parseUsage(task.provider, rawResponse),
-    rawRequest: sanitizedReq,
-    rawResponse: sanitizeRawPayload(rawResponse),
   };
 }
 
@@ -502,7 +492,6 @@ export async function pollAsyncTask(
           remoteStatus: statusStr,
           progress: 0,
           error: "Task succeeded without video_url",
-          rawResponse: raw,
         };
       }
       return {
@@ -511,7 +500,6 @@ export async function pollAsyncTask(
         progress: 100,
         outputs: [{ sourceUrl: videoUrl, sourceMimeType: "video/mp4" }],
         usage: parseUsage(provider, raw),
-        rawResponse: raw,
       };
     }
     if (statusStr === "failed" || statusStr === "cancelled" || statusStr === "expired") {
@@ -521,14 +509,12 @@ export async function pollAsyncTask(
         remoteStatus: statusStr,
         progress: 0,
         error: String(errObj?.message || `Task ${statusStr}`),
-        rawResponse: raw,
       };
     }
     return {
       status: statusStr === "running" ? "running" : "pending",
       remoteStatus: statusStr || "queued",
       progress: statusStr === "running" ? 55 : 18,
-      rawResponse: raw,
     };
   }
 
@@ -558,7 +544,6 @@ export async function pollAsyncTask(
         remoteStatus: taskStatus,
         progress: 0,
         error: "Bailian task succeeded without media URL",
-        rawResponse: raw,
       };
     }
     return {
@@ -567,7 +552,6 @@ export async function pollAsyncTask(
       progress: 100,
       outputs,
       usage: parseUsage(provider, raw),
-      rawResponse: raw,
     };
   }
 
@@ -577,7 +561,6 @@ export async function pollAsyncTask(
       remoteStatus: taskStatus,
       progress: 0,
       error: String(output.message || output.code || `Task ${taskStatus}`),
-      rawResponse: raw,
     };
   }
 
@@ -585,36 +568,7 @@ export async function pollAsyncTask(
     status: taskStatus === "RUNNING" ? "running" : "pending",
     remoteStatus: taskStatus,
     progress: taskStatus === "RUNNING" ? 55 : 18,
-    rawResponse: raw,
   };
-}
-
-/** Strip huge base64 strings before saving rawRequest/rawResponse into JSON metadata */
-export function sanitizeRawPayload(value: unknown): Record<string, unknown> {
-  const walk = (v: unknown): unknown => {
-    if (typeof v === "string") {
-      if (
-        v.length > 512 &&
-        (v.startsWith("data:") || /^[A-Za-z0-9+/=]{500,}$/.test(v.slice(0, 520)))
-      ) {
-        return `<omitted base64 (${v.length} chars)>`;
-      }
-      return v;
-    }
-    if (Array.isArray(v)) return v.map(walk);
-    if (v && typeof v === "object") {
-      const obj: Record<string, unknown> = {};
-      for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
-        obj[k] =
-          k === "b64_json" && typeof val === "string"
-            ? `<omitted b64_json (${val.length} chars)>`
-            : walk(val);
-      }
-      return obj;
-    }
-    return v;
-  };
-  return (walk(value) as Record<string, unknown>) || {};
 }
 
 export function isModeVideo(mode: GenerationMode): boolean {

@@ -11,7 +11,7 @@ const buttonVariants = cva(
         default:
           "bg-[#DADADB] text-[#080808] hover:bg-[#EFEFF0] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] active:scale-[0.98] dark:bg-[#DADADB] dark:text-[#080808]",
         accent:
-          "bg-[#47C86D] text-[#080808] font-semibold shadow-[0_6px_22px_rgba(71,200,109,0.34)] hover:brightness-105 hover:shadow-[0_8px_28px_rgba(71,200,109,0.48)] active:scale-[0.98]",
+          "bg-[#47C86D] text-[#080808] font-semibold shadow-[0_6px_22px_rgba(71,200,109,0.34)] hover:brightness-105 active:scale-[0.98]",
         frost: "frost-pill text-foreground hover:text-foreground active:scale-[0.98]",
         outline: "frost-pill text-foreground/90 hover:text-foreground active:scale-[0.98]",
         ghost: "text-muted-foreground hover:bg-[#DADADB]/14 hover:text-foreground",

@@ -17,9 +17,11 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "frost-panel z-50 w-80 rounded-2xl p-4 text-foreground outline-none",
+          "frost-panel z-50 w-[min(20rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] rounded-2xl p-4 text-foreground outline-none",
           className,
         )}
+        collisionPadding={12}
+        data-lenis-prevent
         {...props}
       />
     </PopoverPrimitive.Portal>

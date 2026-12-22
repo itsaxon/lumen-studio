@@ -82,6 +82,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
   const refInputRef = useRef<HTMLInputElement | null>(null);
   const firstFrameInputRef = useRef<HTMLInputElement | null>(null);
   const lastFrameInputRef = useRef<HTMLInputElement | null>(null);
+  const promptRef = useRef<HTMLTextAreaElement | null>(null);
 
   const providerStatusMap = useMemo(() => {
     const map = new Map<string, ProviderStatus>();
@@ -113,6 +114,14 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
   }, [selectedModel, provider, modelId, setProviderAndModel]);
 
   const isVideoMode = mode === "text-to-video" || mode === "image-to-video";
+
+  // Grow the prompt box with its content up to 9rem, then scroll internally.
+  useEffect(() => {
+    const el = promptRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [prompt]);
   const needsReferences = mode === "image-to-image" || mode === "image-to-video";
   const currentProviderConfigured = selectedModel
     ? (providerStatusMap.get(selectedModel.provider)?.configured ?? false)
@@ -274,16 +283,23 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
   }, [compatibleModels]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center bg-gradient-to-t from-background via-background/82 to-transparent px-3 pb-5 pt-12 sm:px-6 sm:pb-6">
+    <div
+      className="composer-dock pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center bg-gradient-to-t from-background via-background/82 to-transparent px-3 pt-12 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6"
+      style={{ bottom: "var(--vv-bottom, 0px)" }}
+    >
       <div
         data-focused={focused}
         className="composer-glow-ring pointer-events-auto w-full max-w-[900px] rounded-[22px]"
       >
-        <div className="frost-dock rounded-[22px] p-3.5 sm:p-4">
+        <div
+          className="frost-dock overflow-y-auto overscroll-contain rounded-[22px] p-3.5 sm:p-4"
+          style={{ maxHeight: "min(70dvh, calc(var(--vv-height, 100dvh) * 0.72))" }}
+          data-lenis-prevent
+        >
           {/* Top Rail: Mode Switcher + Model / Params / Batch / Compare */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             {/* Frosted Mode Track (NO pure black fill!) */}
-            <div className="frost-track flex h-8 items-center gap-0.5 rounded-full p-[3px]">
+            <div className="frost-track flex h-8 max-w-full items-center gap-0.5 overflow-x-auto rounded-full p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {MODES.map((m) => {
                 const active = mode === m.id;
                 return (
@@ -327,7 +343,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                       </span>
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" className="max-h-[420px] w-96 overflow-y-auto p-3">
+                  <PopoverContent align="end" className="max-h-[min(420px,70dvh)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain p-3">
                     <div className="space-y-3">
                       {groupedModels.map(([pid, list]) => {
                         const status = providerStatusMap.get(pid);
@@ -409,7 +425,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                       <span className="font-mono text-[11px]">{paramSummary}</span>
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" className="w-80 space-y-3">
+                  <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-foreground">生成参数</span>
                       <span className="font-mono text-[10px] text-muted-foreground">
@@ -536,7 +552,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                     {compareMode && <span>对比 {compareModelKeys.length}</span>}
                   </button>
                 </PopoverTrigger>
-                <PopoverContent align="end" className="max-h-80 w-80 space-y-2.5 overflow-y-auto">
+                <PopoverContent align="end" className="max-h-80 w-[min(20rem,calc(100vw-1.5rem))] space-y-2.5 overflow-y-auto overscroll-contain" data-lenis-prevent>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold">多模型并行对比</span>
                     <Switch checked={compareMode} onCheckedChange={setCompareMode} />
@@ -788,7 +804,8 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                   value={negativePrompt}
                   onChange={(e) => setNegativePrompt(e.target.value)}
                   placeholder="反向提示词（可选）：不希望画面中出现的元素…"
-                  className="frost-track h-8.5 w-full rounded-xl px-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-[#DADADB]/40"
+                  data-lenis-prevent
+                  className="frost-track h-8.5 w-full rounded-xl px-3 text-base text-foreground placeholder:text-muted-foreground outline-none focus:border-[#DADADB]/40 sm:text-xs"
                 />
               </motion.div>
             )}
@@ -797,6 +814,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
           {/* Main Prompt Input + Single Surgical #47C86D Magnetic CTA Pill */}
           <div className="flex items-end gap-3">
             <textarea
+              ref={promptRef}
               rows={2}
               value={prompt}
               onFocus={() => setFocused(true)}
@@ -808,13 +826,14 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                   ? "描述画面主体、运动轨迹、运镜节奏与光影氛围…"
                   : "描述你想生成的画面，支持中英文、镜头语言与光影细节…"
               }
-              className="max-h-36 min-h-[48px] flex-1 resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-foreground placeholder:text-foreground/45 outline-none"
+              data-lenis-prevent
+              className="max-h-36 min-h-[48px] min-w-0 flex-1 resize-none overflow-y-auto overscroll-contain bg-transparent px-1 py-1 text-base leading-relaxed text-foreground placeholder:text-foreground/45 outline-none sm:text-sm"
             />
 
             <MagneticButton
               onClick={() => void handleGenerate()}
               disabled={submitting}
-              className="h-[42px] shrink-0 rounded-full bg-[#47C86D] px-5.5 text-sm font-semibold text-[#080808] shadow-[0_6px_24px_rgba(71,200,109,0.36)] transition-all hover:brightness-105 hover:shadow-[0_8px_30px_rgba(71,200,109,0.5)]"
+              className="h-[42px] shrink-0 rounded-full bg-[#47C86D] px-5.5 text-sm font-semibold text-[#080808] shadow-[0_6px_24px_rgba(71,200,109,0.36)] transition-all hover:brightness-105"
             >
               <Sparkles className="h-4 w-4" />
               <span>{submitting ? "提交中…" : "立即生成"}</span>

@@ -1,15 +1,16 @@
 import { ArrowUpRight, Sparkles, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
+import { memo } from "react";
 import { GalleryCard } from "@/components/gallery/GalleryCard";
 import { Button } from "@/components/ui/button";
 import { cn, formatModelDisplayName } from "@/lib/utils";
 import { IS_SHOWCASE_MODE } from "@/services/api";
+import { useTaskStore } from "@/services/taskRunner";
 import { useStudioStore } from "@/store/useStudioStore";
-import type { GalleryItem, GenerationTask } from "@/types";
+import type { GalleryItem } from "@/types";
 
 interface GalleryGridProps {
   items: GalleryItem[];
-  activeTasks: GenerationTask[];
   modelOptions: string[];
   isLoading: boolean;
   onOpenItem: (id: string) => void;
@@ -19,9 +20,8 @@ interface GalleryGridProps {
   onEmptyTrash: () => void;
 }
 
-export function GalleryGrid({
+export const GalleryGrid = memo(function GalleryGrid({
   items,
-  activeTasks,
   modelOptions,
   isLoading,
   onOpenItem,
@@ -30,7 +30,19 @@ export function GalleryGrid({
   onDeleteForever,
   onEmptyTrash,
 }: GalleryGridProps) {
-  const { activeView, filterModel, setFilterModel, setTasksDrawerOpen } = useStudioStore();
+  const activeView = useStudioStore((s) => s.activeView);
+  const filterModel = useStudioStore((s) => s.filterModel);
+  const setFilterModel = useStudioStore((s) => s.setFilterModel);
+  const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
+  const activeTasks = useTaskStore((s) =>
+    s.tasks.filter(
+      (tk) =>
+        tk.status === "queued" ||
+        tk.status === "submitting" ||
+        tk.status === "polling" ||
+        tk.status === "downloading",
+    ),
+  );
 
   const showActiveCards =
     !IS_SHOWCASE_MODE &&
@@ -42,8 +54,8 @@ export function GalleryGrid({
     <section
       id="lumen-gallery"
       className={cn(
-        "mx-auto w-full max-w-[1680px] px-4 sm:px-6",
-        IS_SHOWCASE_MODE ? "pt-6 pb-20" : "pt-22 pb-52",
+        "mx-auto w-full max-w-[1680px] px-3 sm:px-6",
+        IS_SHOWCASE_MODE ? "pt-6 pb-20" : "pt-22 pb-48 sm:pb-52",
       )}
     >
       {/* Showcase Model Filter Strip (exact match to 05) */}
@@ -82,7 +94,7 @@ export function GalleryGrid({
             })}
           </div>
           <span className="text-xs text-muted-foreground">
-            悬停显示模型 · 点击检视无损原画（共 {items.length} 件）
+            查看模型与无损原画（共 {items.length} 件）
           </span>
         </div>
       )}
@@ -103,7 +115,7 @@ export function GalleryGrid({
       )}
 
       {isLoading ? (
-        <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
+        <div className="columns-1 gap-3 sm:columns-2 sm:gap-4 lg:columns-3 xl:columns-4">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
@@ -133,7 +145,7 @@ export function GalleryGrid({
           </p>
         </div>
       ) : (
-        <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4">
+        <div className="columns-1 gap-3 sm:columns-2 sm:gap-4 lg:columns-3 xl:columns-4">
           {/* Signature Translucent Pearl-White Frosted Generating Card + Localized Green Core Orb */}
           {showActiveCards &&
             activeTasks.map((task) => {
@@ -227,4 +239,4 @@ export function GalleryGrid({
       )}
     </section>
   );
-}
+});

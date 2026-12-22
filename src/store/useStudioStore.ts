@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { GenerationMode, ProviderId, ReferenceAsset } from "@/types";
 
 export type NavView = "all" | "images" | "videos" | "favorites" | "trash";
@@ -83,6 +83,56 @@ interface StudioState {
     references?: ReferenceAsset[];
   }) => void;
 }
+
+// Persist only tiny preferences; coalesce writes so typing in the prompt box
+// never hits localStorage on every keystroke.
+let pendingPersist: { key: string; value: string } | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushPersist() {
+  if (!pendingPersist) return;
+  const { key, value } = pendingPersist;
+  pendingPersist = null;
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage may be unavailable (private mode / quota); ignore.
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", flushPersist);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushPersist();
+  });
+}
+
+const throttledLocalStorage = {
+  getItem: (name: string) => {
+    try {
+      return localStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name: string, value: string) => {
+    pendingPersist = { key: name, value };
+    if (!persistTimer) {
+      persistTimer = setTimeout(flushPersist, 250);
+    }
+  },
+  removeItem: (name: string) => {
+    try {
+      localStorage.removeItem(name);
+    } catch {
+      // ignore
+    }
+  },
+};
 
 export const useStudioStore = create<StudioState>()(
   persist(
@@ -187,6 +237,7 @@ export const useStudioStore = create<StudioState>()(
     }),
     {
       name: "lumen-studio-prefs-v2",
+      storage: createJSONStorage(() => throttledLocalStorage),
       partialize: (state) => ({
         theme: state.theme,
         notificationsEnabled: state.notificationsEnabled,

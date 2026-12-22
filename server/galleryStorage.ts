@@ -15,6 +15,19 @@ import type {
 } from "../src/types/index.ts";
 
 const MB = 1024 * 1024;
+const THUMB_MAX_EDGE = 1280;
+const THUMB_QUALITY = 88;
+
+function renderThumbnail(input: Buffer) {
+  return sharp(input)
+    .resize({
+      width: THUMB_MAX_EDGE,
+      height: THUMB_MAX_EDGE,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .webp({ quality: THUMB_QUALITY });
+}
 
 export function getGalleryRoot(projectRoot = process.cwd()): string {
   return path.resolve(projectRoot, "gallery");
@@ -100,8 +113,19 @@ export async function scanGallery(projectRoot = process.cwd()): Promise<{
     for (const jsonPath of jsonFiles) {
       try {
         const raw = await fs.readFile(jsonPath, "utf-8");
-        const parsed = JSON.parse(raw) as GalleryItem;
+        const parsed = JSON.parse(raw) as GalleryItem & {
+          rawRequest?: unknown;
+          rawResponse?: unknown;
+        };
         if (!parsed.id || !parsed.filePath) continue;
+
+        // Raw provider payloads are no longer part of the product; strip legacy
+        // fields lazily so existing gallery folders stay clean.
+        if ("rawRequest" in parsed || "rawResponse" in parsed) {
+          delete parsed.rawRequest;
+          delete parsed.rawResponse;
+          await fs.writeFile(jsonPath, JSON.stringify(parsed, null, 2), "utf-8").catch(() => {});
+        }
 
         const absMedia = path.join(root, parsed.filePath);
         let size = parsed.fileSize || 0;
@@ -236,8 +260,6 @@ export interface SaveGeneratedMediaInput {
   tags?: string[];
   references?: ReferenceAsset[];
   usage?: UsageInfo;
-  rawRequest?: Record<string, unknown>;
-  rawResponse?: Record<string, unknown>;
   batchId?: string;
   /** Either remote URL, data URL, or raw base64 + mimeType */
   sourceUrl?: string;
@@ -344,10 +366,7 @@ export async function saveGeneratedMedia(
 
       const thumbFilename = `${id}.thumb.webp`;
       const absThumbPath = path.join(targetDir, thumbFilename);
-      await sharp(mediaBuffer)
-        .resize({ width: 720, height: 720, fit: "inside", withoutEnlargement: true })
-        .webp({ quality: 82 })
-        .toFile(absThumbPath);
+      await renderThumbnail(mediaBuffer).toFile(absThumbPath);
       thumbPath = toPosixPath(path.relative(root, absThumbPath));
     } catch {
       // If sharp fails on an unusual image format, gracefully fall back to original
@@ -381,8 +400,6 @@ export async function saveGeneratedMedia(
     tags: input.tags ?? [],
     references: persistedRefs,
     usage: input.usage,
-    rawRequest: input.rawRequest,
-    rawResponse: input.rawResponse,
     batchId: input.batchId,
   };
 
@@ -422,10 +439,7 @@ export async function saveVideoPoster(
   const absThumb = path.join(dir, `${id}.thumb.webp`);
 
   try {
-    const webpBuf = await sharp(posterBuffer)
-      .resize({ width: 720, height: 720, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toBuffer();
+    const webpBuf = await renderThumbnail(posterBuffer).toBuffer();
     await fs.writeFile(absThumb, webpBuf);
   } catch {
     await fs.writeFile(absThumb, posterBuffer);
@@ -690,10 +704,7 @@ export async function importArchiveFromZip(
       } else if (meta.mediaType === "image") {
         try {
           const absThumb = path.join(targetDir, `${meta.id}.thumb.webp`);
-          await sharp(mediaBuf)
-            .resize({ width: 720, height: 720, fit: "inside", withoutEnlargement: true })
-            .webp({ quality: 82 })
-            .toFile(absThumb);
+          await renderThumbnail(mediaBuf).toFile(absThumb);
           thumbRel = toPosixPath(path.relative(root, absThumb));
         } catch {
           // ignore

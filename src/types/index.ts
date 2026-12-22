@@ -111,8 +111,6 @@ export interface GalleryItem {
   tags: string[];
   references?: ReferenceAsset[];
   usage?: UsageInfo;
-  rawRequest?: Record<string, unknown>;
-  rawResponse?: Record<string, unknown>;
   batchId?: string;
 }
 
@@ -143,7 +141,6 @@ export interface GenerationTask {
   startedAt?: string;
   completedAt?: string;
   resultIds?: string[];
-  rawRequest?: Record<string, unknown>;
 }
 
 export interface StorageStats {

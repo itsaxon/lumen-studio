@@ -1,5 +1,5 @@
 import { Check, Heart, Play, RotateCcw, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { TiltCard } from "@/components/motion/TiltCard";
 import {
   cn,
@@ -19,19 +19,20 @@ interface GalleryCardProps {
   onDeleteForever?: (item: GalleryItem) => void;
 }
 
-export function GalleryCard({
+function GalleryCardImpl({
   item,
   onOpen,
   onToggleFavorite,
   onRestore,
   onDeleteForever,
 }: GalleryCardProps) {
-  const { selectMode, selectedIds, toggleItemSelected } = useStudioStore();
+  const selectMode = useStudioStore((s) => s.selectMode);
+  const isSelected = useStudioStore((s) => s.selectedIds.includes(item.id));
+  const toggleItemSelected = useStudioStore((s) => s.toggleItemSelected);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [hoveringVideo, setHoveringVideo] = useState(false);
 
-  const isSelected = selectedIds.includes(item.id);
   const thumbUrl = resolveGalleryAssetUrl(item.thumbPath || item.filePath);
   const originalUrl = resolveGalleryAssetUrl(item.filePath);
   const uppercaseModel = formatShortModelBadge(item.model);
@@ -45,10 +46,13 @@ export function GalleryCard({
   const videoResLabel = formatResolutionBadge(item.width, item.height, item.params);
 
   const handleMouseEnter = () => {
-    if (item.mediaType === "video") {
-      setHoveringVideo(true);
+    if (item.mediaType !== "video") return;
+    // Never mount/stream video on touch devices (tap should open the modal).
+    if (!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) return;
+    setHoveringVideo(true);
+    window.setTimeout(() => {
       void videoRef.current?.play().catch(() => {});
-    }
+    }, 0);
   };
 
   const handleMouseLeave = () => {
@@ -78,18 +82,17 @@ export function GalleryCard({
 
   return (
     <div
-      className="mb-4 break-inside-avoid"
+      className="mb-4 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_320px]"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       <TiltCard
-        layoutId={`media-${item.id}`}
         onClick={handleClick}
         className={cn(
-          "group relative overflow-hidden rounded-[18px] border bg-surface cursor-pointer transition-all duration-300",
+          "group relative overflow-hidden rounded-[18px] border bg-surface cursor-pointer transition-colors duration-300",
           isSelected
             ? "border-[#47C86D] ring-2 ring-[#47C86D]/50"
-            : "border-[#DADADB]/16 hover:border-[#DADADB]/48 hover:shadow-[0_18px_46px_rgba(0,0,0,0.55)]",
+            : "border-[#DADADB]/16 hover:border-[#DADADB]/40",
         )}
       >
         <div
@@ -98,51 +101,49 @@ export function GalleryCard({
         >
           {item.mediaType === "video" ? (
             <>
-              {item.thumbPath && (
-                <img
-                  src={thumbUrl}
-                  alt={item.prompt}
-                  loading="lazy"
-                  onLoad={() => setLoaded(true)}
-                  className={cn(
-                    "h-full w-full object-cover transition-opacity duration-500",
-                    loaded ? "animate-media-reveal" : "opacity-0",
-                    hoveringVideo && "opacity-0",
-                  )}
-                />
-              )}
-              <video
-                ref={videoRef}
-                src={originalUrl}
-                poster={item.thumbPath ? thumbUrl : undefined}
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                onLoadedData={() => setLoaded(true)}
+              <img
+                src={thumbUrl}
+                alt={item.prompt}
+                loading="lazy"
+                decoding="async"
+                onLoad={() => setLoaded(true)}
                 className={cn(
-                  "h-full w-full object-cover",
-                  item.thumbPath && "absolute inset-0 transition-opacity duration-300",
-                  item.thumbPath && !hoveringVideo && "opacity-0",
+                  "h-full w-full object-cover transition-opacity duration-300",
+                  loaded ? "opacity-100" : "opacity-0",
+                  hoveringVideo && "opacity-0",
                 )}
               />
+              {hoveringVideo && (
+                <video
+                  ref={videoRef}
+                  src={originalUrl}
+                  poster={thumbUrl}
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  onLoadedData={() => setLoaded(true)}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              )}
             </>
           ) : (
             <img
               src={thumbUrl}
               alt={item.prompt}
               loading="lazy"
+              decoding="async"
               onLoad={() => setLoaded(true)}
               className={cn(
-                "block h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]",
-                loaded ? "animate-media-reveal" : "opacity-0",
+                "block h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.035]",
+                loaded ? "opacity-100" : "opacity-0",
               )}
             />
           )}
 
           {/* Unified Floating Video Button (Play + Duration + Resolution) — ALWAYS visible on videos */}
           {item.mediaType === "video" && (
-            <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 flex h-[26px] items-center gap-1.5 rounded-full border border-[#DADADB]/34 bg-gradient-to-br from-[#DADADB]/30 to-[#141416]/75 px-2.5 text-[10px] font-medium tracking-[0.04em] text-[#F4F4F5] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
+            <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 flex h-[26px] items-center gap-1.5 rounded-full border border-[#DADADB]/34 bg-gradient-to-br from-[#DADADB]/30 to-[#141416]/75 px-2.5 text-[10px] font-medium tracking-[0.04em] text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
               <Play className="h-2.5 w-2.5 fill-current" />
               <span className="font-mono">
                 {videoDurationLabel} · {videoResLabel}
@@ -157,16 +158,16 @@ export function GalleryCard({
                 "absolute right-3.5 top-3.5 z-20 flex h-6 w-6 items-center justify-center rounded-full border transition-colors",
                 isSelected
                   ? "border-[#47C86D] bg-[#47C86D] text-[#080808]"
-                  : "border-[#DADADB]/45 bg-[#DADADB]/18 text-transparent backdrop-blur-md",
+                  : "border-[#DADADB]/45 bg-[#DADADB]/18 text-transparent",
               )}
             >
               <Check className="h-3.5 w-3.5 stroke-[2.5]" />
             </div>
           )}
 
-          {/* Hover-ONLY Top-Right Quick Action (Favorite in Studio, Restore/Delete in Trash) */}
+          {/* Quick Action (favorite / restore / delete): hover on desktop, always visible on touch */}
           {!selectMode && !IS_SHOWCASE_MODE && (
-            <div className="absolute right-3.5 top-3.5 z-20 flex items-center gap-1.5 opacity-0 transition-all duration-200 group-hover:opacity-100">
+            <div className="hover-reveal absolute right-3.5 top-3.5 z-20 flex items-center gap-1.5">
               {item.trashed ? (
                 <>
                   <button
@@ -177,7 +178,7 @@ export function GalleryCard({
                       e.stopPropagation();
                       onRestore?.(item);
                     }}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#DADADB]/38 bg-[#DADADB]/24 text-[#F4F4F5] backdrop-blur-xl transition-colors hover:bg-[#DADADB]/38 cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#DADADB]/38 bg-[#DADADB]/24 text-[#F4F4F5] transition-colors hover:bg-[#DADADB]/38 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                   </button>
@@ -189,7 +190,7 @@ export function GalleryCard({
                       e.stopPropagation();
                       onDeleteForever?.(item);
                     }}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-400/40 bg-rose-500/28 text-rose-200 backdrop-blur-xl transition-colors hover:bg-rose-500/45 cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-400/40 bg-rose-500/28 text-rose-200 transition-colors hover:bg-rose-500/45 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -204,7 +205,7 @@ export function GalleryCard({
                     onToggleFavorite(item);
                   }}
                   className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-xl transition-all cursor-pointer",
+                    "flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer",
                     item.favorite
                       ? "border-[#47C86D]/55 bg-[#47C86D]/24 text-[#47C86D]"
                       : "border-[#DADADB]/36 bg-[#DADADB]/22 text-[#F4F4F5] hover:bg-[#DADADB]/34",
@@ -216,9 +217,9 @@ export function GalleryCard({
             </div>
           )}
 
-          {/* Hover-ONLY Bottom Scrim + ALL-CAPS English Model Capsule */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end bg-gradient-to-t from-[#080808]/88 via-[#080808]/32 to-transparent p-3.5 pt-16 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
-            <span className="inline-flex items-center rounded-full border border-[#DADADB]/34 bg-[#DADADB]/20 px-3 py-1 font-mono text-[11px] font-medium tracking-[0.08em] text-[#F4F4F5] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
+          {/* Bottom Scrim + Model Capsule: hover on desktop, subtle always-on on touch */}
+          <div className="hover-reveal pointer-events-none absolute inset-x-0 bottom-0 flex items-end bg-gradient-to-t from-[#080808]/88 via-[#080808]/32 to-transparent p-3.5 pt-16">
+            <span className="inline-flex items-center rounded-full border border-[#DADADB]/34 bg-[#DADADB]/20 px-3 py-1 font-mono text-[11px] font-medium tracking-[0.08em] text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
               {uppercaseModel}
             </span>
           </div>
@@ -227,3 +228,5 @@ export function GalleryCard({
     </div>
   );
 }
+
+export const GalleryCard = memo(GalleryCardImpl);

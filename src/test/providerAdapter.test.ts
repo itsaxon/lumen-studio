@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILTIN_MODELS, mergeModelConfigs } from "@/config/models";
-import { buildProviderRequest, sanitizeRawPayload } from "@/services/providerAdapter";
+import { buildProviderRequest } from "@/services/providerAdapter";
 
 describe("providerAdapter request builders", () => {
   it("builds OpenAI T2I and JSON I2I edit requests without deprecated input_fidelity", async () => {
@@ -126,7 +126,7 @@ describe("providerAdapter request builders", () => {
     expect(vidReq.headers?.["X-DashScope-Async"]).toBe("enable");
   });
 
-  it("merges custom models and sanitizes large base64 strings", () => {
+  it("merges custom models", () => {
     const merged = mergeModelConfigs([
       {
         id: "custom-model-v1",
@@ -141,13 +141,5 @@ describe("providerAdapter request builders", () => {
     ]);
     expect(merged.some((m) => m.id === "custom-model-v1")).toBe(true);
 
-    const sanitized = sanitizeRawPayload({
-      data: [{ b64_json: "A".repeat(1000) }],
-      nested: `data:image/png;base64,${"B".repeat(900)}`,
-    });
-    expect(String((sanitized.data as Array<{ b64_json: string }>)[0]?.b64_json)).toContain(
-      "omitted",
-    );
-    expect(String(sanitized.nested)).toContain("omitted");
   });
 });

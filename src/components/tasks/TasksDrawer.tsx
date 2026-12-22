@@ -34,7 +34,8 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex justify-end bg-[#050507]/70 p-3 backdrop-blur-md sm:p-4"
+          data-lenis-prevent
+          className="fixed inset-0 z-50 flex justify-end bg-[#050507]/70 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:p-4"
           onClick={() => setTasksDrawerOpen(false)}
         >
           <motion.aside
@@ -43,7 +44,7 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 34 }}
             onClick={(e) => e.stopPropagation()}
-            className="frost-panel flex h-full w-full max-w-md flex-col overflow-hidden rounded-[22px]"
+            className="frost-panel flex h-full w-full max-w-md flex-col overflow-hidden rounded-[18px] sm:rounded-[22px]"
           >
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
@@ -69,7 +70,7 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
               </div>
             </div>
 
-            <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+            <div data-lenis-prevent className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4">
               {tasks.length === 0 ? (
                 <div className="flex h-52 flex-col items-center justify-center text-center text-xs text-muted-foreground">
                   <Clock className="mb-2.5 h-6 w-6 opacity-50" />

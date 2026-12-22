@@ -24,18 +24,5 @@
   "tags": [
     "Portrait"
   ],
-  "batchId": "rm-work-19",
-  "rawRequest": {
-    "source": "real-media",
-    "workId": "19",
-    "title": "Work 19"
-  },
-  "rawResponse": {
-    "source": null,
-    "shotCount": 1,
-    "shotIndex": 1,
-    "originalImage": "media/prompt/images/work-19.jpg",
-    "originalWidth": 1584,
-    "originalHeight": 2816
-  }
+  "batchId": "rm-work-19"
 }

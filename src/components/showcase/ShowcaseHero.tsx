@@ -117,9 +117,11 @@ export function ShowcaseHero({ items, onExplore, onOpenItem }: ShowcaseHeroProps
           {filmstrip.map((item, idx) => {
             const dist = Math.abs(idx - centerIdx);
             const isCenter = idx === centerIdx;
-            const src = resolveGalleryAssetUrl(item.thumbPath || item.filePath);
+            const src = resolveGalleryAssetUrl(
+              isCenter ? item.filePath : item.thumbPath || item.filePath,
+            );
             const heightClass = isCenter
-              ? "h-[280px] sm:h-[316px] w-[260px] sm:w-[296px]"
+              ? "h-[220px] w-[210px] sm:h-[316px] sm:w-[296px]"
               : dist === 1
                 ? "hidden sm:flex h-[250px] sm:h-[278px] w-[220px] sm:w-[252px] opacity-85"
                 : "hidden lg:flex h-[240px] w-[228px] opacity-60";
@@ -136,15 +138,16 @@ export function ShowcaseHero({ items, onExplore, onOpenItem }: ShowcaseHeroProps
                 className={cn(
                   "group relative flex shrink-0 flex-col justify-between overflow-hidden rounded-t-[20px] border border-b-0 p-3.5 text-left transition-all cursor-pointer",
                   heightClass,
-                  isCenter
-                    ? "border-[#47C86D]/65 shadow-[0_-6px_44px_rgba(71,200,109,0.22)]"
-                    : "border-[#DADADB]/28",
+                  isCenter ? "border-[#47C86D]/65" : "border-[#DADADB]/28",
                 )}
               >
                 <img
                   src={src}
                   alt={item.prompt}
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  loading={isCenter ? "eager" : "lazy"}
+                  decoding="async"
+                  fetchPriority={isCenter ? "high" : "auto"}
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#080808]/88" />
 

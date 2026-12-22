@@ -1,26 +1,27 @@
 import Lenis from "lenis";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useStudioStore } from "@/store/useStudioStore";
 
 export function SmoothScrollProvider({ children }: { children: ReactNode }) {
   const modalOpen = useStudioStore(
     (s) => Boolean(s.selectedItemId) || s.settingsOpen || s.tasksDrawerOpen,
   );
+  const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
+    // Touch devices use native momentum scrolling — Lenis only adds latency and fights iOS Safari.
+    const coarse = window.matchMedia?.("(hover: none), (pointer: coarse)").matches;
+    if (reduced || coarse) return;
 
     const lenis = new Lenis({
       duration: 1.05,
       easing: (t) => Math.min(1, 1.001 - 2 ** (-10 * t)),
       smoothWheel: true,
-      touchMultiplier: 1.5,
+      syncTouch: false,
+      touchMultiplier: 1,
     });
-
-    if (modalOpen) {
-      lenis.stop();
-    }
+    lenisRef.current = lenis;
 
     let rafId = 0;
     const raf = (time: number) => {
@@ -32,7 +33,15 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelAnimationFrame(rafId);
       lenis.destroy();
+      lenisRef.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    const lenis = lenisRef.current;
+    if (!lenis) return;
+    if (modalOpen) lenis.stop();
+    else lenis.start();
   }, [modalOpen]);
 
   return <>{children}</>;
