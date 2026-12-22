@@ -2,7 +2,9 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
+import { Readable } from "node:stream";
 import type { Plugin } from "vite";
+import { filterValidModels, validateModelConfig } from "../src/config/modelSchema.ts";
 import type { GenerationTask, ModelConfig, ProviderId } from "../src/types/index.ts";
 import { resolveProvidersFromEnv } from "./envConfig.ts";
 import {
@@ -16,12 +18,20 @@ import {
   restoreItem,
   type SaveGeneratedMediaInput,
   saveGeneratedMedia,
+  saveReferenceAsset,
   saveVideoPoster,
   scanGallery,
   trashItem,
   updateItemMetadata,
 } from "./galleryStorage.ts";
-import { clearFinishedTasks, readTasks, removeTask, upsertTask } from "./taskStore.ts";
+import {
+  HttpError,
+  isLocalHostname,
+  isSafeZipEntryName,
+  isValidItemId,
+  resolveContained,
+} from "./security.ts";
+import { clearFinishedTasks, patchTask, readTasks, removeTask, upsertTask } from "./taskStore.ts";
 
 const MIME_MAP: Record<string, string> = {
   ".png": "image/png",
@@ -29,12 +39,14 @@ const MIME_MAP: Record<string, string> = {
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".gif": "image/gif",
-  ".svg": "image/svg+xml",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".mov": "video/quicktime",
-  ".json": "application/json; charset=utf-8",
 };
+
+/** Extensions servable from the gallery (media + thumbnails only; no JSON/SVG). */
+const GALLERY_MEDIA_EXT = new Set(Object.keys(MIME_MAP));
+const REF_IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 
 const VALID_PROVIDERS = new Set<ProviderId>([
   "openai",
@@ -43,7 +55,39 @@ const VALID_PROVIDERS = new Set<ProviderId>([
   "bailian-tokenplan",
 ]);
 
+const VALID_TASK_STATUSES = new Set([
+  "queued",
+  "submitting",
+  "polling",
+  "downloading",
+  "succeeded",
+  "failed",
+  "cancelled",
+]);
+
+/**
+ * Upstream proxy allowlist: method + anchored path pattern per provider.
+ * Keeps the local proxy from becoming an open relay for arbitrary endpoints
+ * (admin/file/fine-tune APIs etc.) using the user's keys.
+ */
+const PROXY_ALLOWLIST: Record<ProviderId, Array<{ method: string; pattern: RegExp }>> = {
+  openai: [{ method: "POST", pattern: /^\/(images|chat|responses)\/[A-Za-z0-9._/-]+$/ }],
+  "volcengine-ark": [
+    { method: "POST", pattern: /^\/(images|contents)\/[A-Za-z0-9._/-]+$/ },
+    { method: "GET", pattern: /^\/contents\/generations\/tasks\/[A-Za-z0-9_-]+$/ },
+  ],
+  bailian: [
+    { method: "POST", pattern: /^\/api\/v1\/services\/[A-Za-z0-9._/-]+$/ },
+    { method: "GET", pattern: /^\/api\/v1\/tasks\/[A-Za-z0-9_-]+$/ },
+  ],
+  "bailian-tokenplan": [
+    { method: "POST", pattern: /^\/api\/v1\/services\/[A-Za-z0-9._/-]+$/ },
+    { method: "GET", pattern: /^\/api\/v1\/tasks\/[A-Za-z0-9_-]+$/ },
+  ],
+};
+
 function sendJson(res: ServerResponse, status: number, data: unknown): void {
+  if (res.writableEnded || res.destroyed) return;
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.end(JSON.stringify(data));
@@ -56,55 +100,62 @@ async function readBodyBuffer(req: IncomingMessage, maxBytes = 80 * 1024 * 1024)
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.length;
     if (total > maxBytes) {
-      throw new Error("Request body exceeds maximum allowed size (80 MB)");
+      throw new HttpError(413, `Request body exceeds maximum allowed size (${maxBytes} bytes)`);
     }
     chunks.push(buf);
   }
   return Buffer.concat(chunks);
 }
 
-async function readJsonBody<T = Record<string, unknown>>(req: IncomingMessage): Promise<T> {
-  const buf = await readBodyBuffer(req);
+async function readJsonBody<T = Record<string, unknown>>(
+  req: IncomingMessage,
+  maxBytes?: number,
+): Promise<T> {
+  const buf = await readBodyBuffer(req, maxBytes);
   if (buf.length === 0) return {} as T;
-  return JSON.parse(buf.toString("utf-8")) as T;
+  try {
+    return JSON.parse(buf.toString("utf-8")) as T;
+  } catch {
+    throw new HttpError(400, "Invalid JSON body");
+  }
 }
 
-async function serveGalleryFile(
+/** Host header must be a local name (blocks DNS-rebinding to this server). */
+function hostIsLocal(req: IncomingMessage): boolean {
+  const host = req.headers.host;
+  if (typeof host !== "string") return false;
+  const hostname = host.replace(/:\d+$/, "").toLowerCase();
+  return isLocalHostname(hostname);
+}
+
+/** Writes and proxy calls must come from our own origin (blocks cross-site CSRF). */
+function requestIsSameOrigin(req: IncomingMessage): boolean {
+  const site = req.headers["sec-fetch-site"];
+  if (site === "same-origin" || site === "none") return true;
+  const origin = req.headers.origin;
+  if (typeof origin === "string") {
+    try {
+      return isLocalHostname(new URL(origin).hostname);
+    } catch {
+      return false;
+    }
+  }
+  // Non-browser clients (curl/node) send no Origin; the Host check already passed.
+  return true;
+}
+
+function streamFile(
   req: IncomingMessage,
   res: ServerResponse,
-  relPath: string,
-  projectRoot: string,
-): Promise<void> {
-  const root = getGalleryRoot(projectRoot);
-  const decoded = decodeURIComponent(relPath.replace(/^\/+/, ""));
-  const resolved = path.resolve(root, decoded);
-
-  // Prevent directory traversal outside ./gallery
-  if (!resolved.startsWith(root)) {
-    res.statusCode = 403;
-    res.end("Forbidden");
-    return;
-  }
-
-  let stat: fs.Stats;
-  try {
-    stat = await fsp.stat(resolved);
-    if (!stat.isFile()) {
-      res.statusCode = 404;
-      res.end("Not found");
-      return;
-    }
-  } catch {
-    res.statusCode = 404;
-    res.end("Not found");
-    return;
-  }
-
+  resolved: string,
+  stat: fs.Stats,
+): void {
   const ext = path.extname(resolved).toLowerCase();
   const contentType = MIME_MAP[ext] || "application/octet-stream";
   res.setHeader("Content-Type", contentType);
   res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("Cache-Control", "public, max-age=3600");
+  res.setHeader("X-Content-Type-Options", "nosniff");
 
   const range = req.headers.range;
   if (range) {
@@ -131,6 +182,114 @@ async function serveGalleryFile(
   fs.createReadStream(resolved).pipe(res);
 }
 
+/**
+ * Serve gallery media. public/ originals and thumbnails are always exposed;
+ * .trash/ is additionally served in studio mode only (the trash view needs to
+ * render trashed items) and never in the showcase/Pages build. private/ and raw
+ * refs/ are refused here (refs of public works are served via the guarded
+ * /api/gallery/refs route in studio, or copied into the showcase build).
+ * Containment is checked against each base dir itself, so sibling directories
+ * like `gallery-evil` and `..` traversal cannot escape.
+ */
+async function serveGalleryFile(
+  req: IncomingMessage,
+  res: ServerResponse,
+  relPath: string,
+  projectRoot: string,
+  showcaseMode: boolean,
+): Promise<void> {
+  const root = getGalleryRoot(projectRoot);
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(relPath.replace(/^\/+/, ""));
+  } catch {
+    res.statusCode = 400;
+    res.end("Bad path");
+    return;
+  }
+
+  let baseDir: string;
+  let rest: string;
+  let allowedExt: Set<string>;
+  if (decoded.startsWith("public/")) {
+    baseDir = path.join(root, "public");
+    rest = decoded.slice("public/".length);
+    allowedExt = GALLERY_MEDIA_EXT;
+  } else if (!showcaseMode && decoded.startsWith(".trash/")) {
+    // Studio trash view renders trashed items; never exposed in showcase mode.
+    baseDir = path.join(root, ".trash");
+    rest = decoded.slice(".trash/".length);
+    allowedExt = GALLERY_MEDIA_EXT;
+  } else if (showcaseMode && decoded.startsWith("refs/")) {
+    // Showcase dev server mirrors the static Pages build (public refs only).
+    baseDir = path.join(root, "refs");
+    rest = decoded.slice("refs/".length);
+    allowedExt = REF_IMAGE_EXT;
+  } else {
+    res.statusCode = 403;
+    res.end("Forbidden");
+    return;
+  }
+
+  const resolved = resolveContained(baseDir, rest);
+  if (!resolved || !allowedExt.has(path.extname(resolved).toLowerCase())) {
+    res.statusCode = 403;
+    res.end("Forbidden");
+    return;
+  }
+
+  let stat: fs.Stats;
+  try {
+    stat = await fsp.stat(resolved);
+    if (!stat.isFile()) {
+      res.statusCode = 404;
+      res.end("Not found");
+      return;
+    }
+  } catch {
+    res.statusCode = 404;
+    res.end("Not found");
+    return;
+  }
+  streamFile(req, res, resolved, stat);
+}
+
+/** Guarded serving of uploaded reference images (studio detail/composer). */
+async function serveReferenceFile(
+  req: IncomingMessage,
+  res: ServerResponse,
+  relPath: string,
+  projectRoot: string,
+): Promise<void> {
+  const refsRoot = path.join(getGalleryRoot(projectRoot), "refs");
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(relPath.replace(/^\/+/, ""));
+  } catch {
+    res.statusCode = 400;
+    res.end("Bad path");
+    return;
+  }
+  const resolved = resolveContained(refsRoot, decoded);
+  if (!resolved || !REF_IMAGE_EXT.has(path.extname(resolved).toLowerCase())) {
+    res.statusCode = 403;
+    res.end("Forbidden");
+    return;
+  }
+  try {
+    const stat = await fsp.stat(resolved);
+    if (!stat.isFile()) {
+      res.statusCode = 404;
+      res.end("Not found");
+      return;
+    }
+    streamFile(req, res, resolved, stat);
+  } catch {
+    res.statusCode = 404;
+    res.end("Not found");
+  }
+}
+
 async function copyDirRecursive(src: string, dest: string): Promise<void> {
   let entries: fs.Dirent[];
   try {
@@ -153,6 +312,7 @@ async function copyDirRecursive(src: string, dest: string): Promise<void> {
 export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin {
   let projectRoot = process.cwd();
   let outDir = "dist";
+  const showcaseMode = Boolean(options?.showcaseMode);
 
   return {
     name: "lumen-studio-server",
@@ -169,15 +329,32 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
         const pathname = urlObj.pathname;
         const method = (req.method || "GET").toUpperCase();
 
-        // 1. Static gallery assets (with byte-range support for video)
+        // 1. Static gallery assets (public media only, byte-range for video)
         if (pathname.startsWith("/gallery/")) {
-          await serveGalleryFile(req, res, pathname.slice("/gallery/".length), projectRoot);
+          await serveGalleryFile(
+            req,
+            res,
+            pathname.slice("/gallery/".length),
+            projectRoot,
+            showcaseMode || process.env.VITE_SHOWCASE_MODE === "true",
+          );
           return;
         }
 
         // Only handle /api/* routes below
         if (!pathname.startsWith("/api/")) {
           next();
+          return;
+        }
+
+        // Local-only API: reject DNS-rebinding hosts and cross-site writes/proxy.
+        if (!hostIsLocal(req)) {
+          sendJson(res, 403, { error: "Forbidden: API is local-only" });
+          return;
+        }
+        const isWrite = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+        if ((isWrite || pathname.startsWith("/api/proxy/")) && !requestIsSameOrigin(req)) {
+          sendJson(res, 403, { error: "Forbidden: cross-origin API request" });
           return;
         }
 
@@ -194,17 +371,28 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
           if (pathname === "/api/models/custom" && method === "GET") {
             try {
               const text = await fsp.readFile(customModelsFile, "utf-8");
-              const parsed = JSON.parse(text) as { models?: ModelConfig[] };
-              sendJson(res, 200, { models: Array.isArray(parsed.models) ? parsed.models : [] });
+              const parsed = JSON.parse(text) as { models?: unknown };
+              sendJson(res, 200, { models: filterValidModels(parsed.models) });
             } catch {
               sendJson(res, 200, { models: [] });
             }
             return;
           }
           if (pathname === "/api/models/custom" && method === "PUT") {
-            const body = await readJsonBody<{ models?: ModelConfig[] }>(req);
+            const body = await readJsonBody<{ models?: unknown }>(req);
             if (!Array.isArray(body.models)) {
               sendJson(res, 400, { error: "`models` must be an array" });
+              return;
+            }
+            const errors: string[] = [];
+            const valid: ModelConfig[] = [];
+            body.models.forEach((raw, i) => {
+              const result = validateModelConfig(raw);
+              if (result.ok) valid.push(result.value);
+              else errors.push(`模型 #${i + 1}: ${result.errors.join("；")}`);
+            });
+            if (errors.length > 0) {
+              sendJson(res, 400, { error: errors.join("\n") });
               return;
             }
             await fsp.writeFile(
@@ -213,14 +401,14 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
                 {
                   $comment:
                     "Custom model overrides/additions for Lumen Studio. Entries matching provider+id override built-in definitions.",
-                  models: body.models,
+                  models: valid,
                 },
                 null,
                 2,
               ),
               "utf-8",
             );
-            sendJson(res, 200, { ok: true, count: body.models.length });
+            sendJson(res, 200, { ok: true, count: valid.length });
             return;
           }
 
@@ -229,10 +417,26 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
             const rest = pathname.slice("/api/proxy/".length);
             const slashIdx = rest.indexOf("/");
             const providerId = (slashIdx === -1 ? rest : rest.slice(0, slashIdx)) as ProviderId;
-            const upstreamPath = slashIdx === -1 ? "" : rest.slice(slashIdx);
+            const rawUpstream = slashIdx === -1 ? "" : rest.slice(slashIdx);
 
             if (!VALID_PROVIDERS.has(providerId)) {
               sendJson(res, 400, { error: `Unknown provider: ${providerId}` });
+              return;
+            }
+            let upstreamPath: string;
+            try {
+              upstreamPath = decodeURIComponent(rawUpstream);
+            } catch {
+              sendJson(res, 400, { error: "Bad upstream path encoding" });
+              return;
+            }
+            const allowed = PROXY_ALLOWLIST[providerId].some(
+              (rule) => rule.method === method && rule.pattern.test(upstreamPath),
+            );
+            if (!allowed) {
+              sendJson(res, 403, {
+                error: `Upstream path not allowed for ${providerId}: ${method} ${upstreamPath}`,
+              });
               return;
             }
 
@@ -264,8 +468,11 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
               }
             }
 
+            // Multi-reference edits can carry several base64 images.
             const bodyBuf =
-              method === "GET" || method === "HEAD" ? undefined : await readBodyBuffer(req);
+              method === "GET" || method === "HEAD"
+                ? undefined
+                : await readBodyBuffer(req, 160 * 1024 * 1024);
 
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 10 * 60 * 1000); // 10 min for large sync image gens
@@ -276,6 +483,7 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
                 headers: forwardHeaders,
                 body: bodyBuf ? new Uint8Array(bodyBuf) : undefined,
                 signal: controller.signal,
+                redirect: "error",
               });
 
               res.statusCode = upstreamResp.status;
@@ -283,12 +491,32 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
               if (respContentType) {
                 res.setHeader("Content-Type", respContentType);
               }
+              const respLength = upstreamResp.headers.get("content-length");
+              if (respLength) {
+                res.setHeader("Content-Length", respLength);
+              }
               const reqId = upstreamResp.headers.get("x-request-id");
               if (reqId) {
                 res.setHeader("x-request-id", reqId);
               }
-              const arrayBuf = await upstreamResp.arrayBuffer();
-              res.end(Buffer.from(arrayBuf));
+              // Stream the response instead of buffering whole videos in memory.
+              if (!upstreamResp.body) {
+                res.end();
+              } else {
+                const stream = Readable.fromWeb(
+                  upstreamResp.body as import("node:stream/web").ReadableStream,
+                );
+                stream.on("error", () => {
+                  if (!res.writableEnded) res.destroy();
+                });
+                res.on("close", () => {
+                  if (!res.writableFinished) {
+                    controller.abort();
+                    stream.destroy();
+                  }
+                });
+                stream.pipe(res);
+              }
             } finally {
               clearTimeout(timeout);
             }
@@ -312,6 +540,36 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
             const payload = await readJsonBody<SaveGeneratedMediaInput>(req);
             const saved = await saveGeneratedMedia(payload, projectRoot);
             sendJson(res, 201, { item: saved });
+            return;
+          }
+
+          // Upload a reference image once; tasks/items then store only its path.
+          if (pathname === "/api/gallery/references" && method === "POST") {
+            const body = await readJsonBody<{
+              dataUrl?: string;
+              name?: string;
+              role?: string;
+            }>(req);
+            if (typeof body.dataUrl !== "string" || !body.dataUrl.startsWith("data:")) {
+              sendJson(res, 400, { error: "`dataUrl` must be a base64 data URL" });
+              return;
+            }
+            const reference = await saveReferenceAsset(
+              { ...body, dataUrl: body.dataUrl },
+              projectRoot,
+            );
+            sendJson(res, 201, { reference });
+            return;
+          }
+
+          // Guarded reference-image serving (studio mode).
+          if (pathname.startsWith("/api/gallery/refs/") && method === "GET") {
+            await serveReferenceFile(
+              req,
+              res,
+              pathname.slice("/api/gallery/refs/".length),
+              projectRoot,
+            );
             return;
           }
 
@@ -411,6 +669,32 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
 
           if (pathname === "/api/tasks" && method === "POST") {
             const task = await readJsonBody<GenerationTask>(req);
+            if (
+              !isValidItemId(task.id) ||
+              !VALID_TASK_STATUSES.has(task.status) ||
+              !VALID_PROVIDERS.has(task.provider) ||
+              typeof task.prompt !== "string"
+            ) {
+              sendJson(res, 400, { error: "Invalid task payload (id/status/provider/prompt)" });
+              return;
+            }
+            // Defense against .tasks.json bloat: huge inline base64 without a
+            // saved path must go through /api/gallery/references first.
+            for (const ref of Array.isArray(task.references) ? task.references : []) {
+              if (
+                ref &&
+                typeof ref.url === "string" &&
+                ref.url.startsWith("data:") &&
+                !ref.savedPath &&
+                ref.url.length > 2_000_000
+              ) {
+                sendJson(res, 413, {
+                  error:
+                    "Reference too large to persist inline; upload via /api/gallery/references",
+                });
+                return;
+              }
+            }
             const tasks = await upsertTask(task, projectRoot);
             sendJson(res, 200, { tasks });
             return;
@@ -428,9 +712,24 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
             sendJson(res, 200, { tasks });
             return;
           }
+          if (taskMatch?.[1] && method === "PATCH") {
+            const patch = await readJsonBody<Partial<GenerationTask>>(req);
+            const updated = await patchTask(decodeURIComponent(taskMatch[1]), patch, projectRoot);
+            if (!updated) {
+              sendJson(res, 404, { error: "Task not found" });
+              return;
+            }
+            const tasks = await readTasks(projectRoot);
+            sendJson(res, 200, { tasks });
+            return;
+          }
 
           sendJson(res, 404, { error: `Unknown API route: ${method} ${pathname}` });
         } catch (err) {
+          if (err instanceof HttpError) {
+            sendJson(res, err.status, { error: err.message });
+            return;
+          }
           const message = err instanceof Error ? err.message : String(err);
           sendJson(res, 500, { error: message });
         }
@@ -459,12 +758,13 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
       for (const item of manifest.items) {
         if (!item.references) continue;
         for (const ref of item.references) {
-          if (ref.savedPath) {
-            const srcRef = path.join(galleryRoot, ref.savedPath);
-            const destRef = path.join(distGalleryDir, ref.savedPath);
-            await fsp.mkdir(path.dirname(destRef), { recursive: true });
-            await fsp.copyFile(srcRef, destRef).catch(() => {});
-          }
+          if (!ref.savedPath || !isSafeZipEntryName(ref.savedPath)) continue;
+          if (!ref.savedPath.startsWith("refs/")) continue;
+          const srcRef = resolveContained(path.join(galleryRoot, "refs"), ref.savedPath.slice(5));
+          const destRef = resolveContained(distGalleryDir, ref.savedPath);
+          if (!srcRef || !destRef) continue;
+          await fsp.mkdir(path.dirname(destRef), { recursive: true });
+          await fsp.copyFile(srcRef, destRef).catch(() => {});
         }
       }
     },

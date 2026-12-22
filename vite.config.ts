@@ -20,9 +20,46 @@ export default defineConfig(({ mode }) => {
     define: {
       __SHOWCASE_MODE__: JSON.stringify(isShowcase),
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Split heavy vendors so no single chunk crosses the 500 kB warning
+          // threshold and studio-only code stays out of the showcase entry.
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return undefined;
+            if (
+              id.includes("/node_modules/react/") ||
+              id.includes("/node_modules/react-dom/") ||
+              id.includes("/node_modules/scheduler/")
+            ) {
+              return "vendor-react";
+            }
+            if (
+              id.includes("/node_modules/motion/") ||
+              id.includes("/node_modules/motion-dom/") ||
+              id.includes("/node_modules/motion-utils/") ||
+              id.includes("/node_modules/framer-motion/")
+            ) {
+              return "vendor-motion";
+            }
+            if (id.includes("/@radix-ui/")) return "vendor-radix";
+            if (id.includes("/@tanstack/")) return "vendor-query";
+            if (id.includes("/lenis/")) return "vendor-lenis";
+            if (id.includes("/lucide-react/")) return "vendor-icons";
+            if (id.includes("/jszip/")) return "vendor-zip";
+            return "vendor-misc";
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
-      host: true,
+      // Local-only by default: the dev API has no auth and serves local media.
+      // Set LUMEN_HOST=true to explicitly expose on the LAN.
+      host: process.env.LUMEN_HOST === "true" ? true : "127.0.0.1",
+    },
+    preview: {
+      host: process.env.LUMEN_HOST === "true" ? true : "127.0.0.1",
     },
     test: {
       environment: "jsdom",

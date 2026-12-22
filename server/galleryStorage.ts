@@ -13,10 +13,41 @@ import type {
   StorageStats,
   UsageInfo,
 } from "../src/types/index.ts";
+import {
+  asFiniteNumber,
+  asString,
+  assertSafeRemoteUrl,
+  HttpError,
+  isSafeZipEntryName,
+  isValidItemId,
+  readCappedResponse,
+  resolveContained,
+  sanitizeStringArray,
+} from "./security.ts";
 
 const MB = 1024 * 1024;
 const THUMB_MAX_EDGE = 1280;
 const THUMB_QUALITY = 88;
+const MAX_MEDIA_BYTES = 300 * MB;
+const MAX_REFERENCE_BYTES = 10 * MB;
+const MAX_REFERENCES = 8;
+const MAX_ZIP_ENTRIES = 5000;
+const MAX_ZIP_ENTRY_BYTES = 300 * MB;
+const MAX_ZIP_TOTAL_BYTES = 1024 * MB;
+const VALID_MODES: GenerationMode[] = [
+  "text-to-image",
+  "image-to-image",
+  "text-to-video",
+  "image-to-video",
+];
+const VALID_PROVIDERS: ProviderId[] = ["openai", "volcengine-ark", "bailian", "bailian-tokenplan"];
+const VALID_REF_ROLES: ReferenceAsset["role"][] = [
+  "reference",
+  "first_frame",
+  "last_frame",
+  "mask",
+];
+const IMAGE_MIME_RE = /^image\/(png|jpeg|jpg|webp|gif)$/;
 
 function renderThumbnail(input: Buffer) {
   return sharp(input)
@@ -117,7 +148,7 @@ export async function scanGallery(projectRoot = process.cwd()): Promise<{
           rawRequest?: unknown;
           rawResponse?: unknown;
         };
-        if (!parsed.id || !parsed.filePath) continue;
+        if (!isValidItemId(parsed.id) || typeof parsed.filePath !== "string") continue;
 
         // Raw provider payloads are no longer part of the product; strip legacy
         // fields lazily so existing gallery folders stay clean.
@@ -127,7 +158,8 @@ export async function scanGallery(projectRoot = process.cwd()): Promise<{
           await fs.writeFile(jsonPath, JSON.stringify(parsed, null, 2), "utf-8").catch(() => {});
         }
 
-        const absMedia = path.join(root, parsed.filePath);
+        const absMedia = resolveContained(root, parsed.filePath);
+        if (!absMedia) continue; // path escapes gallery root -> refuse entry
         let size = parsed.fileSize || 0;
         try {
           const st = await fs.stat(absMedia);
@@ -141,8 +173,9 @@ export async function scanGallery(projectRoot = process.cwd()): Promise<{
         let thumbBytes = 0;
         let thumbPath = parsed.thumbPath;
         if (thumbPath) {
-          const absThumb = path.join(root, thumbPath);
+          const absThumb = resolveContained(root, thumbPath);
           try {
+            if (!absThumb) throw new Error("thumb path escapes gallery root");
             const st = await fs.stat(absThumb);
             thumbBytes = st.size;
           } catch {
@@ -277,14 +310,32 @@ async function persistReferences(
   const refDir = path.join(root, "refs", monthDir);
   await fs.mkdir(refDir, { recursive: true });
 
-  for (const ref of refs) {
+  for (const ref of refs.slice(0, MAX_REFERENCES)) {
+    const role = VALID_REF_ROLES.includes(ref.role) ? ref.role : "reference";
+    const name = asString(ref.name, "reference", 200);
+    // An existing savedPath is only trusted when it stays inside gallery/refs.
     if (ref.savedPath) {
-      saved.push(ref);
-      continue;
+      const absSaved = resolveContained(
+        path.join(root, "refs"),
+        ref.savedPath.replace(/^refs\//, ""),
+      );
+      if (absSaved && (await fileExists(absSaved))) {
+        const rel = toPosixPath(path.relative(root, absSaved));
+        saved.push({
+          role,
+          name,
+          mimeType: asString(ref.mimeType, "image/png", 100),
+          url: rel,
+          savedPath: rel,
+        });
+        continue;
+      }
     }
     const decoded = decodeDataUrl(ref.url);
-    if (!decoded) {
-      saved.push(ref);
+    if (!decoded || decoded.buffer.byteLength > MAX_REFERENCE_BYTES) {
+      // Remote URL or oversized/invalid data: keep metadata only, never write.
+      const remote = typeof ref.url === "string" && /^https?:\/\//.test(ref.url) ? ref.url : "";
+      saved.push({ role, name, mimeType: asString(ref.mimeType, "image/png", 100), url: remote });
       continue;
     }
     try {
@@ -295,23 +346,77 @@ async function persistReferences(
       await fs.writeFile(absPath, decoded.buffer);
       const relPath = toPosixPath(path.relative(root, absPath));
       saved.push({
-        role: ref.role,
-        name: ref.name,
+        role,
+        name,
         mimeType: decoded.mimeType,
         url: relPath,
         savedPath: relPath,
       });
     } catch {
-      saved.push({ ...ref, url: "" });
+      saved.push({ role, name, mimeType: asString(ref.mimeType, "image/png", 100), url: "" });
     }
   }
   return saved;
+}
+
+/**
+ * Persist an uploaded reference image immediately (gallery/refs/<month>/...) so
+ * tasks/items only ever store a small relative path instead of megabytes of
+ * base64. Returns the stored ReferenceAsset.
+ */
+export async function saveReferenceAsset(
+  input: { dataUrl: string; name?: string; role?: string; mimeType?: string },
+  projectRoot = process.cwd(),
+): Promise<ReferenceAsset> {
+  const root = await ensureGalleryDirs(projectRoot);
+  const decoded = decodeDataUrl(input.dataUrl);
+  if (!decoded) throw new HttpError(400, "Invalid reference dataUrl");
+  if (!IMAGE_MIME_RE.test(decoded.mimeType)) {
+    throw new HttpError(400, `Unsupported reference image type: ${decoded.mimeType}`);
+  }
+  if (decoded.buffer.byteLength > MAX_REFERENCE_BYTES) {
+    throw new HttpError(413, "Reference image exceeds 10 MB");
+  }
+  const monthDir = getMonthDir(new Date().toISOString());
+  const refDir = path.join(root, "refs", monthDir);
+  await fs.mkdir(refDir, { recursive: true });
+  const refId = `ref_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+  const ext = guessExtension(decoded.mimeType, "image");
+  const absPath = path.join(refDir, `${refId}.${ext}`);
+  await fs.writeFile(absPath, decoded.buffer);
+  const relPath = toPosixPath(path.relative(root, absPath));
+  const role = VALID_REF_ROLES.includes(input.role as ReferenceAsset["role"])
+    ? (input.role as ReferenceAsset["role"])
+    : "reference";
+  return {
+    role,
+    name: asString(input.name, `reference.${ext}`, 200),
+    mimeType: decoded.mimeType,
+    url: relPath,
+    savedPath: relPath,
+  };
 }
 
 export async function saveGeneratedMedia(
   input: SaveGeneratedMediaInput,
   projectRoot = process.cwd(),
 ): Promise<GalleryItem> {
+  if (input.id !== undefined && !isValidItemId(input.id)) {
+    throw new HttpError(
+      400,
+      "Invalid item id: must start alphanumeric and contain only letters, digits, '_' or '-' (max 64 chars)",
+    );
+  }
+  if (
+    (input.mediaType !== "image" && input.mediaType !== "video") ||
+    !VALID_MODES.includes(input.mode) ||
+    !VALID_PROVIDERS.includes(input.provider) ||
+    typeof input.model !== "string" ||
+    !input.model ||
+    typeof input.prompt !== "string"
+  ) {
+    throw new HttpError(400, "Invalid save payload: mediaType/mode/provider/model/prompt required");
+  }
   const root = await ensureGalleryDirs(projectRoot);
   const id = input.id || `${Date.now().toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
   const createdAt = new Date().toISOString();
@@ -337,13 +442,25 @@ export async function saveGeneratedMedia(
       mediaBuffer = asData.buffer;
       mimeType = asData.mimeType;
     } else {
-      const resp = await fetch(input.sourceUrl);
-      if (!resp.ok) {
-        throw new Error(`Failed to download generated media (${resp.status}): ${resp.statusText}`);
+      // SSRF guard: validate every redirect hop, cap download size.
+      let current = assertSafeRemoteUrl(input.sourceUrl);
+      let resp: Response | undefined;
+      for (let hop = 0; hop < 5; hop++) {
+        resp = await fetch(current, { redirect: "manual" });
+        const location = resp.headers.get("location");
+        if (resp.status >= 300 && resp.status < 400 && location) {
+          current = assertSafeRemoteUrl(new URL(location, current).toString());
+          continue;
+        }
+        break;
+      }
+      if (!resp?.ok) {
+        throw new Error(
+          `Failed to download generated media (${resp?.status ?? 0}): ${resp?.statusText ?? "no response"}`,
+        );
       }
       mimeType = resp.headers.get("content-type") || mimeType;
-      const arr = await resp.arrayBuffer();
-      mediaBuffer = Buffer.from(arr);
+      mediaBuffer = await readCappedResponse(resp, MAX_MEDIA_BYTES);
     }
   } else {
     throw new Error("Either sourceUrl or sourceBase64 must be provided");
@@ -412,6 +529,7 @@ async function locateItemJson(
   id: string,
   projectRoot = process.cwd(),
 ): Promise<{ jsonPath: string; item: GalleryItem; root: string } | null> {
+  if (!isValidItemId(id)) return null;
   const root = await ensureGalleryDirs(projectRoot);
   const dirs = [path.join(root, "public"), path.join(root, "private"), path.join(root, ".trash")];
   for (const dir of dirs) {
@@ -477,9 +595,9 @@ export async function updateItemMetadata(
 
   let nextItem: GalleryItem = {
     ...item,
-    favorite: patch.favorite ?? item.favorite,
-    albums: patch.albums ?? item.albums,
-    tags: patch.tags ?? item.tags,
+    favorite: typeof patch.favorite === "boolean" ? patch.favorite : item.favorite,
+    albums: patch.albums !== undefined ? sanitizeStringArray(patch.albums) : item.albums,
+    tags: patch.tags !== undefined ? sanitizeStringArray(patch.tags) : item.tags,
   };
   let nextJsonPath = jsonPath;
 
@@ -588,15 +706,62 @@ export async function restoreItem(
   return updated;
 }
 
+/** Collect every refs/ path still referenced by remaining gallery items or persisted tasks. */
+async function collectReferencedRefPaths(projectRoot: string): Promise<Set<string>> {
+  const referenced = new Set<string>();
+  const { items } = await scanGallery(projectRoot);
+  for (const item of items) {
+    for (const ref of item.references ?? []) {
+      if (ref.savedPath) referenced.add(ref.savedPath);
+    }
+  }
+  try {
+    const root = getGalleryRoot(projectRoot);
+    const raw = await fs.readFile(path.join(root, ".tasks.json"), "utf-8");
+    const tasks: unknown = JSON.parse(raw);
+    if (Array.isArray(tasks)) {
+      for (const t of tasks) {
+        const refs = (t as { references?: ReferenceAsset[] } | null)?.references;
+        if (Array.isArray(refs)) {
+          for (const ref of refs) {
+            if (ref?.savedPath) referenced.add(ref.savedPath);
+          }
+        }
+      }
+    }
+  } catch {
+    // no tasks file / unreadable -> ignore
+  }
+  return referenced;
+}
+
+/** Delete uploaded reference files that no remaining item/task references. */
+async function cleanupOrphanedRefs(projectRoot: string, candidates: string[]): Promise<void> {
+  const unique = Array.from(new Set(candidates.filter((c) => typeof c === "string" && c)));
+  if (unique.length === 0) return;
+  const root = getGalleryRoot(projectRoot);
+  const referenced = await collectReferencedRefPaths(projectRoot);
+  for (const rel of unique) {
+    if (referenced.has(rel)) continue;
+    const abs = resolveContained(path.join(root, "refs"), rel.replace(/^refs\//, ""));
+    if (!abs) continue;
+    await fs.unlink(abs).catch(() => {});
+  }
+}
+
 export async function deleteItemForever(id: string, projectRoot = process.cwd()): Promise<boolean> {
   const located = await locateItemJson(id, projectRoot);
   if (!located) return false;
   const { jsonPath, item, root } = located;
+  const orphanCandidates = (item.references ?? [])
+    .map((r) => r.savedPath)
+    .filter((p): p is string => Boolean(p));
   await fs.unlink(path.join(root, item.filePath)).catch(() => {});
   if (item.thumbPath) {
     await fs.unlink(path.join(root, item.thumbPath)).catch(() => {});
   }
   await fs.unlink(jsonPath).catch(() => {});
+  await cleanupOrphanedRefs(projectRoot, orphanCandidates);
   return true;
 }
 
@@ -604,11 +769,25 @@ export async function emptyTrash(projectRoot = process.cwd()): Promise<number> {
   const root = await ensureGalleryDirs(projectRoot);
   const trashDir = path.join(root, ".trash");
   const files = await fs.readdir(trashDir).catch(() => []);
+  const orphanCandidates: string[] = [];
   let count = 0;
   for (const f of files) {
-    if (f.endsWith(".json")) count++;
+    if (f.endsWith(".json")) {
+      count++;
+      try {
+        const item = JSON.parse(await fs.readFile(path.join(trashDir, f), "utf-8")) as GalleryItem;
+        for (const ref of item.references ?? []) {
+          if (ref.savedPath) orphanCandidates.push(ref.savedPath);
+        }
+      } catch {
+        // unreadable trash json -> ignore
+      }
+    }
+  }
+  for (const f of files) {
     await fs.rm(path.join(trashDir, f), { recursive: true, force: true }).catch(() => {});
   }
+  await cleanupOrphanedRefs(projectRoot, orphanCandidates);
   return count;
 }
 
@@ -618,7 +797,7 @@ export async function exportItemsToZip(
 ): Promise<Buffer> {
   const root = await ensureGalleryDirs(projectRoot);
   const { items } = await scanGallery(projectRoot);
-  const idSet = new Set(ids);
+  const idSet = new Set(ids.filter((id) => isValidItemId(id)));
   const selected =
     ids.length > 0 ? items.filter((i) => idSet.has(i.id)) : items.filter((i) => !i.trashed);
 
@@ -658,17 +837,79 @@ export async function exportItemsToZip(
   });
 }
 
+export interface ImportResult {
+  imported: number;
+  skipped: number;
+  duplicates: number;
+  invalid: number;
+}
+
+function sanitizeImportedReferences(
+  refs: unknown,
+  root: string,
+  zip: JSZip,
+): ReferenceAsset[] | undefined {
+  if (!Array.isArray(refs) || refs.length === 0) return undefined;
+  const out: ReferenceAsset[] = [];
+  for (const raw of refs.slice(0, MAX_REFERENCES)) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const r = raw as Partial<ReferenceAsset>;
+    const role = VALID_REF_ROLES.includes(r.role as ReferenceAsset["role"])
+      ? (r.role as ReferenceAsset["role"])
+      : "reference";
+    const name = asString(r.name, "reference", 200);
+    const mimeType = asString(r.mimeType, "image/png", 100);
+    // Only keep a savedPath when it is a safe refs/ path actually present in the ZIP.
+    if (
+      typeof r.savedPath === "string" &&
+      isSafeZipEntryName(r.savedPath) &&
+      r.savedPath.startsWith("refs/") &&
+      resolveContained(path.join(root, "refs"), r.savedPath.slice("refs/".length)) &&
+      zip.file(r.savedPath)
+    ) {
+      out.push({ role, name, mimeType, url: r.savedPath, savedPath: r.savedPath });
+      continue;
+    }
+    const url = typeof r.url === "string" && /^(https?:\/\/|data:image\/)/.test(r.url) ? r.url : "";
+    out.push({ role, name, mimeType, url });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 export async function importArchiveFromZip(
   zipBuffer: Buffer,
   projectRoot = process.cwd(),
-): Promise<{ imported: number }> {
+): Promise<ImportResult> {
   const root = await ensureGalleryDirs(projectRoot);
   const zip = await JSZip.loadAsync(zipBuffer);
-  let imported = 0;
+  const entries = Object.values(zip.files);
+  if (entries.length > MAX_ZIP_ENTRIES) {
+    throw new HttpError(413, `ZIP contains too many entries (limit ${MAX_ZIP_ENTRIES})`);
+  }
+  // Pre-flight: reject declared oversized entries / total before decompressing.
+  let declaredTotal = 0;
+  for (const e of entries) {
+    const size = (e as unknown as { _data?: { uncompressedSize?: number } })._data
+      ?.uncompressedSize;
+    if (typeof size === "number") {
+      if (size > MAX_ZIP_ENTRY_BYTES) {
+        throw new HttpError(413, "ZIP entry exceeds the per-file size limit");
+      }
+      declaredTotal += size;
+    }
+  }
+  if (declaredTotal > MAX_ZIP_TOTAL_BYTES) {
+    throw new HttpError(413, "ZIP uncompressed content exceeds the total size limit");
+  }
 
-  const jsonEntries = Object.values(zip.files).filter(
+  const result: ImportResult = { imported: 0, skipped: 0, duplicates: 0, invalid: 0 };
+  const seenIds = new Set<string>();
+  let extractedTotal = 0;
+
+  const jsonEntries = entries.filter(
     (f) =>
       !f.dir &&
+      isSafeZipEntryName(f.name) &&
       f.name.endsWith(".json") &&
       path.basename(f.name) !== "lumen-export.json" &&
       path.basename(f.name) !== "manifest.json",
@@ -677,59 +918,139 @@ export async function importArchiveFromZip(
   for (const entry of jsonEntries) {
     try {
       const text = await entry.async("string");
-      const meta = JSON.parse(text) as GalleryItem;
-      if (!meta.id || !meta.filePath) continue;
+      const meta = JSON.parse(text) as Partial<GalleryItem>;
+      if (!isValidItemId(meta.id) || typeof meta.filePath !== "string" || !meta.filePath) {
+        result.invalid++;
+        continue;
+      }
+      if (seenIds.has(meta.id)) {
+        result.duplicates++;
+        continue;
+      }
+      // Never silently overwrite an existing item with the same id.
+      if (await locateItemJson(meta.id, projectRoot)) {
+        result.duplicates++;
+        continue;
+      }
 
+      const rawExt = path.extname(meta.filePath);
+      const ext = /^\.[A-Za-z0-9]{1,8}$/.test(rawExt)
+        ? rawExt.toLowerCase()
+        : meta.mediaType === "video"
+          ? ".mp4"
+          : ".png";
       const mediaZipFile =
-        zip.file(meta.filePath) ||
-        zip.file(entry.name.replace(/\.json$/, path.extname(meta.filePath)));
-      if (!mediaZipFile) continue;
+        (isSafeZipEntryName(meta.filePath) ? zip.file(meta.filePath) : null) ||
+        zip.file(entry.name.replace(/\.json$/, ext));
+      if (!mediaZipFile || !isSafeZipEntryName(mediaZipFile.name)) {
+        result.skipped++;
+        continue;
+      }
 
-      const monthDir = getMonthDir(meta.createdAt);
+      const mediaBuf = await mediaZipFile.async("nodebuffer");
+      if (mediaBuf.byteLength > MAX_ZIP_ENTRY_BYTES) {
+        result.skipped++;
+        continue;
+      }
+      extractedTotal += mediaBuf.byteLength;
+      if (extractedTotal > MAX_ZIP_TOTAL_BYTES) {
+        throw new HttpError(413, "ZIP uncompressed content exceeds the total size limit");
+      }
+
+      const createdAt =
+        typeof meta.createdAt === "string" && !Number.isNaN(Date.parse(meta.createdAt))
+          ? meta.createdAt
+          : new Date().toISOString();
+      const monthDir = getMonthDir(createdAt);
       const scope = meta.isPrivate ? "private" : "public";
       const targetDir = path.join(root, scope, monthDir);
       await fs.mkdir(targetDir, { recursive: true });
 
-      const ext = path.extname(meta.filePath) || (meta.mediaType === "video" ? ".mp4" : ".png");
+      // id is strictly validated and ext whitelisted -> path stays in targetDir.
       const absMedia = path.join(targetDir, `${meta.id}${ext}`);
-      const mediaBuf = await mediaZipFile.async("nodebuffer");
       await fs.writeFile(absMedia, mediaBuf);
 
       let thumbRel: string | undefined;
-      if (meta.thumbPath && zip.file(meta.thumbPath)) {
-        const absThumb = path.join(targetDir, `${meta.id}.thumb.webp`);
-        const thumbBuf = await zip.file(meta.thumbPath)!.async("nodebuffer");
-        await fs.writeFile(absThumb, thumbBuf);
-        thumbRel = toPosixPath(path.relative(root, absThumb));
-      } else if (meta.mediaType === "image") {
+      const thumbZip =
+        typeof meta.thumbPath === "string" && isSafeZipEntryName(meta.thumbPath)
+          ? zip.file(meta.thumbPath)
+          : null;
+      if (thumbZip) {
+        const thumbBuf = await thumbZip.async("nodebuffer");
+        if (thumbBuf.byteLength <= MAX_ZIP_ENTRY_BYTES) {
+          const absThumb = path.join(targetDir, `${meta.id}.thumb.webp`);
+          await fs.writeFile(absThumb, thumbBuf);
+          thumbRel = toPosixPath(path.relative(root, absThumb));
+        }
+      } else if (meta.mediaType !== "video") {
         try {
           const absThumb = path.join(targetDir, `${meta.id}.thumb.webp`);
           await renderThumbnail(mediaBuf).toFile(absThumb);
           thumbRel = toPosixPath(path.relative(root, absThumb));
         } catch {
-          // ignore
+          // sharp cannot decode -> keep original only
         }
       }
 
+      // Field whitelist: never spread untrusted meta into the stored item.
+      const mediaType: MediaType = meta.mediaType === "video" ? "video" : "image";
       const normalized: GalleryItem = {
-        ...meta,
-        trashed: false,
+        id: meta.id,
+        mediaType,
+        mode: VALID_MODES.includes(meta.mode as GenerationMode)
+          ? (meta.mode as GenerationMode)
+          : mediaType === "video"
+            ? "text-to-video"
+            : "text-to-image",
+        provider: VALID_PROVIDERS.includes(meta.provider as ProviderId)
+          ? (meta.provider as ProviderId)
+          : "openai",
+        model: asString(meta.model, "unknown", 128),
+        ...(typeof meta.modelName === "string"
+          ? { modelName: asString(meta.modelName, "", 128) }
+          : {}),
+        prompt: asString(meta.prompt, "", 20000),
+        ...(typeof meta.negativePrompt === "string"
+          ? { negativePrompt: asString(meta.negativePrompt, "", 8000) }
+          : {}),
+        params:
+          typeof meta.params === "object" && meta.params !== null && !Array.isArray(meta.params)
+            ? meta.params
+            : {},
+        seed: asFiniteNumber(meta.seed),
+        durationMs: asFiniteNumber(meta.durationMs),
+        createdAt,
         filePath: toPosixPath(path.relative(root, absMedia)),
         thumbPath: thumbRel,
         fileSize: mediaBuf.byteLength,
+        width: asFiniteNumber(meta.width),
+        height: asFiniteNumber(meta.height),
+        videoDuration: asFiniteNumber(meta.videoDuration),
+        favorite: Boolean(meta.favorite),
+        isPrivate: Boolean(meta.isPrivate),
+        trashed: false,
+        albums: sanitizeStringArray(meta.albums),
+        tags: sanitizeStringArray(meta.tags),
+        references: sanitizeImportedReferences(meta.references, root, zip),
+        ...(typeof meta.usage === "object" && meta.usage !== null
+          ? { usage: meta.usage as UsageInfo }
+          : {}),
+        batchId: isValidItemId(meta.batchId) ? meta.batchId : undefined,
       };
       await fs.writeFile(
         path.join(targetDir, `${meta.id}.json`),
         JSON.stringify(normalized, null, 2),
         "utf-8",
       );
-      imported++;
-    } catch {
-      // skip malformed entry
+      seenIds.add(meta.id);
+      result.imported++;
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      result.skipped++;
     }
   }
 
-  return { imported };
+  return result;
 }
 
 export async function buildPublicManifest(projectRoot = process.cwd()): Promise<GalleryManifest> {

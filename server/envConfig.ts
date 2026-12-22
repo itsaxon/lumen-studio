@@ -9,37 +9,72 @@ export interface ResolvedProviderConfig {
   extraHeaders?: Record<string, string>;
 }
 
+/**
+ * Validate a provider base URL: must parse, be https (http only for loopback
+ * test servers) and carry no credentials. Invalid values fall back to the
+ * official endpoint instead of silently proxying keys to arbitrary hosts.
+ */
+function safeBaseUrl(raw: string | undefined, fallback: string, envName: string): string {
+  const trimmed = (raw || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return fallback;
+  try {
+    const url = new URL(trimmed);
+    const loopback =
+      url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+    if (url.username || url.password) throw new Error("credentials in URL");
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
+      throw new Error(`unsupported protocol ${url.protocol}`);
+    }
+    return trimmed;
+  } catch (err) {
+    console.warn(
+      `[lumen-studio] Ignoring invalid ${envName} (${trimmed}): ${err instanceof Error ? err.message : err}. Using ${fallback}.`,
+    );
+    return fallback;
+  }
+}
+
 export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
   configs: Record<ProviderId, ResolvedProviderConfig>;
   statuses: ProviderStatus[];
 } {
   // Load ALL env vars (empty prefix) from .env, .env.local, etc. (server-side only!)
-  const env = { ...process.env, ...loadEnv("development", projectRoot, "") };
+  // Real process.env wins over dotenv files so CI/shell overrides are respected.
+  const env = { ...loadEnv("development", projectRoot, ""), ...process.env };
 
   const openaiKey = (env.OPENAI_API_KEY || "").trim();
-  const openaiBase = (env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const openaiBase = safeBaseUrl(
+    env.OPENAI_BASE_URL,
+    "https://api.openai.com/v1",
+    "OPENAI_BASE_URL",
+  );
 
   const arkKey = (env.ARK_API_KEY || "").trim();
-  const arkBase = (env.ARK_BASE_URL || "https://ark.cn-beijing.volces.com/api/v3").replace(
-    /\/+$/,
-    "",
+  const arkBase = safeBaseUrl(
+    env.ARK_BASE_URL,
+    "https://ark.cn-beijing.volces.com/api/v3",
+    "ARK_BASE_URL",
   );
 
   const dashKey = (env.DASHSCOPE_API_KEY || "").trim();
   const dashWorkspace = (env.DASHSCOPE_WORKSPACE_ID || "").trim();
   const dashRegion = (env.DASHSCOPE_REGION || "cn-beijing").trim();
   const dashBaseOverride = (env.DASHSCOPE_BASE_URL || "").trim();
-  const dashBase = (
+  const dashBase = safeBaseUrl(
     dashBaseOverride ||
-    (dashWorkspace
-      ? `https://${dashWorkspace}.${dashRegion}.maas.aliyuncs.com`
-      : "https://dashscope.aliyuncs.com")
-  ).replace(/\/+$/, "");
+      (dashWorkspace
+        ? `https://${dashWorkspace}.${dashRegion}.maas.aliyuncs.com`
+        : "https://dashscope.aliyuncs.com"),
+    "https://dashscope.aliyuncs.com",
+    "DASHSCOPE_BASE_URL",
+  );
 
   const tpKey = (env.DASHSCOPE_TOKENPLAN_API_KEY || "").trim();
-  const tpBase = (
-    env.DASHSCOPE_TOKENPLAN_BASE_URL || "https://token-plan.cn-beijing.maas.aliyuncs.com"
-  ).replace(/\/+$/, "");
+  const tpBase = safeBaseUrl(
+    env.DASHSCOPE_TOKENPLAN_BASE_URL,
+    "https://token-plan.cn-beijing.maas.aliyuncs.com",
+    "DASHSCOPE_TOKENPLAN_BASE_URL",
+  );
 
   const configs: Record<ProviderId, ResolvedProviderConfig> = {
     openai: {
