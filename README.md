@@ -31,7 +31,7 @@
   - 媒体文件默认通过 **Git LFS** 追踪，push 到 `main` 后由 GitHub Actions（`lfs: true`）自动构建并发布同一套 UI 的只读展示版
   - 画廊瀑布流加载轻快 WebP 缩略图，**本地及线上 Pages 点击详情均展示 100% 原始无损画质**
 - **极简美学与高阶动效**
-  - 暗色为主（Linear / Vercel 风格），支持亮 / 暗主题切换（View Transitions API 平滑过渡）与中英双语
+  - 暗色为主（Linear / Vercel 风格），支持亮 / 暗主题切换（View Transitions API 平滑过渡）；界面文案目前为简体中文
   - WebGL 流体噪点 Shader（生成中占位卡片与 Pages 首屏动态背景）、共享元素画廊 ↔ 详情过渡、卡片 3D 悬停倾角与光泽、视频悬停自动播放、磁吸按钮、聚焦光晕输入栏、Lenis 平滑滚动，并完整尊重 `prefers-reduced-motion`
 
 ---
@@ -125,6 +125,7 @@ git push origin main
 | `pnpm preview:pages` | 本地预览 GitHub Pages 展厅效果               |
 | `pnpm test`          | 运行 Vitest 单元测试与存储集成测试           |
 | `pnpm lint`          | 使用 Biome 检查代码规范与格式                |
+| `pnpm typecheck`     | TypeScript 全量类型检查（app + server）      |
 
 ---
 

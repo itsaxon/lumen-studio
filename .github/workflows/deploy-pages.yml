@@ -37,6 +37,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Lint (Biome)
+        run: pnpm lint
+
+      - name: Typecheck (app + server)
+        run: pnpm typecheck
+
+      - name: Unit & integration tests
+        run: pnpm test
+
       - name: Build GitHub Pages Showcase (with public gallery originals & manifest)
         env:
           VITE_SHOWCASE_MODE: "true"
