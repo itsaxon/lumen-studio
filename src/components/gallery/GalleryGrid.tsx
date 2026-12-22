@@ -1,6 +1,6 @@
 import { ArrowUpRight, Sparkles, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { GalleryCard } from "@/components/gallery/GalleryCard";
 import { Button } from "@/components/ui/button";
 import { cn, formatModelDisplayName } from "@/lib/utils";
@@ -34,14 +34,17 @@ export const GalleryGrid = memo(function GalleryGrid({
   const filterModel = useStudioStore((s) => s.filterModel);
   const setFilterModel = useStudioStore((s) => s.setFilterModel);
   const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
-  const activeTasks = useTaskStore((s) =>
-    s.tasks.filter(
-      (tk) =>
-        tk.status === "queued" ||
-        tk.status === "submitting" ||
-        tk.status === "polling" ||
-        tk.status === "downloading",
-    ),
+  const tasks = useTaskStore((s) => s.tasks);
+  const activeTasks = useMemo(
+    () =>
+      tasks.filter(
+        (tk) =>
+          tk.status === "queued" ||
+          tk.status === "submitting" ||
+          tk.status === "polling" ||
+          tk.status === "downloading",
+      ),
+    [tasks],
   );
 
   const showActiveCards =
