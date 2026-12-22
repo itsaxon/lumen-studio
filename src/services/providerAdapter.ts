@@ -1,3 +1,4 @@
+import { resolveGalleryAssetUrl } from "@/services/api";
 import type {
   GenerationMode,
   GenerationTask,
@@ -43,7 +44,7 @@ function cleanParams(params: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-async function resolveAssetToDataUrl(ref: ReferenceAsset): Promise<string> {
+async function resolveAssetToDataUrl(ref: ReferenceAsset, signal?: AbortSignal): Promise<string> {
   if (
     ref.url.startsWith("data:") ||
     ref.url.startsWith("http://") ||
@@ -51,9 +52,11 @@ async function resolveAssetToDataUrl(ref: ReferenceAsset): Promise<string> {
   ) {
     return ref.url;
   }
-  // Relative gallery path -> fetch locally and convert to data URL for upstream API
-  const url = ref.url.startsWith("/") ? ref.url : `/gallery/${ref.url}`;
-  const resp = await fetch(url);
+  // Relative gallery path -> fetch locally and convert to data URL for upstream API.
+  // Uses the shared resolver so studio refs go through /api/gallery/refs and the
+  // Pages base path is respected in showcase builds.
+  const url = resolveGalleryAssetUrl(ref.savedPath || ref.url);
+  const resp = await fetch(url, { signal });
   if (!resp.ok) throw new Error(`Failed to load reference image: ${ref.name}`);
   const blob = await resp.blob();
   return new Promise<string>((resolve, reject) => {
@@ -85,17 +88,43 @@ async function proxyFetchJson(
     method?: "GET" | "POST" | "DELETE";
     headers?: Record<string, string>;
     body?: unknown;
+    signal?: AbortSignal;
+    timeoutMs?: number;
   } = {},
 ): Promise<Record<string, unknown>> {
   const pathClean = upstreamPath.startsWith("/") ? upstreamPath : `/${upstreamPath}`;
-  const resp = await fetch(`/api/proxy/${provider}${pathClean}`, {
-    method: options.method || "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+  const method = options.method || "POST";
+  const timeoutMs = options.timeoutMs ?? (method === "GET" ? 30_000 : 10 * 60_000);
+
+  // Combine caller cancellation with a hard timeout so polls/submits can never
+  // hang forever (and cancelling a task aborts the in-flight request).
+  const ctl = new AbortController();
+  const timer = setTimeout(
+    () => ctl.abort(new Error(`请求超时（${Math.round(timeoutMs / 1000)}s）`)),
+    timeoutMs,
+  );
+  const external = options.signal;
+  const onExternalAbort = () => ctl.abort(external?.reason);
+  if (external) {
+    if (external.aborted) ctl.abort(external.reason);
+    else external.addEventListener("abort", onExternalAbort, { once: true });
+  }
+
+  let resp: Response;
+  try {
+    resp = await fetch(`/api/proxy/${provider}${pathClean}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: ctl.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+    external?.removeEventListener("abort", onExternalAbort);
+  }
 
   const text = await resp.text();
   let json: Record<string, unknown> = {};
@@ -117,6 +146,7 @@ export async function buildProviderRequest(
     "provider" | "model" | "mode" | "prompt" | "negativePrompt" | "params" | "references"
   >,
   modelConfig: ModelConfig,
+  signal?: AbortSignal,
 ): Promise<{
   endpoint: string;
   headers?: Record<string, string>;
@@ -125,7 +155,7 @@ export async function buildProviderRequest(
   const params = cleanParams(task.params);
   const refs = task.references ?? [];
   const resolvedRefs = await Promise.all(
-    refs.map(async (r) => ({ ...r, url: await resolveAssetToDataUrl(r) })),
+    refs.map(async (r) => ({ ...r, url: await resolveAssetToDataUrl(r, signal) })),
   );
 
   // 1. OpenAI (Images: /images/generations & JSON /images/edits)
@@ -396,12 +426,14 @@ export async function submitGeneration(
     "provider" | "model" | "mode" | "prompt" | "negativePrompt" | "params" | "references"
   >,
   modelConfig: ModelConfig,
+  signal?: AbortSignal,
 ): Promise<SubmitResult> {
-  const req = await buildProviderRequest(task, modelConfig);
+  const req = await buildProviderRequest(task, modelConfig, signal);
   const rawResponse = await proxyFetchJson(task.provider, req.endpoint, {
     method: "POST",
     headers: req.headers,
     body: req.body,
+    signal,
   });
 
   // Async video tasks
@@ -470,9 +502,18 @@ export async function submitGeneration(
   };
 }
 
+/**
+ * Bailian occasionally answers UNKNOWN (or omits task_status) for a task that
+ * is still alive. Treat it as running and only fail after a long streak, so a
+ * transient gateway hiccup never kills a healthy generation.
+ */
+const unknownStreaks = new Map<string, number>();
+const MAX_UNKNOWN_STREAK = 10;
+
 export async function pollAsyncTask(
   provider: ProviderId,
   remoteTaskId: string,
+  signal?: AbortSignal,
 ): Promise<PollResult> {
   if (provider === "volcengine-ark") {
     const raw = await proxyFetchJson(
@@ -480,6 +521,7 @@ export async function pollAsyncTask(
       `/contents/generations/tasks/${encodeURIComponent(remoteTaskId)}`,
       {
         method: "GET",
+        signal,
       },
     );
     const statusStr = String(raw.status || "").toLowerCase();
@@ -521,9 +563,11 @@ export async function pollAsyncTask(
   // Bailian & Bailian TokenPlan: GET /api/v1/tasks/{task_id}
   const raw = await proxyFetchJson(provider, `/api/v1/tasks/${encodeURIComponent(remoteTaskId)}`, {
     method: "GET",
+    signal,
   });
   const output = (raw.output as Record<string, unknown>) || {};
   const taskStatus = String(output.task_status || "UNKNOWN").toUpperCase();
+  if (taskStatus !== "UNKNOWN") unknownStreaks.delete(remoteTaskId);
 
   if (taskStatus === "SUCCEEDED") {
     const outputs: GeneratedMediaOutput[] = [];
@@ -555,13 +599,29 @@ export async function pollAsyncTask(
     };
   }
 
-  if (taskStatus === "FAILED" || taskStatus === "CANCELED" || taskStatus === "UNKNOWN") {
+  if (taskStatus === "FAILED" || taskStatus === "CANCELED") {
+    unknownStreaks.delete(remoteTaskId);
     return {
       status: "failed",
       remoteStatus: taskStatus,
       progress: 0,
       error: String(output.message || output.code || `Task ${taskStatus}`),
     };
+  }
+
+  if (taskStatus === "UNKNOWN") {
+    const streak = (unknownStreaks.get(remoteTaskId) ?? 0) + 1;
+    unknownStreaks.set(remoteTaskId, streak);
+    if (streak >= MAX_UNKNOWN_STREAK) {
+      unknownStreaks.delete(remoteTaskId);
+      return {
+        status: "failed",
+        remoteStatus: taskStatus,
+        progress: 0,
+        error: String(output.message || output.code || "任务状态持续 UNKNOWN，已停止轮询"),
+      };
+    }
+    return { status: "running", remoteStatus: "UNKNOWN", progress: 30 };
   }
 
   return {

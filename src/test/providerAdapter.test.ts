@@ -140,6 +140,5 @@ describe("providerAdapter request builders", () => {
       },
     ]);
     expect(merged.some((m) => m.id === "custom-model-v1")).toBe(true);
-
   });
 });

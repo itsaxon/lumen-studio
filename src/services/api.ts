@@ -4,6 +4,7 @@ import type {
   GenerationTask,
   ModelConfig,
   ProviderStatus,
+  ReferenceAsset,
   StorageStats,
 } from "@/types";
 
@@ -21,7 +22,18 @@ export function resolveGalleryAssetUrl(relPath: string | undefined): string {
     return relPath;
   }
   const clean = relPath.replace(/^\/+/, "");
+  // Reference images are NOT served from the public /gallery/ route in studio
+  // mode; they go through the guarded API. Showcase builds copy public refs
+  // into dist/gallery/refs so the static path works there.
+  if (!IS_SHOWCASE_MODE && clean.startsWith("refs/")) {
+    return `/api/gallery/refs/${clean.slice("refs/".length)}`;
+  }
   return `${BASE_URL}/gallery/${clean}`;
+}
+
+async function errorFromResponse(resp: Response, fallback: string): Promise<Error> {
+  const data = (await resp.json().catch(() => null)) as { error?: string } | null;
+  return new Error(data?.error || `${fallback} (HTTP ${resp.status})`);
 }
 
 export interface GalleryResponse {
@@ -35,21 +47,8 @@ export async function fetchGallery(): Promise<GalleryResponse> {
   if (IS_SHOWCASE_MODE) {
     const resp = await fetch(`${BASE_URL}/gallery/manifest.json`);
     if (!resp.ok) {
-      return {
-        items: [],
-        albums: [],
-        tags: [],
-        stats: {
-          publicBytes: 0,
-          privateBytes: 0,
-          trashBytes: 0,
-          totalBytes: 0,
-          itemCount: 0,
-          publicItemCount: 0,
-          largestFileBytes: 0,
-          warnings: [],
-        },
-      };
+      // Never fake an empty gallery on load failure — surface a retryable error.
+      throw new Error(`Failed to load showcase manifest (HTTP ${resp.status})`);
     }
     const manifest = (await resp.json()) as GalleryManifest;
     const totalBytes = manifest.items.reduce((sum, i) => sum + (i.fileSize || 0), 0);
@@ -71,7 +70,7 @@ export async function fetchGallery(): Promise<GalleryResponse> {
   }
 
   const resp = await fetch("/api/gallery");
-  if (!resp.ok) throw new Error("Failed to load local gallery");
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to load local gallery");
   return (await resp.json()) as GalleryResponse;
 }
 
@@ -84,7 +83,7 @@ export async function rescanGallery(): Promise<GalleryResponse> {
 export async function fetchProviders(): Promise<ProviderStatus[]> {
   if (IS_SHOWCASE_MODE) return [];
   const resp = await fetch("/api/providers");
-  if (!resp.ok) return [];
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to load provider status");
   const data = (await resp.json()) as { providers: ProviderStatus[] };
   return data.providers;
 }
@@ -92,7 +91,7 @@ export async function fetchProviders(): Promise<ProviderStatus[]> {
 export async function fetchCustomModels(): Promise<ModelConfig[]> {
   if (IS_SHOWCASE_MODE) return [];
   const resp = await fetch("/api/models/custom");
-  if (!resp.ok) return [];
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to load custom models");
   const data = (await resp.json()) as { models: ModelConfig[] };
   return data.models || [];
 }
@@ -183,21 +182,45 @@ export async function exportGalleryZip(ids: string[]): Promise<Blob> {
   return resp.blob();
 }
 
-export async function importGalleryZip(file: File): Promise<{ imported: number }> {
+export interface ImportZipResult {
+  imported: number;
+  skipped: number;
+  duplicates: number;
+  invalid: number;
+}
+
+export async function importGalleryZip(file: File): Promise<ImportZipResult> {
   const buf = await file.arrayBuffer();
   const resp = await fetch("/api/gallery/import", {
     method: "POST",
     headers: { "Content-Type": "application/zip" },
     body: buf,
   });
-  if (!resp.ok) throw new Error("Failed to import archive");
-  return (await resp.json()) as { imported: number };
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to import archive");
+  return (await resp.json()) as ImportZipResult;
+}
+
+/** Upload a reference image once; later payloads only carry its saved path. */
+export async function uploadReferenceAsset(input: {
+  dataUrl: string;
+  name: string;
+  role?: ReferenceAsset["role"];
+  mimeType?: string;
+}): Promise<ReferenceAsset> {
+  const resp = await fetch("/api/gallery/references", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to upload reference image");
+  const data = (await resp.json()) as { reference: ReferenceAsset };
+  return data.reference;
 }
 
 export async function fetchTasks(): Promise<GenerationTask[]> {
   if (IS_SHOWCASE_MODE) return [];
   const resp = await fetch("/api/tasks");
-  if (!resp.ok) return [];
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to load tasks");
   const data = (await resp.json()) as { tasks: GenerationTask[] };
   return data.tasks || [];
 }
@@ -208,21 +231,36 @@ export async function persistTask(task: GenerationTask): Promise<GenerationTask[
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(task),
   });
-  if (!resp.ok) return [];
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to persist task");
+  const data = (await resp.json()) as { tasks: GenerationTask[] };
+  return data.tasks || [];
+}
+
+/** Atomic partial update (e.g. persisting resultIds for idempotent finalize). */
+export async function patchPersistedTask(
+  id: string,
+  patch: Partial<GenerationTask>,
+): Promise<GenerationTask[]> {
+  const resp = await fetch(`/api/tasks/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to update task");
   const data = (await resp.json()) as { tasks: GenerationTask[] };
   return data.tasks || [];
 }
 
 export async function deletePersistedTask(id: string): Promise<GenerationTask[]> {
   const resp = await fetch(`/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
-  if (!resp.ok) return [];
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to delete task");
   const data = (await resp.json()) as { tasks: GenerationTask[] };
   return data.tasks || [];
 }
 
 export async function clearPersistedFinishedTasks(): Promise<GenerationTask[]> {
   const resp = await fetch("/api/tasks/clear-done", { method: "POST" });
-  if (!resp.ok) return [];
+  if (!resp.ok) throw await errorFromResponse(resp, "Failed to clear finished tasks");
   const data = (await resp.json()) as { tasks: GenerationTask[] };
   return data.tasks || [];
 }

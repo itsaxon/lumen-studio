@@ -115,7 +115,7 @@ export interface GalleryItem {
 }
 
 export type TaskStatus =
-  "queued" | "submitting" | "polling" | "downloading" | "succeeded" | "failed";
+  "queued" | "submitting" | "polling" | "downloading" | "succeeded" | "failed" | "cancelled";
 
 export interface GenerationTask {
   id: string;
