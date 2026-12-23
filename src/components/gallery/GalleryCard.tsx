@@ -1,12 +1,7 @@
 import { Check, Heart, ImageOff, Play, RotateCcw, Trash2 } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { TiltCard } from "@/components/motion/TiltCard";
-import {
-  cn,
-  formatResolutionBadge,
-  formatShortModelBadge,
-  formatVideoClock,
-} from "@/lib/utils";
+import { cn, formatShortModelBadge, formatVideoClock } from "@/lib/utils";
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { GalleryItem } from "@/types";
@@ -52,8 +47,6 @@ function GalleryCardImpl({
         ? item.params.duration
         : undefined),
   );
-  const videoResLabel = formatResolutionBadge(item.width, item.height, item.params);
-
   const handleMouseEnter = () => {
     if (item.mediaType !== "video" || !FINE_POINTER || failed) return;
     setHoveringVideo(true);
@@ -162,13 +155,11 @@ function GalleryCardImpl({
             />
           )}
 
-          {/* Unified Floating Video Button (Play + Duration + Resolution) — ALWAYS visible on videos */}
+          {/* Floating video button (play + duration) — no resolution/size info overlay */}
           {item.mediaType === "video" && (
             <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 flex h-[26px] items-center gap-1.5 rounded-full border border-[#DADADB]/34 bg-gradient-to-br from-[#DADADB]/30 to-[#141416]/75 px-2.5 text-[10px] font-medium tracking-[0.04em] text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
               <Play className="h-2.5 w-2.5 fill-current" />
-              <span className="font-mono">
-                {videoDurationLabel} · {videoResLabel}
-              </span>
+              <span className="font-mono">{videoDurationLabel}</span>
             </div>
           )}
 

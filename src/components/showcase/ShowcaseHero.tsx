@@ -79,10 +79,6 @@ function HeroPlate({ item, onOpenItem, duplicate = false }: HeroPlateProps) {
       )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#080808]/88" />
 
-      <span className="frost-pill relative z-10 inline-flex w-fit items-center rounded-full px-2.5 py-1 font-mono text-[10px] text-[#F4F4F5]">
-        {item.width && item.height ? `${item.width} × ${item.height}` : "ORIGINAL"}
-      </span>
-
       <span className="relative z-10 flex w-full items-center justify-between">
         <span className="font-mono text-[11px] font-medium tracking-[0.08em] text-[#F4F4F5]">
           {formatShortModelBadge(item.model)}
