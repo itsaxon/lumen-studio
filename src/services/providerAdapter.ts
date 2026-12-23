@@ -161,15 +161,15 @@ export async function buildProviderRequest(
   // 1. OpenAI (Images: /images/generations & JSON /images/edits)
   if (task.provider === "openai") {
     const isEdit = task.mode === "image-to-image" && resolvedRefs.length > 0;
-    const outputFormat = String(params.output_format || "png");
+    const outputFormat = String(params.output_format || "jpeg");
     const body: Record<string, unknown> = {
       model: task.model,
       prompt: task.prompt,
-      size: params.size || "auto",
+      size: params.size || "864x1536",
       quality: params.quality || "high",
       background: params.background || "auto",
       output_format: outputFormat,
-      moderation: params.moderation || "auto",
+      moderation: params.moderation || "low",
       n: Number(params.n) || 1,
     };
     if (params.complexity) body.complexity = params.complexity;

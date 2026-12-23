@@ -293,3 +293,75 @@ describe("PromptComposer prompt placeholder", () => {
     expect(screen.getByPlaceholderText("描述你想生成的画面...")).toBeInTheDocument();
   });
 });
+
+describe("OpenAI image parameter panel", () => {
+  it("uses uppercase English labels and new defaults for OpenAI image models", async () => {
+    useStudioStore.setState({
+      mode: "text-to-image",
+      provider: "openai",
+      modelId: "gpt-image-2.6-sunburst",
+      params: {},
+      compareMode: false,
+    });
+
+    render(
+      <PromptComposer
+        models={BUILTIN_MODELS}
+        providers={[providerStatus("openai", true)]}
+        onSubmitTasks={async () => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "生成参数" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(within(dialog).getByText("PARAMETERS")).toBeInTheDocument();
+    expect(within(dialog).getByText("BATCH COUNT")).toBeInTheDocument();
+    for (const label of [
+      "RESOLUTION",
+      "QUALITY",
+      "COMPLEXITY",
+      "BACKGROUND",
+      "FORMAT",
+      "MODERATION",
+    ]) {
+      expect(within(dialog).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(dialog).queryByText("分辨率")).toBeNull();
+    expect(within(dialog).queryByText(/\(auto\)/i)).toBeNull();
+
+    const selects = within(dialog).getAllByRole("combobox");
+    expect(selects.map((select) => (select as HTMLSelectElement).value)).toEqual([
+      "864x1536",
+      "high",
+      "high",
+      "auto",
+      "jpeg",
+      "low",
+    ]);
+  });
+
+  it("keeps the localized parameter panel for non-OpenAI models", async () => {
+    useStudioStore.setState({
+      mode: "text-to-image",
+      provider: "volcengine-ark",
+      modelId: "doubao-seedream-5-5-261028",
+      params: {},
+      compareMode: false,
+    });
+
+    render(
+      <PromptComposer
+        models={BUILTIN_MODELS}
+        providers={[providerStatus("volcengine-ark", true)]}
+        onSubmitTasks={async () => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "生成参数" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("生成参数")).toBeInTheDocument();
+    expect(within(dialog).getByText("分辨率")).toBeInTheDocument();
+    expect(within(dialog).queryByText("PARAMETERS")).toBeNull();
+  });
+});
