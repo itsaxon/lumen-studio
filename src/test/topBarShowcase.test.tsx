@@ -50,7 +50,7 @@ describe("TopBar in showcase mode", () => {
     expect(within(dialog).getByRole("button", { name: "全部" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "图片" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "视频" })).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("搜索作品")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "搜索" })).toBeInTheDocument();
     expect(within(dialog).getByText("视图大小")).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "GitHub 仓库" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "切换主题" })).toBeInTheDocument();
@@ -58,5 +58,22 @@ describe("TopBar in showcase mode", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "图片" }));
     expect(useStudioStore.getState().activeView).toBe("images");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the search field from the mobile menu", async () => {
+    render(<TopBar modelOptions={[]} totalFiltered={0} hasItems onExportSelected={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "打开菜单" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "搜索" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const input = screen.getByLabelText("搜索作品");
+    expect(input).toHaveAttribute("placeholder", "搜索");
+    fireEvent.change(input, { target: { value: "霓虹" } });
+    expect(useStudioStore.getState().searchQuery).toBe("霓虹");
+
+    fireEvent.click(screen.getByRole("button", { name: "收起搜索" }));
+    expect(screen.queryByLabelText("搜索作品")).toBeNull();
   });
 });

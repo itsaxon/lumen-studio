@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PROVIDER_META } from "@/config/models";
@@ -63,7 +63,19 @@ export function TopBar({
   const gridDensity = useStudioStore((s) => s.gridDensity);
   const setGridDensity = useStudioStore((s) => s.setGridDensity);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [condensed, setCondensed] = useState(false);
+  const desktopSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (searchOpen) desktopSearchInputRef.current?.focus();
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (mobileSearchOpen) mobileSearchInputRef.current?.focus();
+  }, [mobileSearchOpen]);
 
   useEffect(() => {
     let frame = 0;
@@ -130,7 +142,7 @@ export function TopBar({
     <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:pt-3.5">
       <div
         className={cn(
-          "frost-bar pointer-events-auto mx-auto flex h-[54px] max-w-[1680px] items-center justify-between gap-2 rounded-full px-3 transition-[max-width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[max-width] sm:gap-3 sm:px-4",
+          "frost-bar pointer-events-auto relative mx-auto flex h-[54px] max-w-[1680px] items-center justify-between gap-2 rounded-full px-3 transition-[max-width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[max-width] sm:gap-3 sm:px-4",
           condensed && "max-w-[1120px]",
         )}
       >
@@ -154,7 +166,7 @@ export function TopBar({
         {/* Center: Translucent Frosted Nav Pill Track (NO pure black background!) */}
         <nav
           aria-label="主导航"
-          className="frost-track hidden h-9 items-center gap-0.5 rounded-full p-[3px] lg:flex"
+          className="frost-track hidden h-9 items-center gap-0.5 rounded-full p-[3px] lg:flex xl:absolute xl:left-1/2 xl:top-1/2 xl:-translate-x-1/2 xl:-translate-y-1/2"
         >
           {navItems.map((item) => {
             const active = activeView === item.id;
@@ -185,28 +197,43 @@ export function TopBar({
 
         {/* Right Controls */}
         <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
-          {/* Frosted Search Capsule — available in BOTH studio and showcase (>=sm) */}
-          <div className="frost-track relative hidden h-8.5 w-44 items-center rounded-full focus-within:ring-2 focus-within:ring-ring lg:flex md:w-52">
-            <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索"
-              aria-label="搜索作品"
-              className="h-full w-full rounded-full bg-transparent pl-8.5 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-            />
-            {searchQuery && (
+          {/* Search (desktop) */}
+          <Popover open={searchOpen} onOpenChange={setSearchOpen}>
+            <PopoverTrigger asChild>
               <button
                 type="button"
-                aria-label="清空搜索"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                aria-label="搜索"
+                title="搜索"
+                className="frost-pill hidden h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer lg:flex"
               >
-                <X className="h-3.5 w-3.5" />
+                <Search className="h-3.5 w-3.5" />
               </button>
-            )}
-          </div>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] p-2">
+              <div className="frost-track flex h-9 items-center gap-2 rounded-full px-3.5">
+                <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <input
+                  ref={desktopSearchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜索"
+                  aria-label="搜索作品"
+                  className="h-full w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="清空搜索"
+                    onClick={() => setSearchQuery("")}
+                    className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
 
           {/* Grid Density Switcher (S / M / L) — both Studio and Showcase */}
           {hasItems && (
@@ -482,35 +509,10 @@ export function TopBar({
               </div>
             </div>
 
-            <div className="frost-track flex h-9 items-center gap-2 rounded-full px-3.5">
-              <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索"
-                aria-label="搜索作品"
-                className="h-full w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="清空搜索"
-                  onClick={() => setSearchQuery("")}
-                  className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
             {hasItems && (
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] font-medium text-muted-foreground">视图大小</span>
-                <fieldset
-                  aria-label="图片视图大小"
-                  className="frost-track flex h-8.5 items-center gap-0.5 rounded-full p-[3px]"
-                >
+              <div className="space-y-2">
+                <div className="text-[11px] font-medium text-muted-foreground">视图大小</div>
+                <fieldset aria-label="图片视图大小" className="flex flex-wrap gap-1.5">
                   {densityOptions.map((opt) => {
                     const active = gridDensity === opt.id;
                     return (
@@ -524,22 +526,32 @@ export function TopBar({
                           setMobileMenuOpen(false);
                         }}
                         className={cn(
-                          "relative flex h-full w-7 items-center justify-center rounded-full font-mono text-[11px] transition-colors cursor-pointer",
+                          "rounded-full border px-3.5 py-1.5 font-mono text-xs transition-colors cursor-pointer",
                           active
-                            ? "font-semibold text-[#080808]"
-                            : "text-foreground/70 hover:text-foreground",
+                            ? "border-[#DADADB] bg-[#DADADB] font-semibold text-[#080808]"
+                            : "border-border text-foreground/75 hover:bg-[#DADADB]/10",
                         )}
                       >
-                        {active && <span className="absolute inset-0 rounded-full bg-[#DADADB]" />}
-                        <span className="relative z-10">{opt.label}</span>
+                        {opt.label}
                       </button>
                     );
                   })}
                 </fieldset>
               </div>
             )}
-
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              <button
+                type="button"
+                aria-label="搜索"
+                title="搜索"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setMobileSearchOpen(true);
+                }}
+                className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
+              >
+                <Search className="h-3.5 w-3.5" />
+              </button>
               {IS_SHOWCASE_MODE && (
                 <a
                   href="https://github.com/itsaxon/lumen-studio"
@@ -571,6 +583,45 @@ export function TopBar({
           </PopoverContent>
         </Popover>
       </div>
+
+      {/* Mobile search row (opened from the mobile menu) */}
+      {mobileSearchOpen && (
+        <div
+          id="lumen-mobile-search"
+          className="frost-bar pointer-events-auto mx-auto mt-2 flex h-10 max-w-[1680px] items-center gap-2 rounded-full px-3.5 lg:hidden"
+        >
+          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            ref={mobileSearchInputRef}
+            type="text"
+            inputMode="search"
+            enterKeyHint="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="搜索"
+            aria-label="搜索作品"
+            className="h-full w-full bg-transparent text-base text-foreground placeholder:text-muted-foreground focus:outline-none lg:text-sm"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => setSearchQuery("")}
+              className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="收起搜索"
+            onClick={() => setMobileSearchOpen(false)}
+            className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </header>
   );
 }

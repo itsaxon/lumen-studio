@@ -21,6 +21,7 @@ describe("TopBar utility controls", () => {
   it("uses the short search placeholder and icon-only controls with Chinese hover labels", () => {
     render(<TopBar modelOptions={[]} totalFiltered={0} onExportSelected={() => {}} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "搜索" }));
     expect(screen.getByLabelText("搜索作品")).toHaveAttribute("placeholder", "搜索");
 
     const filter = screen.getByTitle("筛选");
@@ -52,7 +53,7 @@ describe("TopBar utility controls", () => {
     expect(screen.queryByTitle("选择")).toBeNull();
     expect(screen.queryByTitle("队列")).toBeNull();
     expect(screen.getByTitle("设置")).toBeInTheDocument();
-    expect(screen.getByLabelText("搜索作品")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "搜索" })).toBeInTheDocument();
     expect(screen.getByTitle("切换主题")).toBeInTheDocument();
   });
 
