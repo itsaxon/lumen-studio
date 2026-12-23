@@ -98,6 +98,19 @@ export async function fetchProviders(): Promise<ProviderStatus[]> {
   return providers;
 }
 
+export async function saveProviderConfig(
+  values: Record<string, string | null>,
+): Promise<StudioProvidersResponse> {
+  const resp = await fetch("/api/providers/config", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ values }),
+  });
+  if (!resp.ok) throw await errorFromResponse(resp, "保存密钥配置失败");
+  const data = (await resp.json()) as { providers: ProviderStatus[]; authorMode?: boolean };
+  return { providers: data.providers, authorMode: Boolean(data.authorMode) };
+}
+
 export async function fetchCustomModels(): Promise<ModelConfig[]> {
   if (IS_SHOWCASE_MODE) return [];
   const resp = await fetch("/api/models/custom");

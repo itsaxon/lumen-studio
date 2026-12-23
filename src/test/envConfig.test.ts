@@ -1,0 +1,78 @@
+// @vitest-environment node
+import fsp from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { maskSecret, resolveDashscopeWorkspaceUrl, updateEnvLocal } from "../../server/envConfig";
+
+const tmpDirs: string[] = [];
+
+async function makeTempDir() {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), "lumen-env-"));
+  tmpDirs.push(dir);
+  return dir;
+}
+
+afterEach(async () => {
+  while (tmpDirs.length > 0) {
+    const dir = tmpDirs.pop()!;
+    await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+describe("envConfig — maskSecret & workspace normalization", () => {
+  it("masks secrets without leaking middle characters", () => {
+    expect(maskSecret("")).toBe("");
+    expect(maskSecret("short")).toBe("••••");
+    expect(maskSecret("sk-proj-1234567890abcd")).toBe("sk-p••••abcd");
+  });
+
+  it("normalizes pure id, full hostname, and full URL for Bailian workspace", () => {
+    expect(resolveDashscopeWorkspaceUrl("ws-abc", "cn-beijing")?.baseUrl).toBe(
+      "https://ws-abc.cn-beijing.maas.aliyuncs.com",
+    );
+    expect(
+      resolveDashscopeWorkspaceUrl("ws-abc.cn-beijing.maas.aliyuncs.com", "cn-beijing")?.baseUrl,
+    ).toBe("https://ws-abc.cn-beijing.maas.aliyuncs.com");
+    expect(
+      resolveDashscopeWorkspaceUrl("https://ws-abc.cn-beijing.maas.aliyuncs.com/", "cn-beijing")
+        ?.baseUrl,
+    ).toBe("https://ws-abc.cn-beijing.maas.aliyuncs.com");
+  });
+});
+
+describe("updateEnvLocal — safe incremental .env.local updates", () => {
+  it("updates existing keys, appends new keys, and preserves comments & unrelated flags", async () => {
+    const dir = await makeTempDir();
+    const envPath = path.join(dir, ".env.local");
+    await fsp.writeFile(
+      envPath,
+      "# my comment\nOPENAI_API_KEY=old-key\nLUMEN_AUTHOR_MODE=true\n",
+      "utf-8",
+    );
+
+    await updateEnvLocal(
+      {
+        OPENAI_API_KEY: "sk-new-secret-1234",
+        DASHSCOPE_WORKSPACE_ID: "ws-demo",
+      },
+      dir,
+    );
+
+    const content = await fsp.readFile(envPath, "utf-8");
+    expect(content).toContain("# my comment");
+    expect(content).toContain("OPENAI_API_KEY=sk-new-secret-1234");
+    expect(content).toContain("LUMEN_AUTHOR_MODE=true");
+    expect(content).toContain("DASHSCOPE_WORKSPACE_ID=ws-demo");
+  });
+
+  it("rejects non-whitelisted keys and newline injection", async () => {
+    const dir = await makeTempDir();
+    await expect(updateEnvLocal({ LUMEN_AUTHOR_MODE: "true" }, dir)).rejects.toThrow(
+      /Unsupported env key/,
+    );
+    await expect(
+      updateEnvLocal({ OPENAI_API_KEY: "sk-123\nLUMEN_AUTHOR_MODE=true" }, dir),
+    ).rejects.toThrow(/Invalid characters/);
+  });
+});

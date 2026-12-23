@@ -1,5 +1,91 @@
+import fsp from "node:fs/promises";
+import path from "node:path";
 import { loadEnv } from "vite";
 import type { ProviderId, ProviderStatus } from "../src/types/index.ts";
+import { HttpError } from "./security.ts";
+
+export const ALLOWED_PROVIDER_ENV_KEYS = new Set([
+  "OPENAI_API_KEY",
+  "OPENAI_BASE_URL",
+  "ARK_API_KEY",
+  "ARK_BASE_URL",
+  "DASHSCOPE_API_KEY",
+  "DASHSCOPE_WORKSPACE_ID",
+  "DASHSCOPE_REGION",
+  "DASHSCOPE_BASE_URL",
+  "DASHSCOPE_TOKENPLAN_API_KEY",
+  "DASHSCOPE_TOKENPLAN_BASE_URL",
+]);
+
+export function maskSecret(value: string): string {
+  const v = value.trim();
+  if (!v) return "";
+  if (v.length <= 8) return "••••";
+  return `${v.slice(0, 4)}••••${v.slice(-4)}`;
+}
+
+/**
+ * Incrementally update whitelisted provider keys in `.env.local` while
+ * preserving comments, blank lines, and unrelated variables (e.g. LUMEN_AUTHOR_MODE).
+ */
+export async function updateEnvLocal(
+  updates: Record<string, string | null>,
+  projectRoot = process.cwd(),
+): Promise<void> {
+  const entries = Object.entries(updates);
+  if (entries.length === 0) return;
+
+  const sanitized = new Map<string, string>();
+  for (const [key, rawVal] of entries) {
+    if (!ALLOWED_PROVIDER_ENV_KEYS.has(key)) {
+      throw new HttpError(400, `Unsupported env key: ${key}`);
+    }
+    const val = rawVal === null ? "" : String(rawVal).trim();
+    if (/[\r\n\0]/.test(val)) {
+      throw new HttpError(400, `Invalid characters in ${key}`);
+    }
+    sanitized.set(key, val);
+  }
+
+  const envPath = path.join(projectRoot, ".env.local");
+  let existing = "";
+  try {
+    existing = await fsp.readFile(envPath, "utf-8");
+  } catch {
+    existing =
+      "# Lumen Studio — Local API Credentials (auto-updated from Studio Settings, gitignored)\n";
+  }
+
+  const eol = existing.includes("\r\n") ? "\r\n" : "\n";
+  const lines = existing.split(/\r?\n/);
+  const written = new Set<string>();
+
+  const nextLines = lines.map((line) => {
+    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/);
+    const k = match?.[1];
+    if (k && sanitized.has(k)) {
+      written.add(k);
+      return `${k}=${sanitized.get(k)}`;
+    }
+    return line;
+  });
+
+  for (const [k, v] of sanitized.entries()) {
+    if (!written.has(k)) {
+      if (nextLines.length > 0 && nextLines[nextLines.length - 1] !== "") {
+        nextLines.push(`${k}=${v}`);
+      } else if (nextLines.length > 0) {
+        nextLines.splice(nextLines.length - 1, 0, `${k}=${v}`);
+      } else {
+        nextLines.push(`${k}=${v}`);
+      }
+    }
+  }
+
+  let output = nextLines.join(eol);
+  if (!output.endsWith(eol)) output += eol;
+  await fsp.writeFile(envPath, output, "utf-8");
+}
 
 export interface ResolvedProviderConfig {
   id: ProviderId;
@@ -137,6 +223,7 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
       name: "OpenAI",
       nameEn: "OpenAI",
       configured: configs.openai.configured,
+      maskedKey: maskSecret(openaiKey),
       envVars: ["OPENAI_API_KEY", "OPENAI_BASE_URL"],
       baseUrl: openaiBase,
       supportsImage: true,
@@ -149,6 +236,7 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
       name: "火山方舟（按量付费）",
       nameEn: "Volcengine Ark (Pay-as-you-go)",
       configured: configs["volcengine-ark"].configured,
+      maskedKey: maskSecret(arkKey),
       envVars: ["ARK_API_KEY", "ARK_BASE_URL"],
       baseUrl: arkBase,
       supportsImage: true,
@@ -161,6 +249,9 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
       name: "阿里云百炼（按量付费）",
       nameEn: "Alibaba Bailian (Pay-as-you-go)",
       configured: configs.bailian.configured,
+      maskedKey: maskSecret(dashKey),
+      workspaceId: dashWorkspace,
+      region: dashRegion,
       envVars: ["DASHSCOPE_API_KEY", "DASHSCOPE_WORKSPACE_ID", "DASHSCOPE_REGION"],
       baseUrl: dashBase,
       supportsImage: true,
@@ -177,6 +268,7 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
       name: "阿里云百炼 TokenPlan",
       nameEn: "Alibaba Bailian TokenPlan",
       configured: configs["bailian-tokenplan"].configured,
+      maskedKey: maskSecret(tpKey),
       envVars: ["DASHSCOPE_TOKENPLAN_API_KEY", "DASHSCOPE_TOKENPLAN_BASE_URL"],
       baseUrl: tpBase,
       supportsImage: true,

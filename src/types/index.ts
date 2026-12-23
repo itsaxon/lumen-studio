@@ -54,6 +54,9 @@ export interface ProviderStatus {
   name: string;
   nameEn: string;
   configured: boolean;
+  maskedKey?: string;
+  workspaceId?: string;
+  region?: string;
   envVars: string[];
   baseUrl?: string;
   supportsImage: boolean;

@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import type { Plugin } from "vite";
 import { filterValidModels, validateModelConfig } from "../src/config/modelSchema.ts";
 import type { GenerationTask, ModelConfig, ProviderId } from "../src/types/index.ts";
-import { resolveProvidersFromEnv } from "./envConfig.ts";
+import { resolveProvidersFromEnv, updateEnvLocal } from "./envConfig.ts";
 import {
   buildPublicManifest,
   deleteItemForever,
@@ -375,6 +375,22 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
           if (pathname === "/api/providers" && method === "GET") {
             const { statuses, authorMode } = resolveProvidersFromEnv(projectRoot);
             sendJson(res, 200, { providers: statuses, authorMode });
+            return;
+          }
+
+          if (pathname === "/api/providers/config" && method === "PUT") {
+            if (isShowcase) {
+              sendJson(res, 403, { error: "Forbidden in showcase mode" });
+              return;
+            }
+            const body = await readJsonBody<{ values?: Record<string, string | null> }>(req);
+            if (!body.values || typeof body.values !== "object" || Array.isArray(body.values)) {
+              sendJson(res, 400, { error: "`values` must be an object" });
+              return;
+            }
+            await updateEnvLocal(body.values, projectRoot);
+            const { statuses, authorMode } = resolveProvidersFromEnv(projectRoot);
+            sendJson(res, 200, { ok: true, providers: statuses, authorMode });
             return;
           }
 
