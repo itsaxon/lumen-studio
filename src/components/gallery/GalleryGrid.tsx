@@ -118,6 +118,7 @@ export const GalleryGrid = memo(function GalleryGrid({
   // filtered-empty results; the showcase empty state stays neutral.
   const showEmptyWordmark =
     activeView !== "showcase" && (isLibraryEmpty || hasActiveFilters);
+  const isShowcaseTitleOnly = IS_SHOWCASE_MODE && !hasActiveFilters;
 
   return (
     <section
@@ -224,13 +225,15 @@ export const GalleryGrid = memo(function GalleryGrid({
               </h3>
             ) : (
               <>
-                <div className="frost-pill mb-5 flex h-14 w-14 items-center justify-center rounded-2xl">
-                  {hasActiveFilters ? (
-                    <SearchX className="h-6 w-6 text-foreground/70" aria-hidden="true" />
-                  ) : (
-                    <Sparkles className="h-6 w-6 text-foreground/70" aria-hidden="true" />
-                  )}
-                </div>
+                {!isShowcaseTitleOnly && (
+                  <div className="frost-pill mb-5 flex h-14 w-14 items-center justify-center rounded-2xl">
+                    {hasActiveFilters ? (
+                      <SearchX className="h-6 w-6 text-foreground/70" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-6 w-6 text-foreground/70" aria-hidden="true" />
+                    )}
+                  </div>
+                )}
                 <h3 className="font-display text-2xl font-medium tracking-tight text-foreground">
                   {hasActiveFilters
                     ? "没有匹配的作品"
@@ -240,7 +243,7 @@ export const GalleryGrid = memo(function GalleryGrid({
                 </h3>
               </>
             )}
-            {!showEmptyWordmark && (hasActiveFilters || isShowcaseView) && (
+            {!showEmptyWordmark && !isShowcaseTitleOnly && (hasActiveFilters || isShowcaseView) && (
               <p className="mt-2 max-w-sm text-sm text-muted-foreground">
                 {hasActiveFilters
                   ? "试试调整搜索关键词或筛选条件。"

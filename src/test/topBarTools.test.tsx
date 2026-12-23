@@ -62,13 +62,15 @@ describe("TopBar utility controls", () => {
     );
     const bar = container.querySelector(".frost-bar");
     expect(bar).toHaveClass("h-[54px]");
+    expect(bar).toHaveClass("max-w-[1680px]");
 
     Object.defineProperty(window, "scrollY", { configurable: true, value: 120 });
     fireEvent.scroll(window);
-    expect(bar).toHaveClass("h-11");
+    expect(bar).toHaveClass("max-w-[1120px]");
+    expect(bar).toHaveClass("h-[54px]");
 
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
     fireEvent.scroll(window);
-    expect(bar).toHaveClass("h-[54px]");
+    expect(bar).toHaveClass("max-w-[1680px]");
   });
 });

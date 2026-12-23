@@ -63,7 +63,7 @@ describe("DetailModal showcase trimming", () => {
     expect(screen.queryByRole("button", { name: "复制" })).toBeNull();
 
     expect(screen.getByText("KLING V4 IMAGE")).toBeInTheDocument();
-    expect(screen.getByText("提示词")).toBeInTheDocument();
+    expect(screen.queryByText("提示词")).toBeNull();
     expect(screen.getByRole("button", { name: "复制提示词" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "下载" })).toBeInTheDocument();
   });
@@ -87,6 +87,10 @@ describe("DetailModal showcase trimming", () => {
     expect(screen.queryByText(/切换作品/)).toBeNull();
     expect(prev).toBeDisabled();
     expect(next).toBeDisabled();
+    expect(prev).not.toHaveClass("frost-pill");
+    expect(prev).not.toHaveClass("rounded-full");
+    expect(image).toHaveAttribute("width", "1536");
+    expect(image).toHaveAttribute("height", "2720");
     expect(prev.parentElement).toBe(next.parentElement);
     expect(image.compareDocumentPosition(prev) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

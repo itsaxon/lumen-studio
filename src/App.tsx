@@ -40,6 +40,7 @@ export function App() {
   const searchQuery = useStudioStore((s) => s.searchQuery);
   const filterProvider = useStudioStore((s) => s.filterProvider);
   const filterModel = useStudioStore((s) => s.filterModel);
+  const setFilterModel = useStudioStore((s) => s.setFilterModel);
   const filterDate = useStudioStore((s) => s.filterDate);
   const sortOrder = useStudioStore((s) => s.sortOrder);
   const selectedItemId = useStudioStore((s) => s.selectedItemId);
@@ -107,12 +108,22 @@ export function App() {
   const modelOptions = useMemo(() => {
     const set = new Set<string>();
     for (const item of allItems) {
+      if (activeView === "images" && item.mediaType !== "image") continue;
+      if (activeView === "videos" && item.mediaType !== "video") continue;
+      if (activeView === "favorites" && !item.favorite) continue;
+      if (activeView === "showcase" && item.isPrivate) continue;
       if (filterProvider === "all" || item.provider === filterProvider) {
         set.add(item.model);
       }
     }
     return Array.from(set).sort();
-  }, [allItems, filterProvider]);
+  }, [allItems, activeView, filterProvider]);
+
+  useEffect(() => {
+    if (filterModel !== "all" && !modelOptions.includes(filterModel)) {
+      setFilterModel("all");
+    }
+  }, [filterModel, modelOptions, setFilterModel]);
 
   const filteredItems = useMemo(() => {
     const now = Date.now();

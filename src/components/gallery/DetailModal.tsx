@@ -240,6 +240,8 @@ export function DetailModal({
                       key={`${item.id}-${retryNonce}`}
                       src={resolveGalleryAssetUrl(item.filePath)}
                       alt={altText}
+                      width={item.width}
+                      height={item.height}
                       onError={() => setMediaFailed(true)}
                       className={cn(
                         "rounded-2xl border border-[#DADADB]/20 shadow-[0_28px_72px_rgba(0,0,0,0.85)] transition-opacity duration-300",
@@ -256,7 +258,7 @@ export function DetailModal({
                       aria-label="上一件作品"
                       onClick={onPrev}
                       disabled={!hasPrev}
-                      className="frost-pill flex h-10 w-10 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer disabled:pointer-events-none disabled:opacity-25"
+                      className="flex h-10 w-10 items-center justify-center text-[#F4F4F5]/80 transition-colors hover:text-[#F4F4F5] cursor-pointer disabled:pointer-events-none disabled:opacity-25"
                     >
                       <ChevronLeft className="h-5 w-5" />
                     </button>
@@ -265,7 +267,7 @@ export function DetailModal({
                       aria-label="下一件作品"
                       onClick={onNext}
                       disabled={!hasNext}
-                      className="frost-pill flex h-10 w-10 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer disabled:pointer-events-none disabled:opacity-25"
+                      className="flex h-10 w-10 items-center justify-center text-[#F4F4F5]/80 transition-colors hover:text-[#F4F4F5] cursor-pointer disabled:pointer-events-none disabled:opacity-25"
                     >
                       <ChevronRight className="h-5 w-5" />
                     </button>
@@ -393,12 +395,9 @@ export function DetailModal({
                     </div>
 
                     {/* Prompt Section */}
-                    <div className="space-y-2">
-                      <div className="text-xs font-medium text-muted-foreground">提示词</div>
-                      <p className="frost-track rounded-xl p-3.5 text-[13px] leading-relaxed text-foreground whitespace-pre-wrap">
-                        {item.prompt}
-                      </p>
-                    </div>
+                    <p className="frost-track rounded-xl p-3.5 text-[13px] leading-relaxed text-foreground whitespace-pre-wrap">
+                      {item.prompt}
+                    </p>
 
                     {item.negativePrompt && (
                       <div className="space-y-1.5">
@@ -460,6 +459,8 @@ export function DetailModal({
               <img
                 src={resolveGalleryAssetUrl(item.filePath)}
                 alt={altText}
+                width={item.width}
+                height={item.height}
                 className="h-full w-full object-contain p-2 sm:p-8"
               />
             </div>

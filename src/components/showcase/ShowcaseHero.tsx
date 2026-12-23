@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { DotMatrixWordmark } from "@/components/motion/DotMatrixWordmark";
@@ -27,13 +26,12 @@ function shuffle<T>(input: T[]): T[] {
 
 interface HeroPlateProps {
   item: GalleryItem;
-  number: number;
   onOpenItem: (id: string) => void;
   /** Duplicate track copy: hidden from AT and keyboard. */
   duplicate?: boolean;
 }
 
-function HeroPlate({ item, number, onOpenItem, duplicate = false }: HeroPlateProps) {
+function HeroPlate({ item, onOpenItem, duplicate = false }: HeroPlateProps) {
   const hasThumb = Boolean(item.thumbPath);
   // 0 = thumbnail, 1 = original file, 2 = neutral placeholder (never a broken img)
   const [stage, setStage] = useState(hasThumb ? 0 : 1);
@@ -71,14 +69,6 @@ function HeroPlate({ item, number, onOpenItem, duplicate = false }: HeroPlatePro
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-[#1c1c20] to-[#0c0c0e]" />
       )}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#080808]/88" />
-
-      <span className="relative z-10 mt-auto flex w-full items-center justify-between">
-        <span className="hover-reveal font-mono text-[10px] font-medium tracking-[0.08em] text-[#F4F4F5]/75">
-          {String(number).padStart(2, "0")}
-        </span>
-        <ArrowUpRight className="h-4 w-4 text-white/70" />
-      </span>
     </button>
   );
 }
@@ -104,13 +94,6 @@ export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
   const plates = useMemo(() => {
     const pool = items.filter((i) => i.mediaType === "image" && (i.thumbPath || i.filePath));
     return shuffle(pool).slice(0, PLATE_COUNT);
-  }, [items]);
-  const numberById = useMemo(() => {
-    const numbers = new Map<string, number>();
-    for (const [index, item] of items.entries()) {
-      numbers.set(item.id, items.length - index);
-    }
-    return numbers;
   }, [items]);
 
   // Measure one track half and derive a constant-speed duration.
@@ -180,21 +163,10 @@ export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
               style={{ "--marquee-duration": `${durationSec}s` } as CSSProperties}
             >
               {plates.map((item) => (
-                <HeroPlate
-                  key={item.id}
-                  item={item}
-                  number={numberById.get(item.id) ?? 0}
-                  onOpenItem={onOpenItem}
-                />
+                <HeroPlate key={item.id} item={item} onOpenItem={onOpenItem} />
               ))}
               {plates.map((item) => (
-                <HeroPlate
-                  key={`dup-${item.id}`}
-                  item={item}
-                  number={numberById.get(item.id) ?? 0}
-                  onOpenItem={onOpenItem}
-                  duplicate
-                />
+                <HeroPlate key={`dup-${item.id}`} item={item} onOpenItem={onOpenItem} duplicate />
               ))}
             </div>
           </section>
