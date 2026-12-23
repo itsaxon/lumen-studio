@@ -68,6 +68,7 @@ export function TopBar({
   const [condensed, setCondensed] = useState(false);
   const desktopSearchInputRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchAreaRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (searchOpen) desktopSearchInputRef.current?.focus();
@@ -76,6 +77,15 @@ export function TopBar({
   useEffect(() => {
     if (mobileSearchOpen) mobileSearchInputRef.current?.focus();
   }, [mobileSearchOpen]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!searchAreaRef.current?.contains(event.target as Node)) setSearchOpen(false);
+    };
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, [searchOpen]);
 
   useEffect(() => {
     let frame = 0;
@@ -166,7 +176,11 @@ export function TopBar({
         {/* Center: Translucent Frosted Nav Pill Track (NO pure black background!) */}
         <nav
           aria-label="主导航"
-          className="frost-track hidden h-9 items-center gap-0.5 rounded-full p-[3px] lg:flex xl:absolute xl:left-1/2 xl:top-1/2 xl:-translate-x-1/2 xl:-translate-y-1/2"
+          className={cn(
+            "frost-track hidden h-9 items-center gap-0.5 rounded-full p-[3px] lg:flex",
+            (!searchOpen || !condensed) &&
+              "xl:absolute xl:left-1/2 xl:top-1/2 xl:-translate-x-1/2 xl:-translate-y-1/2",
+          )}
         >
           {navItems.map((item) => {
             const active = activeView === item.id;
@@ -197,43 +211,48 @@ export function TopBar({
 
         {/* Right Controls */}
         <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
-          {/* Search (desktop) */}
-          <Popover open={searchOpen} onOpenChange={setSearchOpen}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label="搜索"
-                title="搜索"
-                className="frost-pill hidden h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer lg:flex"
-              >
-                <Search className="h-3.5 w-3.5" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] p-2">
-              <div className="frost-track flex h-9 items-center gap-2 rounded-full px-3.5">
-                <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {/* Search (desktop): icon expands an inline field to its left */}
+          <div ref={searchAreaRef} className="hidden items-center lg:flex">
+            {searchOpen && (
+              <div className="flex items-center">
                 <input
                   ref={desktopSearchInputRef}
+                  id="lumen-desktop-search"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setSearchOpen(false);
+                  }}
                   placeholder="搜索"
                   aria-label="搜索作品"
-                  className="h-full w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  autoComplete="off"
+                  className="h-8.5 w-28 bg-transparent px-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none min-[1440px]:w-40 2xl:w-52"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     aria-label="清空搜索"
                     onClick={() => setSearchQuery("")}
-                    className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="mr-1 shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
-            </PopoverContent>
-          </Popover>
+            )}
+            <button
+              type="button"
+              aria-label="搜索"
+              title="搜索"
+              aria-expanded={searchOpen}
+              aria-controls="lumen-desktop-search"
+              onClick={() => setSearchOpen((open) => !open)}
+              className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
           {/* Grid Density Switcher (S / M / L) — both Studio and Showcase */}
           {hasItems && (

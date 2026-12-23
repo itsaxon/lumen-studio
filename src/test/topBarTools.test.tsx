@@ -22,7 +22,10 @@ describe("TopBar utility controls", () => {
     render(<TopBar modelOptions={[]} totalFiltered={0} onExportSelected={() => {}} />);
 
     fireEvent.click(screen.getByRole("button", { name: "搜索" }));
-    expect(screen.getByLabelText("搜索作品")).toHaveAttribute("placeholder", "搜索");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const search = screen.getByLabelText("搜索作品");
+    expect(search).toHaveAttribute("placeholder", "搜索");
+    expect(search.closest(".frost-bar")).toBeInTheDocument();
 
     const filter = screen.getByTitle("筛选");
     const select = screen.getByTitle("选择");
