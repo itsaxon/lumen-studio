@@ -3,7 +3,12 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { maskSecret, resolveDashscopeWorkspaceUrl, updateEnvLocal } from "../../server/envConfig";
+import {
+  maskSecret,
+  resolveDashscopeWorkspaceUrl,
+  resolveProvidersFromEnv,
+  updateEnvLocal,
+} from "../../server/envConfig";
 
 const tmpDirs: string[] = [];
 
@@ -18,6 +23,21 @@ afterEach(async () => {
     const dir = tmpDirs.pop()!;
     await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
   }
+});
+
+describe("resolveProvidersFromEnv — provider labels", () => {
+  it("uses plain provider names without a pay-as-you-go suffix", async () => {
+    const dir = await makeTempDir();
+    const { statuses } = resolveProvidersFromEnv(dir);
+    expect(statuses.map((s) => s.name)).toEqual([
+      "OpenAI",
+      "火山方舟",
+      "阿里云百炼",
+      "阿里云百炼 TokenPlan",
+    ]);
+    expect(statuses.every((s) => !s.name.includes("按量付费"))).toBe(true);
+    expect(statuses.every((s) => !s.nameEn.includes("Pay-as-you-go"))).toBe(true);
+  });
 });
 
 describe("envConfig — maskSecret & workspace normalization", () => {

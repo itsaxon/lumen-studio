@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { resolveDetailSelection } from "@/lib/detailSelection";
 import type { GalleryItem } from "@/types";
 
-function item(id: string, trashed = false): GalleryItem {
+function item(id: string): GalleryItem {
   return {
     id,
     mediaType: "image",
@@ -16,7 +16,6 @@ function item(id: string, trashed = false): GalleryItem {
     fileSize: 100,
     favorite: false,
     isPrivate: false,
-    trashed,
     albums: [],
     tags: [],
   };
@@ -26,8 +25,7 @@ describe("resolveDetailSelection — selection/filter/scroll-lock regression", (
   const a = item("a");
   const b = item("b");
   const c = item("c");
-  const trashed = item("t", true);
-  const all = [a, b, c, trashed];
+  const all = [a, b, c];
 
   it("returns null item when nothing is selected", () => {
     const r = resolveDetailSelection(null, [a, b], all);
@@ -44,7 +42,7 @@ describe("resolveDetailSelection — selection/filter/scroll-lock regression", (
     expect(r.totalCount).toBe(1);
   });
 
-  it("falls back to all non-trashed items when filters exclude the selection", () => {
+  it("falls back to all items when filters exclude the selection", () => {
     // Hero can open any item even when the active filter hides it.
     const r = resolveDetailSelection("c", [a], all);
     expect(r.item?.id).toBe("c");
@@ -58,10 +56,5 @@ describe("resolveDetailSelection — selection/filter/scroll-lock regression", (
     const r = resolveDetailSelection("gone", [a], all);
     expect(r.item).toBeNull();
     expect(r.index).toBe(-1);
-  });
-
-  it("never resolves trashed items", () => {
-    const r = resolveDetailSelection("t", [], all);
-    expect(r.item).toBeNull();
   });
 });

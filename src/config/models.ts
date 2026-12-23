@@ -863,7 +863,8 @@ export const BUILTIN_MODELS: ModelConfig[] = [
     maxBatchCount: 4,
     badge: "8K",
     description: "可灵旗舰生图（异步 · 需业务空间专属域名），支持 2K/4K/8K、多图参考与关联组图",
-    descriptionEn: "Kling v4 async image generation (2K/4K/8K, multi-ref & series, requires WorkspaceId)",
+    descriptionEn:
+      "Kling v4 async image generation (2K/4K/8K, multi-ref & series, requires WorkspaceId)",
     params: BAILIAN_KLING_V4_IMAGE_PARAMS,
   },
   {

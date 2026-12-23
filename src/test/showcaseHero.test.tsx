@@ -25,7 +25,6 @@ function item(id: string, patch: Partial<GalleryItem> = {}): GalleryItem {
     height: 1024,
     favorite: false,
     isPrivate: false,
-    trashed: false,
     albums: [],
     tags: [],
     ...patch,
@@ -36,7 +35,6 @@ const images = Array.from({ length: 20 }, (_, i) => item(`img-${i}`));
 const pool = [
   ...images,
   item("vid-1", { mediaType: "video", thumbPath: undefined, filePath: "public/2026-01/vid-1.mp4" }),
-  item("trash-1", { trashed: true }),
 ];
 
 function notifyMotionPreferenceChange() {
@@ -51,7 +49,7 @@ afterEach(() => {
 });
 
 describe("ShowcaseHero — random, neutral, rightward marquee (owner acceptance)", () => {
-  it("renders 12 real plates + 12 aria-hidden duplicates, excluding videos and trash", () => {
+  it("renders 12 real plates + 12 aria-hidden duplicates, excluding videos", () => {
     const { container } = render(
       <ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={() => {}} />,
     );
@@ -59,7 +57,6 @@ describe("ShowcaseHero — random, neutral, rightward marquee (owner acceptance)
     expect(plates).toHaveLength(12);
     const ids = plates.map((p) => p.getAttribute("data-item-id"));
     expect(ids).not.toContain("vid-1");
-    expect(ids).not.toContain("trash-1");
     expect(new Set(ids).size).toBe(12);
 
     const duplicates = container.querySelectorAll('button[aria-hidden="true"]');
@@ -142,7 +139,7 @@ describe("ShowcaseHero — random, neutral, rightward marquee (owner acceptance)
   it("renders no marquee when the usable pool is empty", () => {
     render(
       <ShowcaseHero
-        items={[item("t", { trashed: true }), item("v", { mediaType: "video" })]}
+        items={[item("v", { mediaType: "video" })]}
         onExplore={() => {}}
         onOpenItem={() => {}}
       />,

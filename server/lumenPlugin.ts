@@ -4,24 +4,19 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { Readable } from "node:stream";
 import type { Plugin } from "vite";
-import { filterValidModels, validateModelConfig } from "../src/config/modelSchema.ts";
-import type { GenerationTask, ModelConfig, ProviderId } from "../src/types/index.ts";
+import type { GenerationTask, ProviderId } from "../src/types/index.ts";
 import { resolveProvidersFromEnv, updateEnvLocal } from "./envConfig.ts";
 import {
   buildPublicManifest,
   deleteItemForever,
-  emptyTrash,
   ensureGalleryDirs,
   exportItemsToZip,
   getGalleryRoot,
-  importArchiveFromZip,
-  restoreItem,
   type SaveGeneratedMediaInput,
   saveGeneratedMedia,
   saveReferenceAsset,
   saveVideoPoster,
   scanGallery,
-  trashItem,
   updateItemMetadata,
 } from "./galleryStorage.ts";
 import {
@@ -184,10 +179,10 @@ function streamFile(
 
 /**
  * Serve gallery media. public/ originals and thumbnails are always exposed;
- * .trash/ is additionally served in studio mode only (the trash view needs to
- * render trashed items) and never in the showcase/Pages build. private/ and raw
- * refs/ are refused here (refs of public works are served via the guarded
- * /api/gallery/refs route in studio, or copied into the showcase build).
+ * private/ is additionally served in studio mode only and never in the
+ * showcase/Pages build. Raw refs/ are refused here (refs of public works are
+ * served via the guarded /api/gallery/refs route in studio, or copied into the
+ * showcase build).
  * Containment is checked against each base dir itself, so sibling directories
  * like `gallery-evil` and `..` traversal cannot escape.
  */
@@ -219,11 +214,6 @@ async function serveGalleryFile(
     // Studio mode renders local private items (never exposed in showcase/Pages).
     baseDir = path.join(root, "private");
     rest = decoded.slice("private/".length);
-    allowedExt = GALLERY_MEDIA_EXT;
-  } else if (!showcaseMode && decoded.startsWith(".trash/")) {
-    // Studio trash view renders trashed items; never exposed in showcase mode.
-    baseDir = path.join(root, ".trash");
-    rest = decoded.slice(".trash/".length);
     allowedExt = GALLERY_MEDIA_EXT;
   } else if (showcaseMode && decoded.startsWith("refs/")) {
     // Showcase dev server mirrors the static Pages build (public refs only).
@@ -394,53 +384,7 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
             return;
           }
 
-          // 3. Custom model overrides (`lumen.models.json`)
-          const customModelsFile = path.join(projectRoot, "lumen.models.json");
-          if (pathname === "/api/models/custom" && method === "GET") {
-            try {
-              const text = await fsp.readFile(customModelsFile, "utf-8");
-              const parsed = JSON.parse(text) as { models?: unknown };
-              sendJson(res, 200, { models: filterValidModels(parsed.models) });
-            } catch {
-              sendJson(res, 200, { models: [] });
-            }
-            return;
-          }
-          if (pathname === "/api/models/custom" && method === "PUT") {
-            const body = await readJsonBody<{ models?: unknown }>(req);
-            if (!Array.isArray(body.models)) {
-              sendJson(res, 400, { error: "`models` must be an array" });
-              return;
-            }
-            const errors: string[] = [];
-            const valid: ModelConfig[] = [];
-            body.models.forEach((raw, i) => {
-              const result = validateModelConfig(raw);
-              if (result.ok) valid.push(result.value);
-              else errors.push(`模型 #${i + 1}: ${result.errors.join("；")}`);
-            });
-            if (errors.length > 0) {
-              sendJson(res, 400, { error: errors.join("\n") });
-              return;
-            }
-            await fsp.writeFile(
-              customModelsFile,
-              JSON.stringify(
-                {
-                  $comment:
-                    "Custom model overrides/additions for Lumen Studio. Entries matching provider+id override built-in definitions.",
-                  models: valid,
-                },
-                null,
-                2,
-              ),
-              "utf-8",
-            );
-            sendJson(res, 200, { ok: true, count: valid.length });
-            return;
-          }
-
-          // 4. Secure API Proxy: /api/proxy/:provider/<upstream-path>
+          // 3. Secure API Proxy: /api/proxy/:provider/<upstream-path>
           if (pathname.startsWith("/api/proxy/")) {
             const rest = pathname.slice("/api/proxy/".length);
             const slashIdx = rest.indexOf("/");
@@ -551,15 +495,12 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
             return;
           }
 
-          // 5. Gallery APIs
+          // 4. Gallery APIs
           if (pathname === "/api/gallery" && method === "GET") {
-            const data = await scanGallery(projectRoot);
-            sendJson(res, 200, data);
-            return;
-          }
-
-          if (pathname === "/api/gallery/rescan" && method === "POST") {
-            const data = await scanGallery(projectRoot);
+            // The local studio only ever reads the local library (private/).
+            // gallery/public is the Pages showcase and is never served to the
+            // tool, so a clone without git-lfs stays clean and usable.
+            const data = await scanGallery(projectRoot, "studio");
             sendJson(res, 200, data);
             return;
           }
@@ -614,19 +555,6 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
             return;
           }
 
-          if (pathname === "/api/gallery/import" && method === "POST") {
-            const zipBuf = await readBodyBuffer(req, 500 * 1024 * 1024);
-            const result = await importArchiveFromZip(zipBuf, projectRoot);
-            sendJson(res, 200, result);
-            return;
-          }
-
-          if (pathname === "/api/gallery/trash/empty" && method === "POST") {
-            const deleted = await emptyTrash(projectRoot);
-            sendJson(res, 200, { deleted });
-            return;
-          }
-
           // /api/gallery/:id/...
           const galleryItemMatch = pathname.match(/^\/api\/gallery\/([^/]+)(?:\/(.+))?$/);
           if (galleryItemMatch?.[1]) {
@@ -650,17 +578,8 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
             }
 
             if (!subAction && method === "DELETE") {
-              const permanent = urlObj.searchParams.get("permanent") === "true";
-              const ok = permanent
-                ? await deleteItemForever(itemId, projectRoot)
-                : await trashItem(itemId, projectRoot);
+              const ok = await deleteItemForever(itemId, projectRoot);
               sendJson(res, ok ? 200 : 404, { ok });
-              return;
-            }
-
-            if (subAction === "restore" && method === "POST") {
-              const restored = await restoreItem(itemId, projectRoot);
-              sendJson(res, restored ? 200 : 404, { item: restored });
               return;
             }
 
@@ -688,7 +607,7 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
             }
           }
 
-          // 6. Persistent Task Queue APIs (`./gallery/.tasks.json`)
+          // 5. Persistent Task Queue APIs (`./gallery/.tasks.json`)
           if (pathname === "/api/tasks" && method === "GET") {
             const tasks = await readTasks(projectRoot);
             sendJson(res, 200, { tasks });
@@ -762,7 +681,10 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
           const cause =
             err instanceof Error && err.cause instanceof Error
               ? err.cause.message
-              : err instanceof Error && err.cause && typeof err.cause === "object" && "code" in err.cause
+              : err instanceof Error &&
+                  err.cause &&
+                  typeof err.cause === "object" &&
+                  "code" in err.cause
                 ? String((err.cause as { code?: unknown }).code)
                 : "";
           sendJson(res, 500, { error: cause ? `${message} (${cause})` : message });

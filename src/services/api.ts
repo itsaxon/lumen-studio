@@ -2,7 +2,6 @@ import type {
   GalleryItem,
   GalleryManifest,
   GenerationTask,
-  ModelConfig,
   ProviderStatus,
   ReferenceAsset,
   StorageStats,
@@ -59,7 +58,6 @@ export async function fetchGallery(): Promise<GalleryResponse> {
       stats: {
         publicBytes: totalBytes,
         privateBytes: 0,
-        trashBytes: 0,
         totalBytes,
         itemCount: manifest.items.length,
         publicItemCount: manifest.items.length,
@@ -71,12 +69,6 @@ export async function fetchGallery(): Promise<GalleryResponse> {
 
   const resp = await fetch("/api/gallery");
   if (!resp.ok) throw await errorFromResponse(resp, "Failed to load local gallery");
-  return (await resp.json()) as GalleryResponse;
-}
-
-export async function rescanGallery(): Promise<GalleryResponse> {
-  const resp = await fetch("/api/gallery/rescan", { method: "POST" });
-  if (!resp.ok) throw new Error("Failed to rescan gallery");
   return (await resp.json()) as GalleryResponse;
 }
 
@@ -109,26 +101,6 @@ export async function saveProviderConfig(
   if (!resp.ok) throw await errorFromResponse(resp, "保存密钥配置失败");
   const data = (await resp.json()) as { providers: ProviderStatus[]; authorMode?: boolean };
   return { providers: data.providers, authorMode: Boolean(data.authorMode) };
-}
-
-export async function fetchCustomModels(): Promise<ModelConfig[]> {
-  if (IS_SHOWCASE_MODE) return [];
-  const resp = await fetch("/api/models/custom");
-  if (!resp.ok) throw await errorFromResponse(resp, "Failed to load custom models");
-  const data = (await resp.json()) as { models: ModelConfig[] };
-  return data.models || [];
-}
-
-export async function saveCustomModels(models: ModelConfig[]): Promise<void> {
-  const resp = await fetch("/api/models/custom", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ models }),
-  });
-  if (!resp.ok) {
-    const err = await resp.json().catch(() => ({ error: "Failed to save models" }));
-    throw new Error(err.error || "Failed to save models");
-  }
 }
 
 export async function saveMediaToDisk(payload: Record<string, unknown>): Promise<GalleryItem> {
@@ -173,26 +145,9 @@ export async function updateGalleryItem(
   return data.item;
 }
 
-export async function deleteGalleryItem(id: string, permanent = false): Promise<void> {
-  const resp = await fetch(
-    `/api/gallery/${encodeURIComponent(id)}${permanent ? "?permanent=true" : ""}`,
-    { method: "DELETE" },
-  );
+export async function deleteGalleryItem(id: string): Promise<void> {
+  const resp = await fetch(`/api/gallery/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!resp.ok) throw new Error("Failed to delete item");
-}
-
-export async function restoreGalleryItem(id: string): Promise<GalleryItem> {
-  const resp = await fetch(`/api/gallery/${encodeURIComponent(id)}/restore`, { method: "POST" });
-  if (!resp.ok) throw new Error("Failed to restore item");
-  const data = (await resp.json()) as { item: GalleryItem };
-  return data.item;
-}
-
-export async function emptyGalleryTrash(): Promise<number> {
-  const resp = await fetch("/api/gallery/trash/empty", { method: "POST" });
-  if (!resp.ok) throw new Error("Failed to empty trash");
-  const data = (await resp.json()) as { deleted: number };
-  return data.deleted;
 }
 
 export async function exportGalleryZip(ids: string[]): Promise<Blob> {
@@ -203,24 +158,6 @@ export async function exportGalleryZip(ids: string[]): Promise<Blob> {
   });
   if (!resp.ok) throw new Error("Failed to export archive");
   return resp.blob();
-}
-
-export interface ImportZipResult {
-  imported: number;
-  skipped: number;
-  duplicates: number;
-  invalid: number;
-}
-
-export async function importGalleryZip(file: File): Promise<ImportZipResult> {
-  const buf = await file.arrayBuffer();
-  const resp = await fetch("/api/gallery/import", {
-    method: "POST",
-    headers: { "Content-Type": "application/zip" },
-    body: buf,
-  });
-  if (!resp.ok) throw await errorFromResponse(resp, "Failed to import archive");
-  return (await resp.json()) as ImportZipResult;
 }
 
 /** Upload a reference image once; later payloads only carry its saved path. */

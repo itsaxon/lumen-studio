@@ -6,12 +6,11 @@ import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   buildPublicManifest,
+  deleteItemForever,
   exportItemsToZip,
   importArchiveFromZip,
-  restoreItem,
   saveGeneratedMedia,
   scanGallery,
-  trashItem,
   updateItemMetadata,
 } from "../../server/galleryStorage";
 
@@ -64,7 +63,7 @@ describe("galleryStorage local disk persistence & recovery", () => {
     expect(scanned.stats.publicItemCount).toBe(1);
   });
 
-  it("moves files between public and private, supports trash/restore and zip export/import", async () => {
+  it("moves files between public and private, and supports zip export/import", async () => {
     const saved = await saveGeneratedMedia(
       {
         mediaType: "image",
@@ -95,17 +94,9 @@ describe("galleryStorage local disk persistence & recovery", () => {
     const pub = await updateItemMetadata(saved.id, { isPrivate: false }, tmpDir);
     expect(pub?.filePath).toMatch(/^public\//);
 
-    // Export to zip, then trash & verify restore
+    // Export to zip
     const zipBuf = await exportItemsToZip([saved.id], tmpDir);
     expect(zipBuf.byteLength).toBeGreaterThan(100);
-
-    await trashItem(saved.id, tmpDir);
-    const afterTrash = await scanGallery(tmpDir);
-    expect(afterTrash.items[0]?.trashed).toBe(true);
-
-    await restoreItem(saved.id, tmpDir);
-    const afterRestore = await scanGallery(tmpDir);
-    expect(afterRestore.items[0]?.trashed).toBe(false);
 
     // Import zip into a brand new workspace directory
     const importDir = await fs.mkdtemp(path.join(os.tmpdir(), "lumen-import-"));
@@ -118,5 +109,44 @@ describe("galleryStorage local disk persistence & recovery", () => {
     } finally {
       await fs.rm(importDir, { recursive: true, force: true });
     }
+  });
+
+  it("keeps the local studio library separate from the gallery/public showcase", async () => {
+    const baseInput = {
+      mediaType: "image" as const,
+      mode: "text-to-image" as const,
+      provider: "openai" as const,
+      model: "gpt-image-2.6-flare",
+      params: { size: "1024x1024" },
+      sourceBase64: samplePngBase64,
+      sourceMimeType: "image/png",
+    };
+    const showcaseItem = await saveGeneratedMedia(
+      { ...baseInput, prompt: "Showcase-only item", isPrivate: false },
+      tmpDir,
+    );
+    const localItem = await saveGeneratedMedia(
+      { ...baseInput, prompt: "Locally generated item", isPrivate: true },
+      tmpDir,
+    );
+
+    const studio = await scanGallery(tmpDir, "studio");
+    expect(studio.items.map((i) => i.id)).toEqual([localItem.id]);
+    expect(studio.stats.itemCount).toBe(1);
+    expect(studio.stats.publicBytes).toBe(0);
+
+    const showcase = await scanGallery(tmpDir, "showcase");
+    expect(showcase.items.map((i) => i.id)).toEqual([showcaseItem.id]);
+    expect(showcase.stats.publicItemCount).toBe(1);
+
+    // The Pages manifest still reads the public exhibition.
+    const manifest = await buildPublicManifest(tmpDir);
+    expect(manifest.items.map((i) => i.id)).toEqual([showcaseItem.id]);
+
+    // Deleting a local item permanently removes it from the studio library.
+    await deleteItemForever(localItem.id, tmpDir);
+    const studioAfterDelete = await scanGallery(tmpDir, "studio");
+    expect(studioAfterDelete.items).toHaveLength(0);
+    expect(studioAfterDelete.stats.privateBytes).toBe(0);
   });
 });

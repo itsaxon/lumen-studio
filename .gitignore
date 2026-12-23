@@ -18,11 +18,15 @@ dist-ssr
 .env.local
 .env.*.local
 
-# Private gallery items, trash & transient task queue
+# Private gallery items & transient task queue
 gallery/private/
-gallery/.trash/
 gallery/.tasks.json
 gallery/.index-cache.json
+
+# The GitHub Pages showcase lives on the `showcase` branch only.
+# main keeps gallery/public empty (except .gitkeep).
+gallery/public/*
+!gallery/public/.gitkeep
 
 # OS & Editors
 .DS_Store

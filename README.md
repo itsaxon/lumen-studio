@@ -20,19 +20,20 @@
   - **火山方舟按量付费**：`Seedream 5.5 / 5.0 Pro / 5.0 Flash / 4.0` 生图，`Seedance 2.6 / 2.6 Flash / 2.5` 文生视频 & 首帧/首尾帧/参考图生视频
   - **阿里云百炼按量付费**：`千问图像 3.0 Pro`、`通义万相 2.7 / 2.7 Pro`、`Z-Image Turbo`，以及 `HappyWan` / `HappyWan Prime (4K HDR)` / `通义万相 3.0` / `HappyHorse 1.1` / `万相 2.7 I2V`
   - **阿里云百炼 TokenPlan**：独立 `sk-sp-` 密钥与固定北京端点（无需 WorkspaceId），完整支持 TokenPlan 图像与视频模型
-  - **可扩展模型注册表**：通过根目录 `lumen.models.json` 新增或覆盖任意模型 ID 与参数 Schema，参数控件自动渲染
 - **全能创作能力**：文生图、图生图 / 多图编辑、文生视频、图生视频（首帧 / 首尾帧）、从画廊作品一键「再创作」或「设为视频首帧」、批量生成（1–4 张）与跨厂商多模型并行对比
 - **安全零泄漏架构**：API Key 仅保存在 gitignored 的 `.env.local`，由本地 Vite 中间件代理转发时在服务端注入鉴权头，彻底规避 CORS 跨域问题，且 Key 永远不会进入浏览器或 GitHub Pages 打包产物
 - **本地磁盘存储与恢复**
-  - 每次生成后，由服务端直接下载原图/原视频落盘至 `./gallery/public`（或 gitignored 的 `./gallery/private`），自动生成同名 `.json` 元数据（提示词、参数、seed、耗时、参考图、usage、原始请求/响应）及 WebP 缩略图 / 视频封面帧
+  - **本地工具与线上展厅分离**：每次生成后，由服务端直接下载原图/原视频落盘至 gitignored 的 `./gallery/private`，自动生成同名 `.json` 元数据（提示词、参数、seed、耗时、参考图、usage、原始请求/响应）及 WebP 缩略图 / 视频封面帧。Studio 只读取本地库，不会读取或展示 `./gallery/public` 里的 GitHub Pages 展厅；clone 后直接启动就是一个空工具，生成的作品会一直保留在本机
+  - `main` 分支的 `./gallery/public` 保持为空（只有 `.gitkeep`）。展厅数据在独立 `showcase` 分支的 `gallery/public/`（由 Git LFS 追踪），普通用户 clone `main` 不会下载到展厅素材，本地也不需要安装 Git LFS
+  - 要发布本地作品时，对 AI 说「本地同步展厅」：AI 把要展出的本地作品同步并推送到 `showcase` 分支，Pages 自动更新
   - 异步视频任务队列持久化在 `./gallery/.tasks.json`，刷新浏览器或重启开发服务器自动恢复轮询
-  - 支持扫描磁盘重建索引、导出选中作品为 ZIP、从 ZIP 导入恢复
+  - 支持导出选中作品为 ZIP
 - **GitHub Pages 原画展厅**
-  - 媒体文件默认通过 **Git LFS** 追踪，push 到 `main` 后由 GitHub Actions（`lfs: true`）自动构建并发布同一套 UI 的只读展示版
+  - 媒体文件在 `showcase` 分支通过 **Git LFS** 追踪；push `main` 或 `showcase` 都会触发 GitHub Actions：取 `main` 的代码 + `showcase` 的 `gallery/public`，执行 `pnpm build:pages` 并发布同一套 UI 的只读展示版
   - 画廊瀑布流加载轻快 WebP 缩略图，**本地及线上 Pages 点击详情均展示 100% 原始无损画质**
 - **极简美学与高阶动效**
   - 暗色为主（Linear / Vercel 风格），支持亮 / 暗主题切换（View Transitions API 平滑过渡）；界面文案目前为简体中文
-  - WebGL 流体噪点 Shader（生成中占位卡片与 Pages 首屏动态背景）、共享元素画廊 ↔ 详情过渡、卡片 3D 悬停倾角与光泽、视频悬停自动播放、磁吸按钮、聚焦光晕输入栏、Lenis 平滑滚动，并完整尊重 `prefers-reduced-motion`
+  - WebGL 流体噪点 Shader（生成中占位卡片与 Pages 首屏动态背景）、共享元素画廊 ↔ 详情过渡、卡片 3D 悬停倾角与光泽、视频悬停自动播放、磁吸按钮、Lenis 平滑滚动，并完整尊重 `prefers-reduced-motion`
 
 ---
 
@@ -46,12 +47,11 @@
 
 ### 1. 克隆并安装依赖
 
-> 请确保已安装 [Node.js 20+](https://nodejs.org/)、[pnpm](https://pnpm.io/) 与 [Git LFS](https://git-lfs.com/)。
+> 请确保已安装 [Node.js 20+](https://nodejs.org/) 与 [pnpm](https://pnpm.io/)。普通用户不需要安装 Git LFS。
 
 ```bash
 git clone https://github.com/<your-username>/lumen-studio.git
 cd lumen-studio
-git lfs install
 pnpm install
 ```
 
@@ -88,30 +88,23 @@ DASHSCOPE_TOKENPLAN_API_KEY=sk-sp-...
 pnpm dev
 ```
 
-打开浏览器访问 `http://localhost:5173` 即可开始创作。你可以在右上角「配置与存储」面板随时查看各厂商密钥状态与本地磁盘占用。
+打开浏览器访问 `http://localhost:5173` 即可开始创作。你可以在右上角「设置」面板查看各厂商密钥状态。
 
 ---
 
 ## 发布到 GitHub Pages（原画展厅）
 
-1. 在 GitHub 创建仓库（推荐命名为 `lumen-studio`），在仓库 **Settings → Pages → Build and deployment** 中将 Source 设为 **GitHub Actions**。
-2. 将代码与 `./gallery/public` 下的公开作品推送到 `main` 分支（`./gallery/private` 与 `.env.local` 均已自动忽略）：
+仓库用两个分支分工：
 
-```bash
-git add .
-git commit -m "feat: add new creations to gallery"
-git push origin main
-```
+- `main`：工具代码；`gallery/public` 为空（只保留 `.gitkeep`）。
+- `showcase`：只放展厅的 `gallery/public`（Git LFS 追踪）和部署 workflow。
 
-3. `.github/workflows/deploy-pages.yml` 会自动拉取 Git LFS 原文件，执行 `pnpm build:pages` 生成静态展厅及 `gallery/manifest.json`，部署至 GitHub Pages。
+1. 在 GitHub 仓库 **Settings → Pages → Build and deployment** 中将 Source 设为 **GitHub Actions**。
+2. 更新展厅：对 AI 说「本地同步展厅」。AI 会把本地作品同步进 `showcase` 分支的 `gallery/public` 并推送，自动触发部署。
+3. 平时改代码推送到 `main` 也会触发同一部署：GitHub Actions 取 `main` 最新代码 + `showcase` 最新展厅数据，执行 `pnpm build:pages` 生成静态展厅及 `gallery/manifest.json` 并部署到 GitHub Pages。
+4. `.github/workflows/deploy-pages.yml` 在 `main` 和 `showcase` 两个分支各有一份（push 事件读取被推分支的 workflow）。改 workflow 时记得同步两处。
 
-> **关于 Git LFS 空间提示**：GitHub 免费账号的 LFS 额度约为 1 GB 存储与每月 1 GB 流量，Pages 站点总上限也是 1 GB。在本地设置面板中可实时监控公开画廊占用；不想公开或体积过大的视频可以点击「设为不公开」移至 `./gallery/private`。
-
----
-
-## 自定义模型注册表
-
-当厂商发布新模型时，无需修改源码，直接编辑项目根目录的 `lumen.models.json`（或在界面「配置与存储」弹窗中在线编辑）即可新增或覆盖模型 ID 与参数配置。
+> **关于 Git LFS 空间提示**：GitHub 免费账号的 LFS 额度约为 1 GB 存储与每月 1 GB 流量，Pages 站点总上限也是 1 GB。只有进入 `showcase` 分支 `gallery/public` 的作品才占 LFS 空间。
 
 ---
 

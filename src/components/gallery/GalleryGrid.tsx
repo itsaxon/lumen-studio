@@ -1,7 +1,8 @@
-import { AlertTriangle, ArrowUpRight, RefreshCw, SearchX, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, RefreshCw, SearchX, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { GalleryCard } from "@/components/gallery/GalleryCard";
+import { DotMatrixWordmark } from "@/components/motion/DotMatrixWordmark";
 import { Button } from "@/components/ui/button";
 import { cn, formatModelDisplayName } from "@/lib/utils";
 import { IS_SHOWCASE_MODE } from "@/services/api";
@@ -15,13 +16,11 @@ interface GalleryGridProps {
   isLoading: boolean;
   error?: string | null;
   authorMode?: boolean;
+  isLibraryEmpty?: boolean;
   onRetry?: () => void;
   onOpenItem: (id: string) => void;
   onToggleFavorite: (item: GalleryItem) => void;
   onToggleShowcase?: (item: GalleryItem) => void;
-  onRestore: (item: GalleryItem) => void;
-  onDeleteForever: (item: GalleryItem) => void;
-  onEmptyTrash: () => void;
 }
 
 function getColumnCount(width: number, density: GridDensity): number {
@@ -63,13 +62,11 @@ export const GalleryGrid = memo(function GalleryGrid({
   isLoading,
   error,
   authorMode = false,
+  isLibraryEmpty = false,
   onRetry,
   onOpenItem,
   onToggleFavorite,
   onToggleShowcase,
-  onRestore,
-  onDeleteForever,
-  onEmptyTrash,
 }: GalleryGridProps) {
   const activeView = useStudioStore((s) => s.activeView);
   const filterModel = useStudioStore((s) => s.filterModel);
@@ -110,12 +107,17 @@ export const GalleryGrid = memo(function GalleryGrid({
 
   const columnCount = useColumnCount(gridDensity);
   const isCompact = gridDensity === "s";
+  const isShowcaseView = IS_SHOWCASE_MODE || activeView === "showcase";
 
   const showActiveCards =
     !IS_SHOWCASE_MODE &&
-    activeView !== "trash" &&
     activeView !== "favorites" &&
+    activeView !== "showcase" &&
     activeTasks.length > 0;
+  // The pointer-reactive wordmark fills the first-run empty canvas and
+  // filtered-empty results; the showcase empty state stays neutral.
+  const showEmptyWordmark =
+    activeView !== "showcase" && (isLibraryEmpty || hasActiveFilters);
 
   return (
     <section
@@ -171,21 +173,6 @@ export const GalleryGrid = memo(function GalleryGrid({
         </div>
       )}
 
-      {/* Trash Action Bar */}
-      {activeView === "trash" && !IS_SHOWCASE_MODE && (
-        <div className="frost-bar mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
-          <span className="text-xs text-muted-foreground">
-            回收站中的作品可随时恢复，清空后将从本地磁盘永久移除。
-          </span>
-          {items.length > 0 && (
-            <Button variant="danger" size="sm" onClick={onEmptyTrash}>
-              <Trash2 className="h-3.5 w-3.5" />
-              清空回收站
-            </Button>
-          )}
-        </div>
-      )}
-
       {error ? (
         <div
           role="alert"
@@ -216,37 +203,59 @@ export const GalleryGrid = memo(function GalleryGrid({
           ))}
         </div>
       ) : items.length === 0 && !showActiveCards ? (
-        <div className="flex min-h-[54vh] flex-col items-center justify-center px-6 text-center">
-          <div className="frost-pill mb-5 flex h-14 w-14 items-center justify-center rounded-2xl">
-            {hasActiveFilters && activeView !== "trash" ? (
-              <SearchX className="h-6 w-6 text-foreground/70" aria-hidden="true" />
+        <div
+          className={cn(
+            "flex min-h-[54vh] flex-col items-center justify-center px-6 text-center",
+            showEmptyWordmark && "min-h-[58vh] select-none px-0",
+          )}
+          onMouseDown={(e) => {
+            // Multi-clicking the empty canvas otherwise escalates into a text
+            // selection that highlights unrelated UI (e.g. the composer rail).
+            if (e.detail > 1) e.preventDefault();
+          }}
+        >
+          {showEmptyWordmark && (
+            <DotMatrixWordmark
+              text="LUMEN"
+              className="pointer-events-none w-full select-none text-foreground opacity-[0.3]"
+            />
+          )}
+          <div className={cn("flex flex-col items-center", showEmptyWordmark && "px-6")}>
+            {showEmptyWordmark ? (
+              <h3 className="sr-only">
+                {hasActiveFilters ? "没有匹配的作品" : "画布静候光影"}
+              </h3>
             ) : (
-              <Sparkles className="h-6 w-6 text-foreground/70" aria-hidden="true" />
+              <>
+                <div className="frost-pill mb-5 flex h-14 w-14 items-center justify-center rounded-2xl">
+                  {hasActiveFilters ? (
+                    <SearchX className="h-6 w-6 text-foreground/70" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-6 w-6 text-foreground/70" aria-hidden="true" />
+                  )}
+                </div>
+                <h3 className="font-display text-2xl font-medium tracking-tight text-foreground">
+                  {hasActiveFilters
+                    ? "没有匹配的作品"
+                    : isShowcaseView
+                      ? "展厅暂无作品"
+                      : "画布静候光影"}
+                </h3>
+              </>
+            )}
+            {!showEmptyWordmark && (hasActiveFilters || isShowcaseView) && (
+              <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+                {hasActiveFilters
+                  ? "试试调整搜索关键词或筛选条件。"
+                  : "在本地创作并推送 ./gallery 目录后，作品将以无损原画呈现于此。"}
+              </p>
+            )}
+            {hasActiveFilters && !showEmptyWordmark && (
+              <Button variant="frost" size="sm" className="mt-5" onClick={clearFilters}>
+                清除搜索与筛选
+              </Button>
             )}
           </div>
-          <h3 className="font-display text-2xl font-medium tracking-tight text-foreground">
-            {activeView === "trash"
-              ? "回收站是空的"
-              : hasActiveFilters
-                ? "没有匹配的作品"
-                : IS_SHOWCASE_MODE
-                  ? "展厅暂无作品"
-                  : "画布静候光影"}
-          </h3>
-          <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-            {activeView === "trash"
-              ? "删除的作品会暂存在这里，支持一键恢复。"
-              : hasActiveFilters
-                ? "试试调整搜索关键词或筛选条件。"
-                : IS_SHOWCASE_MODE
-                  ? "在本地创作并推送 ./gallery 目录后，作品将以无损原画呈现于此。"
-                  : "在下方悬浮创作坞输入提示词，唤醒你的第一件原画作品。"}
-          </p>
-          {hasActiveFilters && activeView !== "trash" && (
-            <Button variant="frost" size="sm" className="mt-5" onClick={clearFilters}>
-              清除搜索与筛选
-            </Button>
-          )}
         </div>
       ) : (
         (() => {
@@ -351,8 +360,6 @@ export const GalleryGrid = memo(function GalleryGrid({
                 onOpen={onOpenItem}
                 onToggleFavorite={onToggleFavorite}
                 onToggleShowcase={onToggleShowcase}
-                onRestore={onRestore}
-                onDeleteForever={onDeleteForever}
               />,
             );
           }

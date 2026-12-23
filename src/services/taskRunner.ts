@@ -17,7 +17,6 @@ import {
   pollAsyncTask,
   submitGeneration,
 } from "@/services/providerAdapter";
-import { useStudioStore } from "@/store/useStudioStore";
 import { isTerminalTaskStatus, useTaskStore } from "@/store/useTaskStore";
 import type { GenerationTask, ModelConfig, UsageInfo } from "@/types";
 
@@ -118,18 +117,6 @@ async function extractVideoPosterInBrowser(
       resolve(null);
     });
   });
-}
-
-function sendDesktopNotification(title: string, body: string) {
-  const enabled = useStudioStore.getState().notificationsEnabled;
-  if (!enabled || typeof Notification === "undefined" || Notification.permission !== "granted") {
-    return;
-  }
-  try {
-    new Notification(title, { body, icon: "/logo-dark.png" });
-  } catch {
-    // ignore
-  }
 }
 
 async function updateTask(task: GenerationTask): Promise<GenerationTask> {
@@ -240,7 +227,6 @@ async function finalizeOutputs(
 
   await galleryQueryClient?.invalidateQueries({ queryKey: ["gallery"] });
   toast.success("作品生成完成", { description: task.prompt.slice(0, 72) });
-  sendDesktopNotification("作品生成完成", task.prompt.slice(0, 100));
 }
 
 async function pollLoop(task: GenerationTask, ctl: AbortController): Promise<void> {

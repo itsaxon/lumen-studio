@@ -107,14 +107,11 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
             onClick={(e) => e.stopPropagation()}
             className="frost-panel flex h-full w-full max-w-md flex-col overflow-hidden rounded-[18px] sm:rounded-[22px]"
           >
-            <div className="flex items-center justify-between border-b border-border px-5 py-4">
-              <div>
-                <h2 className="font-brand text-sm font-semibold text-foreground">任务队列</h2>
-                <p className="font-mono text-[11px] text-muted-foreground">
-                  ./gallery/.tasks.json · 刷新自动续传
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+              <h2 className="min-w-0 truncate font-brand text-sm font-semibold text-foreground">
+                任务队列
+              </h2>
+              <div className="flex shrink-0 items-center gap-1.5">
                 {tasks.some((tk) => tk.status === "succeeded" || tk.status === "failed") && (
                   <Button variant="ghost" size="sm" onClick={onClearDone}>
                     清理已完成

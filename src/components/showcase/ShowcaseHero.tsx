@@ -107,22 +107,14 @@ export function ShowcaseHero({ items, onExplore, onOpenItem }: ShowcaseHeroProps
   const stripY = useTransform(scrollYProgress, [0, 1], [0, reduced ? 0 : -28]);
 
   // Random pick from the usable pool: images only (videos would show broken
-  // posters), never trashed. Memoized so re-renders never reshuffle mid-session.
+  // posters). Memoized so re-renders never reshuffle mid-session.
   const plates = useMemo(() => {
-    const pool = items.filter(
-      (i) => !i.trashed && i.mediaType === "image" && (i.thumbPath || i.filePath),
-    );
+    const pool = items.filter((i) => i.mediaType === "image" && (i.thumbPath || i.filePath));
     return shuffle(pool).slice(0, PLATE_COUNT);
   }, [items]);
 
-  const imageCount = useMemo(
-    () => items.filter((i) => !i.trashed && i.mediaType === "image").length,
-    [items],
-  );
-  const videoCount = useMemo(
-    () => items.filter((i) => !i.trashed && i.mediaType === "video").length,
-    [items],
-  );
+  const imageCount = useMemo(() => items.filter((i) => i.mediaType === "image").length, [items]);
+  const videoCount = useMemo(() => items.filter((i) => i.mediaType === "video").length, [items]);
 
   // Measure one track half and derive a constant-speed duration.
   useEffect(() => {

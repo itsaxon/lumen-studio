@@ -39,6 +39,16 @@ describe("fetchGallery — load failures must surface, never fake an empty galle
     const r = await fetchGallery();
     expect(r.items).toHaveLength(1);
   });
+
+  it("only requests the local studio catalog (never the Pages showcase)", async () => {
+    const payload = { items: [], albums: [], tags: [], stats: { itemCount: 0 } };
+    const fetchMock = vi.fn(async (_input: unknown) => new Response(JSON.stringify(payload)));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await fetchGallery();
+
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/api/gallery"]);
+  });
 });
 
 describe("resolveGalleryAssetUrl", () => {

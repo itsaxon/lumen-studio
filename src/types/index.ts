@@ -109,7 +109,6 @@ export interface GalleryItem {
   videoDuration?: number;
   favorite: boolean;
   isPrivate: boolean;
-  trashed?: boolean;
   albums: string[];
   tags: string[];
   references?: ReferenceAsset[];
@@ -149,7 +148,6 @@ export interface GenerationTask {
 export interface StorageStats {
   publicBytes: number;
   privateBytes: number;
-  trashBytes: number;
   totalBytes: number;
   itemCount: number;
   publicItemCount: number;

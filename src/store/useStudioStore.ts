@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { GenerationMode, ProviderId, ReferenceAsset } from "@/types";
 
-export type NavView = "all" | "images" | "videos" | "favorites" | "showcase" | "trash";
+export type NavView = "all" | "images" | "videos" | "favorites" | "showcase";
 export type DateFilter = "all" | "today" | "week" | "month";
 export type SortOrder = "newest" | "oldest";
 export type GridDensity = "s" | "m" | "l";
@@ -10,7 +10,6 @@ export type GridDensity = "s" | "m" | "l";
 interface StudioState {
   // Preferences
   theme: "dark" | "light";
-  notificationsEnabled: boolean;
   gridDensity: GridDensity;
 
   // Navigation & Filters
@@ -43,7 +42,6 @@ interface StudioState {
   // Actions
   setTheme: (theme: "dark" | "light") => void;
   toggleTheme: () => void;
-  setNotificationsEnabled: (enabled: boolean) => void;
   setGridDensity: (density: GridDensity) => void;
 
   setActiveView: (view: NavView) => void;
@@ -141,7 +139,6 @@ export const useStudioStore = create<StudioState>()(
   persist(
     (set) => ({
       theme: "dark",
-      notificationsEnabled: false,
       gridDensity: "m",
 
       activeView: "all",
@@ -170,7 +167,6 @@ export const useStudioStore = create<StudioState>()(
 
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
-      setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
       setGridDensity: (gridDensity) => set({ gridDensity }),
 
       setActiveView: (activeView) => set({ activeView }),
@@ -247,7 +243,6 @@ export const useStudioStore = create<StudioState>()(
       storage: createJSONStorage(() => throttledLocalStorage),
       partialize: (state) => ({
         theme: state.theme,
-        notificationsEnabled: state.notificationsEnabled,
         gridDensity: state.gridDensity,
       }),
     },

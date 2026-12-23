@@ -5,7 +5,7 @@ export interface DetailSelection {
   /** Index of the selected item within navList; -1 when nothing is selected. */
   index: number;
   /** Navigation list used for prev/next: filtered list when it contains the
-   *  selection, otherwise all non-trashed items (hero can open any item). */
+   *  selection, otherwise all items (hero can open any item). */
   navList: GalleryItem[];
   totalCount: number;
 }
@@ -32,7 +32,7 @@ export function resolveDetailSelection(
       totalCount: filteredItems.length,
     };
   }
-  const fallback = allItems.filter((i) => !i.trashed);
+  const fallback = allItems;
   const inAll = fallback.findIndex((i) => i.id === selectedItemId);
   if (inAll >= 0) {
     return { item: fallback[inAll]!, index: inAll, navList: fallback, totalCount: fallback.length };

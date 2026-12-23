@@ -82,7 +82,6 @@ export async function ensureGalleryDirs(projectRoot = process.cwd()): Promise<st
   await Promise.all([
     fs.mkdir(path.join(root, "public"), { recursive: true }),
     fs.mkdir(path.join(root, "private"), { recursive: true }),
-    fs.mkdir(path.join(root, ".trash"), { recursive: true }),
     fs.mkdir(path.join(root, "refs"), { recursive: true }),
   ]);
   return root;
@@ -116,18 +115,31 @@ async function fileExists(p: string): Promise<boolean> {
   }
 }
 
-export async function scanGallery(projectRoot = process.cwd()): Promise<{
+/**
+ * Where a gallery scan looks:
+ * - "all": every directory (used by the Pages manifest builder)
+ * - "studio": the local library only — private/, never the Pages showcase
+ * - "showcase": the public exhibition only — gallery/public/
+ */
+export type GalleryScanScope = "all" | "studio" | "showcase";
+
+export async function scanGallery(
+  projectRoot = process.cwd(),
+  scope: GalleryScanScope = "all",
+): Promise<{
   items: GalleryItem[];
   albums: string[];
   tags: string[];
   stats: StorageStats;
 }> {
   const root = await ensureGalleryDirs(projectRoot);
-  const scopes: Array<{ dir: string; isPrivate: boolean; trashed: boolean }> = [
-    { dir: path.join(root, "public"), isPrivate: false, trashed: false },
-    { dir: path.join(root, "private"), isPrivate: true, trashed: false },
-    { dir: path.join(root, ".trash"), isPrivate: true, trashed: true },
+  const scopeDirs: Array<{ key: "public" | "private"; dir: string; isPrivate: boolean }> = [
+    { key: "public", dir: path.join(root, "public"), isPrivate: false },
+    { key: "private", dir: path.join(root, "private"), isPrivate: true },
   ];
+  const scopes = scopeDirs.filter((s) =>
+    scope === "all" ? true : scope === "studio" ? s.key === "private" : s.key === "public",
+  );
 
   const items: GalleryItem[] = [];
   const albumSet = new Set<string>();
@@ -135,7 +147,6 @@ export async function scanGallery(projectRoot = process.cwd()): Promise<{
 
   let publicBytes = 0;
   let privateBytes = 0;
-  let trashBytes = 0;
   let largestFileBytes = 0;
   let largestFilePath: string | undefined;
 
@@ -188,21 +199,16 @@ export async function scanGallery(projectRoot = process.cwd()): Promise<{
           fileSize: size,
           thumbPath,
           isPrivate: scope.isPrivate,
-          trashed: scope.trashed,
           albums: Array.isArray(parsed.albums) ? parsed.albums : [],
           tags: Array.isArray(parsed.tags) ? parsed.tags : [],
           favorite: Boolean(parsed.favorite),
         };
 
         items.push(normalized);
-        if (!scope.trashed) {
-          for (const a of normalized.albums) albumSet.add(a);
-          for (const t of normalized.tags) tagSet.add(t);
-        }
+        for (const a of normalized.albums) albumSet.add(a);
+        for (const t of normalized.tags) tagSet.add(t);
 
-        if (scope.trashed) {
-          trashBytes += size + thumbBytes;
-        } else if (scope.isPrivate) {
+        if (scope.isPrivate) {
           privateBytes += size + thumbBytes;
         } else {
           publicBytes += size + thumbBytes;
@@ -235,7 +241,7 @@ export async function scanGallery(projectRoot = process.cwd()): Promise<{
     });
   }
 
-  const publicItemCount = items.filter((i) => !i.isPrivate && !i.trashed).length;
+  const publicItemCount = items.filter((i) => !i.isPrivate).length;
 
   return {
     items,
@@ -244,9 +250,8 @@ export async function scanGallery(projectRoot = process.cwd()): Promise<{
     stats: {
       publicBytes,
       privateBytes,
-      trashBytes,
-      totalBytes: publicBytes + privateBytes + trashBytes,
-      itemCount: items.filter((i) => !i.trashed).length,
+      totalBytes: publicBytes + privateBytes,
+      itemCount: items.length,
       publicItemCount,
       largestFileBytes,
       largestFilePath,
@@ -512,7 +517,6 @@ export async function saveGeneratedMedia(
     height,
     favorite: false,
     isPrivate: Boolean(input.isPrivate),
-    trashed: false,
     albums: input.albums ?? [],
     tags: input.tags ?? [],
     references: persistedRefs,
@@ -531,7 +535,7 @@ async function locateItemJson(
 ): Promise<{ jsonPath: string; item: GalleryItem; root: string } | null> {
   if (!isValidItemId(id)) return null;
   const root = await ensureGalleryDirs(projectRoot);
-  const dirs = [path.join(root, "public"), path.join(root, "private"), path.join(root, ".trash")];
+  const dirs = [path.join(root, "public"), path.join(root, "private")];
   for (const dir of dirs) {
     const files = await walkJsonFiles(dir);
     for (const file of files) {
@@ -602,7 +606,7 @@ export async function updateItemMetadata(
   let nextJsonPath = jsonPath;
 
   // Handle public <-> private directory move
-  if (typeof patch.isPrivate === "boolean" && patch.isPrivate !== item.isPrivate && !item.trashed) {
+  if (typeof patch.isPrivate === "boolean" && patch.isPrivate !== item.isPrivate) {
     const monthDir = getMonthDir(item.createdAt);
     const targetDir = path.join(root, patch.isPrivate ? "private" : "public", monthDir);
     await fs.mkdir(targetDir, { recursive: true });
@@ -635,75 +639,6 @@ export async function updateItemMetadata(
 
   await fs.writeFile(nextJsonPath, JSON.stringify(nextItem, null, 2), "utf-8");
   return nextItem;
-}
-
-export async function trashItem(id: string, projectRoot = process.cwd()): Promise<boolean> {
-  const located = await locateItemJson(id, projectRoot);
-  if (!located) return false;
-  const { jsonPath, item, root } = located;
-  const trashDir = path.join(root, ".trash");
-  await fs.mkdir(trashDir, { recursive: true });
-
-  const oldMedia = path.join(root, item.filePath);
-  const newMedia = path.join(trashDir, path.basename(oldMedia));
-  if (await fileExists(oldMedia)) await moveFileSafe(oldMedia, newMedia);
-
-  let newThumb: string | undefined;
-  if (item.thumbPath) {
-    const oldThumb = path.join(root, item.thumbPath);
-    const destThumb = path.join(trashDir, path.basename(oldThumb));
-    if (await fileExists(oldThumb)) {
-      await moveFileSafe(oldThumb, destThumb);
-      newThumb = toPosixPath(path.relative(root, destThumb));
-    }
-  }
-
-  const updated: GalleryItem = {
-    ...item,
-    trashed: true,
-    filePath: toPosixPath(path.relative(root, newMedia)),
-    thumbPath: newThumb,
-  };
-  await fs.writeFile(path.join(trashDir, `${id}.json`), JSON.stringify(updated, null, 2), "utf-8");
-  await fs.unlink(jsonPath).catch(() => {});
-  return true;
-}
-
-export async function restoreItem(
-  id: string,
-  projectRoot = process.cwd(),
-): Promise<GalleryItem | null> {
-  const located = await locateItemJson(id, projectRoot);
-  if (!located) return null;
-  const { jsonPath, item, root } = located;
-
-  const monthDir = getMonthDir(item.createdAt);
-  const targetDir = path.join(root, item.isPrivate ? "private" : "public", monthDir);
-  await fs.mkdir(targetDir, { recursive: true });
-
-  const oldMedia = path.join(root, item.filePath);
-  const newMedia = path.join(targetDir, path.basename(oldMedia));
-  if (await fileExists(oldMedia)) await moveFileSafe(oldMedia, newMedia);
-
-  let newThumb: string | undefined;
-  if (item.thumbPath) {
-    const oldThumb = path.join(root, item.thumbPath);
-    const destThumb = path.join(targetDir, path.basename(oldThumb));
-    if (await fileExists(oldThumb)) {
-      await moveFileSafe(oldThumb, destThumb);
-      newThumb = toPosixPath(path.relative(root, destThumb));
-    }
-  }
-
-  const updated: GalleryItem = {
-    ...item,
-    trashed: false,
-    filePath: toPosixPath(path.relative(root, newMedia)),
-    thumbPath: newThumb,
-  };
-  await fs.writeFile(path.join(targetDir, `${id}.json`), JSON.stringify(updated, null, 2), "utf-8");
-  await fs.unlink(jsonPath).catch(() => {});
-  return updated;
 }
 
 /** Collect every refs/ path still referenced by remaining gallery items or persisted tasks. */
@@ -765,32 +700,6 @@ export async function deleteItemForever(id: string, projectRoot = process.cwd())
   return true;
 }
 
-export async function emptyTrash(projectRoot = process.cwd()): Promise<number> {
-  const root = await ensureGalleryDirs(projectRoot);
-  const trashDir = path.join(root, ".trash");
-  const files = await fs.readdir(trashDir).catch(() => []);
-  const orphanCandidates: string[] = [];
-  let count = 0;
-  for (const f of files) {
-    if (f.endsWith(".json")) {
-      count++;
-      try {
-        const item = JSON.parse(await fs.readFile(path.join(trashDir, f), "utf-8")) as GalleryItem;
-        for (const ref of item.references ?? []) {
-          if (ref.savedPath) orphanCandidates.push(ref.savedPath);
-        }
-      } catch {
-        // unreadable trash json -> ignore
-      }
-    }
-  }
-  for (const f of files) {
-    await fs.rm(path.join(trashDir, f), { recursive: true, force: true }).catch(() => {});
-  }
-  await cleanupOrphanedRefs(projectRoot, orphanCandidates);
-  return count;
-}
-
 export async function exportItemsToZip(
   ids: string[],
   projectRoot = process.cwd(),
@@ -798,8 +707,7 @@ export async function exportItemsToZip(
   const root = await ensureGalleryDirs(projectRoot);
   const { items } = await scanGallery(projectRoot);
   const idSet = new Set(ids.filter((id) => isValidItemId(id)));
-  const selected =
-    ids.length > 0 ? items.filter((i) => idSet.has(i.id)) : items.filter((i) => !i.trashed);
+  const selected = ids.length > 0 ? items.filter((i) => idSet.has(i.id)) : items;
 
   const zip = new JSZip();
   const manifestItems: GalleryItem[] = [];
@@ -1028,7 +936,6 @@ export async function importArchiveFromZip(
         videoDuration: asFiniteNumber(meta.videoDuration),
         favorite: Boolean(meta.favorite),
         isPrivate: Boolean(meta.isPrivate),
-        trashed: false,
         albums: sanitizeStringArray(meta.albums),
         tags: sanitizeStringArray(meta.tags),
         references: sanitizeImportedReferences(meta.references, root, zip),
@@ -1055,7 +962,7 @@ export async function importArchiveFromZip(
 
 export async function buildPublicManifest(projectRoot = process.cwd()): Promise<GalleryManifest> {
   const { items, albums, tags } = await scanGallery(projectRoot);
-  const publicItems = items.filter((i) => !i.isPrivate && !i.trashed);
+  const publicItems = items.filter((i) => !i.isPrivate);
   return {
     generatedAt: new Date().toISOString(),
     version: 1,

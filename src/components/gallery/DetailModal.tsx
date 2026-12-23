@@ -8,7 +8,6 @@ import {
   Globe,
   Heart,
   ImageOff,
-  RotateCcw,
   Sparkles,
   Trash2,
   X,
@@ -44,9 +43,7 @@ interface DetailModalProps {
   onToggleShowcase?: (item: GalleryItem) => void;
   onRemix: (item: GalleryItem) => void;
   onAnimateAsFirstFrame: (item: GalleryItem) => void;
-  onTrash: (item: GalleryItem) => void;
-  onRestore: (item: GalleryItem) => void;
-  onDeleteForever: (item: GalleryItem) => void;
+  onDelete: (item: GalleryItem) => void;
 }
 
 const MODE_LABELS: Record<GalleryItem["mode"], string> = {
@@ -86,9 +83,7 @@ export function DetailModal({
   onToggleShowcase,
   onRemix,
   onAnimateAsFirstFrame,
-  onTrash,
-  onRestore,
-  onDeleteForever,
+  onDelete,
 }: DetailModalProps) {
   const [zoomed, setZoomed] = useState(false);
   // Radix Dialog's default close-focus targets its <Trigger>, but this lightbox
@@ -314,7 +309,7 @@ export function DetailModal({
                       <span className="font-mono text-[11px] text-muted-foreground sm:hidden">
                         {currentIndex + 1} / {totalCount}
                       </span>
-                      {!IS_SHOWCASE_MODE && !item.trashed && (
+                      {!IS_SHOWCASE_MODE && (
                         <>
                           {authorMode && onToggleShowcase && (
                             <button
@@ -355,7 +350,7 @@ export function DetailModal({
                   <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5" data-lenis-prevent>
                     {/* Action Row */}
                     <div className="flex flex-wrap items-center gap-2">
-                      {!IS_SHOWCASE_MODE && !item.trashed ? (
+                      {!IS_SHOWCASE_MODE ? (
                         <>
                           <Button variant="default" size="sm" className="flex-1" onClick={() => onRemix(item)}>
                             <Sparkles className="h-3.5 w-3.5" />
@@ -383,22 +378,12 @@ export function DetailModal({
                           <Button
                             variant="frost"
                             size="icon-sm"
-                            title="移入回收站"
-                            onClick={() => onTrash(item)}
+                            aria-label="删除作品"
+                            title="删除作品"
+                            onClick={() => onDelete(item)}
                             className="hover:text-rose-300"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </>
-                      ) : !IS_SHOWCASE_MODE && item.trashed ? (
-                        <>
-                          <Button variant="default" size="sm" className="flex-1" onClick={() => onRestore(item)}>
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            恢复作品
-                          </Button>
-                          <Button variant="danger" size="sm" onClick={() => onDeleteForever(item)}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                            彻底删除
                           </Button>
                         </>
                       ) : (

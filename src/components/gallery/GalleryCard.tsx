@@ -1,4 +1,4 @@
-import { Check, Globe, Heart, ImageOff, Play, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Globe, Heart, ImageOff, Play } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { cn, formatShortModelBadge, formatVideoClock } from "@/lib/utils";
@@ -18,8 +18,6 @@ interface GalleryCardProps {
   onOpen: (id: string) => void;
   onToggleFavorite: (item: GalleryItem) => void;
   onToggleShowcase?: (item: GalleryItem) => void;
-  onRestore?: (item: GalleryItem) => void;
-  onDeleteForever?: (item: GalleryItem) => void;
 }
 
 function GalleryCardImpl({
@@ -29,8 +27,6 @@ function GalleryCardImpl({
   onOpen,
   onToggleFavorite,
   onToggleShowcase,
-  onRestore,
-  onDeleteForever,
 }: GalleryCardProps) {
   const selectMode = useStudioStore((s) => s.selectMode);
   const isSelected = useStudioStore((s) => s.selectedIds.includes(item.id));
@@ -187,76 +183,45 @@ function GalleryCardImpl({
             </div>
           )}
 
-          {/* Quick Action (favorite / restore / delete): hover on desktop, always visible on touch */}
+          {/* Quick Action (favorite): hover on desktop, always visible on touch */}
           {!selectMode && !IS_SHOWCASE_MODE && (
             <div className="hover-reveal absolute right-3.5 top-3.5 z-20 flex items-center gap-1.5">
-              {item.trashed ? (
-                <>
-                  <button
-                    type="button"
-                    aria-label="恢复作品"
-                    title="恢复作品"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRestore?.(item);
-                    }}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#DADADB]/38 bg-[#DADADB]/24 text-[#F4F4F5] transition-colors hover:bg-[#DADADB]/38 cursor-pointer"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="彻底删除"
-                    title="彻底删除"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteForever?.(item);
-                    }}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-400/40 bg-rose-500/28 text-rose-200 transition-colors hover:bg-rose-500/45 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  {authorMode && onToggleShowcase && (
-                    <button
-                      type="button"
-                      aria-label={item.isPrivate ? "入选展厅" : "移出展厅"}
-                      title={item.isPrivate ? "入选展厅（公开到 Pages）" : "已入选展厅，点击移出"}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleShowcase(item);
-                      }}
-                      className={cn(
-                        "flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer",
-                        !item.isPrivate
-                          ? "border-[#47C86D]/55 bg-[#47C86D]/24 text-[#47C86D]"
-                          : "border-[#DADADB]/36 bg-[#DADADB]/22 text-[#F4F4F5] hover:bg-[#DADADB]/34",
-                      )}
-                    >
-                      <Globe className="h-3.5 w-3.5" />
-                    </button>
+              {authorMode && onToggleShowcase && (
+                <button
+                  type="button"
+                  aria-label={item.isPrivate ? "入选展厅" : "移出展厅"}
+                  title={item.isPrivate ? "入选展厅（公开到 Pages）" : "已入选展厅，点击移出"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleShowcase(item);
+                  }}
+                  className={cn(
+                    "flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer",
+                    !item.isPrivate
+                      ? "border-[#47C86D]/55 bg-[#47C86D]/24 text-[#47C86D]"
+                      : "border-[#DADADB]/36 bg-[#DADADB]/22 text-[#F4F4F5] hover:bg-[#DADADB]/34",
                   )}
-                  <button
-                    type="button"
-                    aria-label={item.favorite ? "取消收藏" : "收藏"}
-                    title={item.favorite ? "取消收藏" : "收藏"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleFavorite(item);
-                    }}
-                    className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer",
-                      item.favorite
-                        ? "border-[#47C86D]/55 bg-[#47C86D]/24 text-[#47C86D]"
-                        : "border-[#DADADB]/36 bg-[#DADADB]/22 text-[#F4F4F5] hover:bg-[#DADADB]/34",
-                    )}
-                  >
-                    <Heart className={cn("h-3.5 w-3.5", item.favorite && "fill-current")} />
-                  </button>
-                </>
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                </button>
               )}
+              <button
+                type="button"
+                aria-label={item.favorite ? "取消收藏" : "收藏"}
+                title={item.favorite ? "取消收藏" : "收藏"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite(item);
+                }}
+                className={cn(
+                  "flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer",
+                  item.favorite
+                    ? "border-[#47C86D]/55 bg-[#47C86D]/24 text-[#47C86D]"
+                    : "border-[#DADADB]/36 bg-[#DADADB]/22 text-[#F4F4F5] hover:bg-[#DADADB]/34",
+                )}
+              >
+                <Heart className={cn("h-3.5 w-3.5", item.favorite && "fill-current")} />
+              </button>
             </div>
           )}
 

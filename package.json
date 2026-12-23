@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Local-first AI image & video generation studio with GitHub Pages showcase",
   "scripts": {
+    "start": "vite",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:pages": "tsc -b && vite build --mode showcase",

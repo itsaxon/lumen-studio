@@ -28,7 +28,7 @@ import type { ProviderId } from "@/types";
 interface TopBarProps {
   modelOptions: string[];
   totalFiltered: number;
-  authorMode?: boolean;
+  hasItems?: boolean;
   onExportSelected: () => void;
 }
 
@@ -37,7 +37,7 @@ const BASE = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
 export function TopBar({
   modelOptions,
   totalFiltered,
-  authorMode = false,
+  hasItems = true,
   onExportSelected,
 }: TopBarProps) {
   const theme = useStudioStore((s) => s.theme);
@@ -85,8 +85,6 @@ export function TopBar({
     { id: "images", label: "图片" },
     { id: "videos", label: "视频" },
     { id: "favorites", label: "收藏" },
-    ...(!IS_SHOWCASE_MODE && authorMode ? [{ id: "showcase" as NavView, label: "展厅" }] : []),
-    ...(!IS_SHOWCASE_MODE ? [{ id: "trash" as NavView, label: "回收站" }] : []),
   ];
 
   const hasFilters = filterProvider !== "all" || filterModel !== "all" || filterDate !== "all";
@@ -160,7 +158,7 @@ export function TopBar({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索提示词、模型…"
+              placeholder="搜索"
               aria-label="搜索作品"
               className="h-full w-full rounded-full bg-transparent pl-8.5 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
@@ -189,197 +187,202 @@ export function TopBar({
           </button>
 
           {/* Grid Density Switcher (S / M / L) — both Studio and Showcase */}
-          <fieldset
-            aria-label="图片视图大小"
-            className="frost-track flex h-8.5 items-center gap-0.5 rounded-full p-[3px]"
-          >
-            {densityOptions.map((opt) => {
-              const active = gridDensity === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  title={opt.title}
-                  aria-pressed={active}
-                  onClick={() => setGridDensity(opt.id)}
-                  className={cn(
-                    "relative flex h-full w-7 items-center justify-center rounded-full font-mono text-[11px] transition-colors cursor-pointer",
-                    active
-                      ? "font-semibold text-[#080808]"
-                      : "text-foreground/70 hover:text-foreground",
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="lumen-density-pill"
-                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                      className="absolute inset-0 rounded-full bg-[#DADADB]"
-                    />
-                  )}
-                  <span className="relative z-10">{opt.label}</span>
-                </button>
-              );
-            })}
-          </fieldset>
+          {hasItems && (
+            <fieldset
+              aria-label="图片视图大小"
+              className="frost-track flex h-8.5 items-center gap-0.5 rounded-full p-[3px]"
+            >
+              {densityOptions.map((opt) => {
+                const active = gridDensity === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    title={opt.title}
+                    aria-pressed={active}
+                    onClick={() => setGridDensity(opt.id)}
+                    className={cn(
+                      "relative flex h-full w-7 items-center justify-center rounded-full font-mono text-[11px] transition-colors cursor-pointer",
+                      active
+                        ? "font-semibold text-[#080808]"
+                        : "text-foreground/70 hover:text-foreground",
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="lumen-density-pill"
+                        transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                        className="absolute inset-0 rounded-full bg-[#DADADB]"
+                      />
+                    )}
+                    <span className="relative z-10">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </fieldset>
+          )}
 
           {/* Filters Popover — both modes */}
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label="筛选作品"
-                className={cn(
-                  "frost-pill flex h-8.5 w-8.5 items-center justify-center gap-1.5 rounded-full text-xs text-foreground/90 cursor-pointer xl:w-auto xl:px-3",
-                  hasFilters && "border-[#47C86D]/60",
-                )}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">筛选</span>
-                {hasFilters && <span className="h-1.5 w-1.5 rounded-full bg-[#47C86D]" />}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-foreground">
-                  筛选与排序（共 {totalFiltered} 件）
-                </span>
-                {hasFilters && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilterProvider("all");
-                      setFilterModel("all");
-                      setFilterDate("all");
-                    }}
-                    className="text-xs text-[#47C86D] hover:underline cursor-pointer"
-                  >
-                    重置
-                  </button>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="text-[11px] text-muted-foreground">模型提供商</div>
-                <select
-                  value={filterProvider}
-                  onChange={(e) => setFilterProvider(e.target.value as ProviderId | "all")}
-                  aria-label="按模型提供商筛选"
-                  className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 text-xs text-foreground outline-none"
+          {hasItems && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="筛选作品"
+                  title="筛选"
+                  className={cn(
+                    "frost-pill flex h-8.5 w-8.5 items-center justify-center gap-1.5 rounded-full text-xs text-foreground/90 cursor-pointer",
+                    hasFilters && "border-[#47C86D]/60",
+                  )}
                 >
-                  <option value="all">全部提供商</option>
-                  {(Object.keys(PROVIDER_META) as ProviderId[]).map((pid) => (
-                    <option key={pid} value={pid}>
-                      {PROVIDER_META[pid].name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  {hasFilters && <span className="h-1.5 w-1.5 rounded-full bg-[#47C86D]" />}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-foreground">
+                    筛选与排序（共 {totalFiltered} 件）
+                  </span>
+                  {hasFilters && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilterProvider("all");
+                        setFilterModel("all");
+                        setFilterDate("all");
+                      }}
+                      className="text-xs text-[#47C86D] hover:underline cursor-pointer"
+                    >
+                      重置
+                    </button>
+                  )}
+                </div>
 
-              <div className="space-y-1.5">
-                <div className="text-[11px] text-muted-foreground">模型</div>
-                <select
-                  value={filterModel}
-                  onChange={(e) => setFilterModel(e.target.value)}
-                  aria-label="按模型筛选"
-                  className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 font-mono text-xs text-foreground outline-none"
-                >
-                  <option value="all">全部模型</option>
-                  {modelOptions.map((m) => (
-                    <option key={m} value={m}>
-                      {formatModelDisplayName(m)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
-                  <div className="text-[11px] text-muted-foreground">创作时间</div>
+                  <div className="text-[11px] text-muted-foreground">模型提供商</div>
                   <select
-                    value={filterDate}
-                    onChange={(e) => setFilterDate(e.target.value as DateFilter)}
-                    aria-label="按创作时间筛选"
-                    className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
+                    value={filterProvider}
+                    onChange={(e) => setFilterProvider(e.target.value as ProviderId | "all")}
+                    aria-label="按模型提供商筛选"
+                    className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 text-xs text-foreground outline-none"
                   >
-                    <option value="all">全部时间</option>
-                    <option value="today">今天</option>
-                    <option value="week">近 7 天</option>
-                    <option value="month">近 30 天</option>
+                    <option value="all">全部提供商</option>
+                    {(Object.keys(PROVIDER_META) as ProviderId[]).map((pid) => (
+                      <option key={pid} value={pid}>
+                        {PROVIDER_META[pid].name}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="text-[11px] text-muted-foreground">排序</div>
+                  <div className="text-[11px] text-muted-foreground">模型</div>
                   <select
-                    value={sortOrder}
-                    onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
-                    aria-label="排序方式"
-                    className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
+                    value={filterModel}
+                    onChange={(e) => setFilterModel(e.target.value)}
+                    aria-label="按模型筛选"
+                    className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2.5 font-mono text-xs text-foreground outline-none"
                   >
-                    <option value="newest">最新创作</option>
-                    <option value="oldest">最早创作</option>
+                    <option value="all">全部模型</option>
+                    {modelOptions.map((m) => (
+                      <option key={m} value={m}>
+                        {formatModelDisplayName(m)}
+                      </option>
+                    ))}
                   </select>
                 </div>
-              </div>
-            </PopoverContent>
-          </Popover>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-muted-foreground">创作时间</div>
+                    <select
+                      value={filterDate}
+                      onChange={(e) => setFilterDate(e.target.value as DateFilter)}
+                      aria-label="按创作时间筛选"
+                      className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
+                    >
+                      <option value="all">全部时间</option>
+                      <option value="today">今天</option>
+                      <option value="week">近 7 天</option>
+                      <option value="month">近 30 天</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-muted-foreground">排序</div>
+                    <select
+                      value={sortOrder}
+                      onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+                      aria-label="排序方式"
+                      className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-2 text-xs text-foreground outline-none"
+                    >
+                      <option value="newest">最新创作</option>
+                      <option value="oldest">最早创作</option>
+                    </select>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
 
           {!IS_SHOWCASE_MODE && (
             <>
-              {/* Multi-Select & Batch Export ZIP */}
-              <button
-                type="button"
-                onClick={() => toggleSelectMode()}
-                title="批量选择并导出 ZIP"
-                className={cn(
-                  "frost-pill flex h-8.5 w-8.5 items-center justify-center gap-1.5 rounded-full px-0 text-xs cursor-pointer xl:w-auto xl:px-3",
-                  selectMode ? "bg-[#DADADB] text-[#080808] font-medium" : "text-foreground/90",
-                )}
-              >
-                <CheckSquare className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">
-                  {selectMode ? `已选 ${selectedIds.length}` : "选择"}
-                </span>
-              </button>
+              {hasItems && (
+                <>
+                  {/* Multi-Select & Batch Export ZIP */}
+                  <button
+                    type="button"
+                    onClick={() => toggleSelectMode()}
+                    aria-label={selectMode ? "退出选择" : "选择"}
+                    aria-pressed={selectMode}
+                    title={selectMode ? "退出选择" : "选择"}
+                    className={cn(
+                      "frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-xs cursor-pointer",
+                      selectMode ? "bg-[#DADADB] text-[#080808] font-medium" : "text-foreground/90",
+                    )}
+                  >
+                    <CheckSquare className="h-3.5 w-3.5" />
+                  </button>
 
-              {selectMode && selectedIds.length > 0 && (
-                <Button
-                  variant="accent"
-                  size="sm"
-                  onClick={onExportSelected}
-                  aria-label="导出所选作品 ZIP"
-                  className="px-2.5 sm:px-3"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">导出 ZIP</span>
-                </Button>
+                  {selectMode && selectedIds.length > 0 && (
+                    <Button
+                      variant="accent"
+                      size="sm"
+                      onClick={onExportSelected}
+                      aria-label="导出所选作品 ZIP"
+                      className="px-2.5 sm:px-3"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">导出 ZIP</span>
+                    </Button>
+                  )}
+
+                  {/* Live Task Queue Capsule (Frosted white + single surgical #47C86D pulse dot!) */}
+                  <button
+                    type="button"
+                    onClick={() => setTasksDrawerOpen(true)}
+                    aria-label="任务队列"
+                    title="队列"
+                    className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
+                  >
+                    <span
+                      className={cn(
+                        "h-2 w-2 rounded-full",
+                        activeTaskCount > 0
+                          ? "animate-pulse bg-[#47C86D] shadow-[0_0_8px_#47C86D]"
+                          : "bg-[#DADADB]/45",
+                      )}
+                    />
+                  </button>
+                </>
               )}
 
-              {/* Live Task Queue Capsule (Frosted white + single surgical #47C86D pulse dot!) */}
+              {/* Settings Modal Button */}
               <button
                 type="button"
-                onClick={() => setTasksDrawerOpen(true)}
-                title="查看任务队列"
-                className="frost-pill flex h-8.5 items-center gap-2 rounded-full px-2.5 text-xs font-medium text-foreground cursor-pointer sm:px-3"
-              >
-                <span
-                  className={cn(
-                    "h-2 w-2 rounded-full",
-                    activeTaskCount > 0
-                      ? "animate-pulse bg-[#47C86D] shadow-[0_0_8px_#47C86D]"
-                      : "bg-[#DADADB]/45",
-                  )}
-                />
-                <span className="hidden sm:inline">
-                  {activeTaskCount > 0 ? `${activeTaskCount} 生成中` : "任务队列"}
-                </span>
-              </button>
-
-              {/* Config & Recovery Modal Button */}
-              <button
-                type="button"
-                aria-label="工作室配置与本地恢复"
-                title="工作室配置与本地恢复"
+                aria-label="设置"
+                title="设置"
                 onClick={() => setSettingsOpen(true)}
                 className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
               >
@@ -404,8 +407,8 @@ export function TopBar({
           {/* Theme Toggle */}
           <button
             type="button"
-            aria-label="切换明暗主题"
-            title="切换明暗主题"
+            aria-label="切换主题"
+            title="切换主题"
             onClick={handleToggleTheme}
             className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
           >
@@ -425,7 +428,7 @@ export function TopBar({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜索提示词、模型…"
+            placeholder="搜索"
             aria-label="搜索作品"
             className="h-full w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
           />

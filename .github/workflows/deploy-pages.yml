@@ -1,8 +1,10 @@
 name: Deploy Lumen Showcase to GitHub Pages
 
+# This workflow is also mirrored on the `showcase` branch: push events use the
+# workflow file from the branch that was pushed, so keep the two copies in sync.
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "showcase"]
   workflow_dispatch:
 
 permissions:
@@ -18,10 +20,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository (with Git LFS originals)
+      - name: Checkout studio code (main)
         uses: actions/checkout@v4
         with:
+          ref: main
+
+      - name: Checkout showcase gallery (showcase branch, with Git LFS originals)
+        uses: actions/checkout@v4
+        with:
+          ref: showcase
+          path: _showcase
           lfs: true
+
+      - name: Mount showcase gallery for the Pages build
+        run: |
+          mkdir -p gallery/public
+          cp -a _showcase/gallery/public/. gallery/public/
+          rm -rf _showcase
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4

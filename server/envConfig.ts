@@ -233,8 +233,8 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
     },
     {
       id: "volcengine-ark",
-      name: "火山方舟（按量付费）",
-      nameEn: "Volcengine Ark (Pay-as-you-go)",
+      name: "火山方舟",
+      nameEn: "Volcengine Ark",
       configured: configs["volcengine-ark"].configured,
       maskedKey: maskSecret(arkKey),
       envVars: ["ARK_API_KEY", "ARK_BASE_URL"],
@@ -246,8 +246,8 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
     },
     {
       id: "bailian",
-      name: "阿里云百炼（按量付费）",
-      nameEn: "Alibaba Bailian (Pay-as-you-go)",
+      name: "阿里云百炼",
+      nameEn: "Alibaba Bailian",
       configured: configs.bailian.configured,
       maskedKey: maskSecret(dashKey),
       workspaceId: dashWorkspace,
