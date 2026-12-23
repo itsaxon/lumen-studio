@@ -233,7 +233,7 @@ export function DetailModal({
                       loop
                       playsInline
                       onError={() => setMediaFailed(true)}
-                      className="max-h-[52dvh] max-w-full rounded-2xl border border-[#DADADB]/20 shadow-[0_28px_72px_rgba(0,0,0,0.85)] lg:max-h-[84vh]"
+                      className="max-h-[52dvh] max-w-full rounded-2xl shadow-[0_28px_72px_rgba(0,0,0,0.85)] lg:max-h-[84vh]"
                     />
                   ) : (
                     <img
@@ -244,7 +244,7 @@ export function DetailModal({
                       height={item.height}
                       onError={() => setMediaFailed(true)}
                       className={cn(
-                        "rounded-2xl border border-[#DADADB]/20 shadow-[0_28px_72px_rgba(0,0,0,0.85)] transition-opacity duration-300",
+                        "rounded-2xl shadow-[0_28px_72px_rgba(0,0,0,0.85)] transition-opacity duration-300",
                         zoomed
                           ? "max-h-none max-w-none"
                           : "max-h-[52dvh] max-w-full object-contain cursor-zoom-in lg:max-h-[84vh]",

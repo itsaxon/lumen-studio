@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TopBar } from "@/components/layout/TopBar";
 import { useStudioStore } from "@/store/useStudioStore";
@@ -56,7 +56,7 @@ describe("TopBar utility controls", () => {
     expect(screen.getByTitle("切换主题")).toBeInTheDocument();
   });
 
-  it("condenses the sticky bar once the page is scrolled", () => {
+  it("narrows the sticky bar once the page is scrolled", async () => {
     const { container } = render(
       <TopBar modelOptions={[]} totalFiltered={0} onExportSelected={() => {}} />,
     );
@@ -66,11 +66,11 @@ describe("TopBar utility controls", () => {
 
     Object.defineProperty(window, "scrollY", { configurable: true, value: 120 });
     fireEvent.scroll(window);
-    expect(bar).toHaveClass("max-w-[1120px]");
+    await waitFor(() => expect(bar).toHaveClass("max-w-[1120px]"));
     expect(bar).toHaveClass("h-[54px]");
 
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
     fireEvent.scroll(window);
-    expect(bar).toHaveClass("max-w-[1680px]");
+    await waitFor(() => expect(bar).toHaveClass("max-w-[1680px]"));
   });
 });

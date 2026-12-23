@@ -65,10 +65,27 @@ export function TopBar({
   const [condensed, setCondensed] = useState(false);
 
   useEffect(() => {
-    const updateCondensed = () => setCondensed(window.scrollY > 24);
-    updateCondensed();
-    window.addEventListener("scroll", updateCondensed, { passive: true });
-    return () => window.removeEventListener("scroll", updateCondensed);
+    let frame = 0;
+    let isCondensed = window.scrollY > 64;
+
+    const updateCondensed = () => {
+      frame = 0;
+      // Hysteresis keeps the width from flapping around the threshold.
+      const next = isCondensed ? window.scrollY > 16 : window.scrollY > 64;
+      if (next === isCondensed) return;
+      isCondensed = next;
+      setCondensed(next);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(updateCondensed);
+    };
+
+    setCondensed(isCondensed);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   const densityOptions: Array<{ id: GridDensity; label: string; title: string }> = [
@@ -112,7 +129,7 @@ export function TopBar({
     <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:pt-3.5">
       <div
         className={cn(
-          "frost-bar pointer-events-auto mx-auto flex h-[54px] max-w-[1680px] items-center justify-between gap-2 rounded-full px-3 transition-[max-width] duration-500 ease-out sm:gap-3 sm:px-4",
+          "frost-bar pointer-events-auto mx-auto flex h-[54px] max-w-[1680px] items-center justify-between gap-2 rounded-full px-3 transition-[max-width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[max-width] sm:gap-3 sm:px-4",
           condensed && "max-w-[1120px]",
         )}
       >

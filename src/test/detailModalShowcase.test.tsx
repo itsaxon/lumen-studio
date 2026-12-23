@@ -82,6 +82,7 @@ describe("DetailModal showcase trimming", () => {
     renderDetail();
 
     const image = screen.getByAltText(item.prompt);
+    expect(image.className).not.toMatch(/\bborder-/);
     const prev = screen.getByRole("button", { name: "上一件作品" });
     const next = screen.getByRole("button", { name: "下一件作品" });
     expect(screen.queryByText(/切换作品/)).toBeNull();
