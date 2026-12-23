@@ -350,7 +350,7 @@
 }
 
 /* Showcase hero marquee: content drifts rightward in a seamless loop.
-   Pauses on hover, keyboard focus, user toggle, or when scrolled offscreen. */
+   Pauses on hover, keyboard focus, or when scrolled offscreen. */
 @keyframes lumen-marquee-right {
   from {
     transform: translateX(-50%);
@@ -365,7 +365,6 @@
 }
 .lumen-marquee:hover .lumen-marquee-track,
 .lumen-marquee:focus-within .lumen-marquee-track,
-.lumen-marquee[data-paused="true"] .lumen-marquee-track,
 .lumen-marquee[data-offscreen="true"] .lumen-marquee-track {
   animation-play-state: paused;
 }

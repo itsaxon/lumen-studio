@@ -18,14 +18,7 @@ import { motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { PROVIDER_META } from "@/config/models";
-import {
-  cn,
-  formatBytes,
-  formatDate,
-  formatDuration,
-  formatModelDisplayName,
-} from "@/lib/utils";
+import { cn, formatBytes, formatModelDisplayName } from "@/lib/utils";
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
 import type { GalleryItem } from "@/types";
 
@@ -44,24 +37,6 @@ interface DetailModalProps {
   onRemix: (item: GalleryItem) => void;
   onAnimateAsFirstFrame: (item: GalleryItem) => void;
   onDelete: (item: GalleryItem) => void;
-}
-
-const MODE_LABELS: Record<GalleryItem["mode"], string> = {
-  "text-to-image": "文生图",
-  "image-to-image": "图生图",
-  "text-to-video": "文生视频",
-  "image-to-video": "图生视频",
-};
-
-function formatParamValue(v: unknown): string {
-  if (v !== null && typeof v === "object") {
-    try {
-      return JSON.stringify(v);
-    } catch {
-      return String(v);
-    }
-  }
-  return String(v);
 }
 
 /**
@@ -300,9 +275,6 @@ export function DetailModal({
                       <div className="truncate font-mono text-[15px] font-semibold tracking-[0.04em] text-foreground">
                         {formatModelDisplayName(item.model)}
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                        {PROVIDER_META[item.provider]?.name ?? item.provider} · {item.model}
-                      </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {/* Compact counter for mobile (desktop pill lives on the stage) */}
@@ -394,7 +366,7 @@ export function DetailModal({
                               download={item.filePath.split("/").pop()}
                             >
                               <Download className="h-3.5 w-3.5" />
-                              下载无损原文件
+                              下载
                             </a>
                           </Button>
                           <Button variant="frost" size="sm" onClick={() => void copyText(item.prompt)}>
@@ -407,17 +379,7 @@ export function DetailModal({
 
                     {/* Prompt Section */}
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-muted-foreground">提示词</span>
-                        <button
-                          type="button"
-                          onClick={() => void copyText(item.prompt)}
-                          className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-[#DADADB]/12 hover:text-foreground cursor-pointer"
-                        >
-                          <Copy className="h-3 w-3" />
-                          复制
-                        </button>
-                      </div>
+                      <div className="text-xs font-medium text-muted-foreground">提示词</div>
                       <p className="frost-track rounded-xl p-3.5 text-[13px] leading-relaxed text-foreground whitespace-pre-wrap">
                         {item.prompt}
                       </p>
@@ -429,72 +391,6 @@ export function DetailModal({
                         <p className="frost-track rounded-xl p-3 text-xs leading-relaxed text-muted-foreground">
                           {item.negativePrompt}
                         </p>
-                      </div>
-                    )}
-
-                    {/* Structured Spec Table */}
-                    <div className="space-y-2">
-                      <div className="text-xs font-medium text-muted-foreground">生成信息</div>
-                      <div className="frost-track divide-y divide-border overflow-hidden rounded-xl text-xs">
-                        <div className="flex items-center justify-between px-3.5 py-2.5">
-                          <span className="text-muted-foreground">创作模式</span>
-                          <span className="font-medium text-foreground">{MODE_LABELS[item.mode]}</span>
-                        </div>
-                        <div className="flex items-center justify-between px-3.5 py-2.5">
-                          <span className="text-muted-foreground">分辨率</span>
-                          <span className="font-mono text-[11px] text-foreground">
-                            {item.width && item.height ? `${item.width} × ${item.height}` : "—"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between px-3.5 py-2.5">
-                          <span className="text-muted-foreground">生成耗时</span>
-                          <span className="font-mono text-[11px] text-foreground">
-                            {formatDuration(item.durationMs)}
-                          </span>
-                        </div>
-                        {item.usage && (
-                          <div className="flex items-center justify-between px-3.5 py-2.5">
-                            <span className="text-muted-foreground">用量记录</span>
-                            <span className="font-mono text-[11px] text-foreground">
-                              {[
-                                item.usage.totalTokens ? `${item.usage.totalTokens} tokens` : null,
-                                item.usage.imageCount ? `${item.usage.imageCount} 张` : null,
-                                item.usage.videoDurationSec ? `${item.usage.videoDurationSec}s` : null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ") || "—"}
-                            </span>
-                          </div>
-                        )}
-                        {item.seed !== undefined && (
-                          <div className="flex items-center justify-between px-3.5 py-2.5">
-                            <span className="text-muted-foreground">随机种子</span>
-                            <span className="font-mono text-[11px] text-foreground">{item.seed}</span>
-                          </div>
-                        )}
-                        <div className="flex items-center justify-between px-3.5 py-2.5">
-                          <span className="text-muted-foreground">创建时间</span>
-                          <span className="font-mono text-[11px] text-foreground">
-                            {formatDate(item.createdAt)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Parameters Pills */}
-                    {item.params && Object.keys(item.params).length > 0 && (
-                      <div className="space-y-2">
-                        <div className="text-xs font-medium text-muted-foreground">生成参数</div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {Object.entries(item.params).map(([k, v]) => (
-                            <span
-                              key={k}
-                              className="frost-track rounded-full px-2.5 py-1 font-mono text-[11px] text-foreground/90"
-                            >
-                              <span className="text-muted-foreground">{k}:</span> {formatParamValue(v)}
-                            </span>
-                          ))}
-                        </div>
                       </div>
                     )}
 

@@ -1,0 +1,70 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/services/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/api")>();
+  return { ...actual, IS_SHOWCASE_MODE: true };
+});
+
+import { DetailModal } from "@/components/gallery/DetailModal";
+import type { GalleryItem } from "@/types";
+
+const item: GalleryItem = {
+  id: "kling-v4",
+  mediaType: "image",
+  mode: "text-to-image",
+  provider: "bailian",
+  model: "kling/kling-v4-image-generation",
+  prompt: "一场夜色里的霓虹电影。",
+  params: { resolution: "2k", aspect_ratio: "auto" },
+  seed: 1,
+  durationMs: 57100,
+  createdAt: "2026-12-23T00:00:00.000Z",
+  filePath: "public/2026-12/kling.png",
+  thumbPath: "public/2026-12/kling.thumb.webp",
+  fileSize: 100,
+  width: 1536,
+  height: 2720,
+  favorite: false,
+  isPrivate: false,
+  albums: [],
+  tags: [],
+  usage: { imageCount: 1 },
+};
+
+function renderDetail() {
+  return render(
+    <DetailModal
+      item={item}
+      currentIndex={0}
+      totalCount={1}
+      hasPrev={false}
+      hasNext={false}
+      onClose={() => {}}
+      onPrev={() => {}}
+      onNext={() => {}}
+      onToggleFavorite={() => {}}
+      onRemix={() => {}}
+      onAnimateAsFirstFrame={() => {}}
+      onDelete={() => {}}
+    />,
+  );
+}
+
+describe("DetailModal showcase trimming", () => {
+  it("removes the provider path, generation info and duplicate prompt copy control", () => {
+    renderDetail();
+
+    expect(screen.queryByText(/kling\/kling-v4-image-generation/)).toBeNull();
+    expect(screen.queryByText(/阿里云百炼/)).toBeNull();
+    expect(screen.queryByText("生成信息")).toBeNull();
+    expect(screen.queryByText("生成参数")).toBeNull();
+    expect(screen.queryByText("下载无损原文件")).toBeNull();
+    expect(screen.queryByRole("button", { name: "复制" })).toBeNull();
+
+    expect(screen.getByText("KLING V4 IMAGE")).toBeInTheDocument();
+    expect(screen.getByText("提示词")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "复制提示词" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "下载" })).toBeInTheDocument();
+  });
+});

@@ -296,10 +296,6 @@ export function App() {
     clearSelection();
   }, [clearSelection, selectedIds, triggerZipDownload]);
 
-  const handleExplore = useCallback(() => {
-    document.getElementById("lumen-gallery")?.scrollIntoView({ behavior: "smooth" });
-  }, []);
-
   const handleCloseDetail = useCallback(() => setSelectedItemId(null), [setSelectedItemId]);
 
   const handlePrev = useCallback(() => {
@@ -351,11 +347,7 @@ export function App() {
 
             {IS_SHOWCASE_MODE && (
               <Suspense fallback={null}>
-                <ShowcaseHero
-                  items={allItems}
-                  onExplore={handleExplore}
-                  onOpenItem={handleOpenItem}
-                />
+                <ShowcaseHero items={allItems} onOpenItem={handleOpenItem} />
               </Suspense>
             )}
 

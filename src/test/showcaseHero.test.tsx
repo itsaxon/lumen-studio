@@ -50,9 +50,7 @@ afterEach(() => {
 
 describe("ShowcaseHero — random, neutral, rightward marquee (owner acceptance)", () => {
   it("renders 12 real plates + 12 aria-hidden duplicates, excluding videos", () => {
-    const { container } = render(
-      <ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={() => {}} />,
-    );
+    const { container } = render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
     const plates = screen.getAllByTestId("hero-plate");
     expect(plates).toHaveLength(12);
     const ids = plates.map((p) => p.getAttribute("data-item-id"));
@@ -65,15 +63,13 @@ describe("ShowcaseHero — random, neutral, rightward marquee (owner acceptance)
   });
 
   it("uses thumbnails (not multi-MB originals) for the first paint", () => {
-    render(<ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={() => {}} />);
+    render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
     const firstImg = screen.getAllByTestId("hero-plate")[0]?.querySelector("img");
     expect(firstImg?.getAttribute("src")).toContain(".thumb.webp");
   });
 
   it("has no green (#47C86D) borders or accents anywhere in the hero", () => {
-    const { container } = render(
-      <ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={() => {}} />,
-    );
+    const { container } = render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
     const html = container.innerHTML.toLowerCase();
     expect(html).not.toContain("47c86d");
     expect(html).not.toContain("71,200,109");
@@ -86,18 +82,18 @@ describe("ShowcaseHero — random, neutral, rightward marquee (owner acceptance)
   it("shuffles per mount: different Math.random streams pick different plates", () => {
     const randomSpy = vi.spyOn(Math, "random");
     randomSpy.mockReturnValue(0.999999); // identity shuffle
-    const first = render(<ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={() => {}} />);
+    const first = render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
     const firstId = screen.getAllByTestId("hero-plate")[0]?.getAttribute("data-item-id");
     first.unmount();
 
     randomSpy.mockReturnValue(0); // swap-with-front shuffle
-    render(<ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={() => {}} />);
+    render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
     const secondId = screen.getAllByTestId("hero-plate")[0]?.getAttribute("data-item-id");
     expect(firstId).not.toBe(secondId);
   });
 
   it("auto-scrolls rightward via the duplicated marquee track", () => {
-    render(<ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={() => {}} />);
+    render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
     const viewport = screen.getByTestId("hero-marquee");
     const track = screen.getByTestId("hero-marquee-track");
     expect(viewport.getAttribute("aria-roledescription")).toBe("carousel");
@@ -105,45 +101,37 @@ describe("ShowcaseHero — random, neutral, rightward marquee (owner acceptance)
     expect(track.style.getPropertyValue("--marquee-duration")).toMatch(/^\d+s$/);
     // Two identical halves => translateX(-50% -> 0) loops seamlessly rightward.
     expect(track.children).toHaveLength(24);
-    expect(viewport.getAttribute("data-paused")).toBe("false");
+    expect(viewport.getAttribute("data-paused")).toBeNull();
   });
 
-  it("pause/play toggle stops and resumes the marquee accessibly", () => {
-    render(<ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={() => {}} />);
-    const toggle = screen.getByRole("button", { name: "暂停滚动" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(toggle);
-    expect(screen.getByTestId("hero-marquee").getAttribute("data-paused")).toBe("true");
-    const resume = screen.getByRole("button", { name: "继续滚动" });
-    expect(resume.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(resume);
-    expect(screen.getByTestId("hero-marquee").getAttribute("data-paused")).toBe("false");
+  it("uses the shared dot-matrix hero without the removed copy or pause control", () => {
+    const { container } = render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
+    expect(container.querySelector("canvas")).toBeInTheDocument();
+    expect(screen.queryByText("光影所至，帧帧原画。")).toBeNull();
+    expect(screen.queryByText("浏览作品集")).toBeNull();
+    expect(screen.queryByText("本地拉取运行")).toBeNull();
+    expect(screen.queryByText("精选作品 · 每次随机")).toBeNull();
+    expect(screen.queryByRole("button", { name: "暂停滚动" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Lumen 原画展厅" })).toHaveClass("sr-only");
   });
 
-  it("hides the pause toggle and keeps plates reachable under prefers-reduced-motion", () => {
+  it("keeps plates reachable under prefers-reduced-motion", () => {
     (globalThis as Record<string, unknown>).__LUMEN_REDUCED_MOTION__ = true;
     notifyMotionPreferenceChange();
-    render(<ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={() => {}} />);
-    expect(screen.queryByRole("button", { name: "暂停滚动" })).toBeNull();
+    render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
     expect(screen.getAllByTestId("hero-plate")).toHaveLength(12);
   });
 
   it("opens the lightbox with the clicked item id", () => {
     const onOpenItem = vi.fn();
-    render(<ShowcaseHero items={pool} onExplore={() => {}} onOpenItem={onOpenItem} />);
+    render(<ShowcaseHero items={pool} onOpenItem={onOpenItem} />);
     const plate = screen.getAllByTestId("hero-plate")[0]!;
     fireEvent.click(plate);
     expect(onOpenItem).toHaveBeenCalledWith(plate.getAttribute("data-item-id"));
   });
 
   it("renders no marquee when the usable pool is empty", () => {
-    render(
-      <ShowcaseHero
-        items={[item("v", { mediaType: "video" })]}
-        onExplore={() => {}}
-        onOpenItem={() => {}}
-      />,
-    );
+    render(<ShowcaseHero items={[item("v", { mediaType: "video" })]} onOpenItem={() => {}} />);
     expect(screen.queryByTestId("hero-marquee")).toBeNull();
   });
 });

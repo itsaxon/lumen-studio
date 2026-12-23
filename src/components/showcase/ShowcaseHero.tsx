@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUpRight, Github, Pause, Play } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { type CSSProperties, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { MagneticButton } from "@/components/motion/MagneticButton";
+import { DotMatrixWordmark } from "@/components/motion/DotMatrixWordmark";
 import { cn, formatShortModelBadge } from "@/lib/utils";
 import { resolveGalleryAssetUrl } from "@/services/api";
 import type { GalleryItem } from "@/types";
@@ -19,7 +19,6 @@ const MARQUEE_SPEED = 40;
 
 interface ShowcaseHeroProps {
   items: GalleryItem[];
-  onExplore: () => void;
   onOpenItem: (id: string) => void;
 }
 
@@ -80,7 +79,7 @@ function HeroPlate({ item, onOpenItem, duplicate = false }: HeroPlateProps) {
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#080808]/88" />
 
       <span className="relative z-10 mt-auto flex w-full items-center justify-between">
-        <span className="font-mono text-[11px] font-medium tracking-[0.08em] text-[#F4F4F5]">
+        <span className="font-mono text-[10px] font-medium tracking-[0.07em] text-[#F4F4F5]">
           {formatShortModelBadge(item.model)}
         </span>
         <ArrowUpRight className="h-4 w-4 text-white/70" />
@@ -89,12 +88,11 @@ function HeroPlate({ item, onOpenItem, duplicate = false }: HeroPlateProps) {
   );
 }
 
-export function ShowcaseHero({ items, onExplore, onOpenItem }: ShowcaseHeroProps) {
+export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
   const reduced = useReducedMotion();
   const containerRef = useRef<HTMLElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const [paused, setPaused] = useState(false);
   const [offscreen, setOffscreen] = useState(false);
   const [durationSec, setDurationSec] = useState(60);
 
@@ -112,9 +110,6 @@ export function ShowcaseHero({ items, onExplore, onOpenItem }: ShowcaseHeroProps
     const pool = items.filter((i) => i.mediaType === "image" && (i.thumbPath || i.filePath));
     return shuffle(pool).slice(0, PLATE_COUNT);
   }, [items]);
-
-  const imageCount = useMemo(() => items.filter((i) => i.mediaType === "image").length, [items]);
-  const videoCount = useMemo(() => items.filter((i) => i.mediaType === "video").length, [items]);
 
   // Measure one track half and derive a constant-speed duration.
   useEffect(() => {
@@ -164,63 +159,13 @@ export function ShowcaseHero({ items, onExplore, onOpenItem }: ShowcaseHeroProps
 
       <motion.div
         style={{ y: yTitle, opacity: opacityHero }}
-        className="mx-auto flex w-full max-w-5xl flex-col items-center px-6 pt-4 text-center"
+        className="mx-auto w-full max-w-[1680px] px-3 pt-4 sm:px-6"
       >
-        <motion.div
-          initial={reduced ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="frost-pill mb-5 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs tracking-[0.04em] text-foreground"
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-[#DADADB] shadow-[0_0_8px_rgba(218,218,219,0.8)]" />
-          <span>
-            LUMEN · {imageCount} 件无损原图
-            {videoCount > 0 ? ` 与 ${videoCount} 段影像` : ""}
-          </span>
-        </motion.div>
-
-        <motion.h1
-          initial={reduced ? false : { opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="font-display text-4xl font-semibold tracking-tight text-foreground sm:text-6xl md:text-[64px] md:leading-[1.12]"
-        >
-          光影所至，帧帧原画。
-        </motion.h1>
-
-        <motion.p
-          initial={reduced ? false : { opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground"
-        >
-          多模型本地创作直出，保留无损原始画质、完整提示词与生成参数，点击即可沉浸检视。
-        </motion.p>
-
-        <motion.div
-          initial={reduced ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-7 flex flex-wrap items-center justify-center gap-3"
-        >
-          <MagneticButton
-            onClick={onExplore}
-            className="h-[42px] rounded-full bg-[#DADADB] px-6 text-sm font-semibold text-[#080808] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] transition-all hover:bg-[#F2F2F3]"
-          >
-            <ArrowDown className="h-4 w-4" />
-            <span>浏览作品集</span>
-          </MagneticButton>
-
-          <a
-            href="https://github.com/itsaxon/lumen-studio"
-            target="_blank"
-            rel="noreferrer"
-            className="frost-pill inline-flex h-[42px] items-center gap-2 rounded-full px-5.5 text-sm font-medium text-foreground"
-          >
-            <Github className="h-4 w-4" />
-            <span>本地拉取运行</span>
-          </a>
-        </motion.div>
+        <h1 className="sr-only">Lumen 原画展厅</h1>
+        <DotMatrixWordmark
+          text="LUMEN"
+          className="pointer-events-none w-full select-none text-foreground opacity-[0.3]"
+        />
       </motion.div>
 
       {/* Rightward auto-scrolling filmstrip: duplicated track for a seamless
@@ -233,29 +178,11 @@ export function ShowcaseHero({ items, onExplore, onOpenItem }: ShowcaseHeroProps
           transition={{ duration: 0.7, delay: 0.2 }}
           className="mt-12 w-full pb-10"
         >
-          <div className="mx-auto mb-4 flex w-full max-w-[1440px] items-center justify-between px-6">
-            <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
-              精选作品 · 每次随机
-            </span>
-            {!reduced && (
-              <button
-                type="button"
-                onClick={() => setPaused((p) => !p)}
-                aria-pressed={paused}
-                className="frost-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/85"
-              >
-                {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                <span>{paused ? "继续滚动" : "暂停滚动"}</span>
-              </button>
-            )}
-          </div>
-
           <section
             ref={viewportRef}
             aria-roledescription="carousel"
             aria-label="精选作品横向滚动展示"
             data-testid="hero-marquee"
-            data-paused={paused}
             data-offscreen={offscreen}
             className="lumen-marquee relative w-full overflow-hidden"
           >

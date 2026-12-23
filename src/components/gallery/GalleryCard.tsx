@@ -227,7 +227,7 @@ function GalleryCardImpl({
 
           {/* Bottom Scrim + Model Capsule: hover on desktop, subtle always-on on touch */}
           <div className="hover-reveal pointer-events-none absolute inset-x-0 bottom-0 flex items-end bg-gradient-to-t from-[#080808]/88 via-[#080808]/32 to-transparent p-3.5 pt-16">
-            <span className="inline-flex items-center rounded-full border border-[#DADADB]/34 bg-[#DADADB]/20 px-3 py-1 font-mono text-[11px] font-medium tracking-[0.08em] text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
+            <span className="inline-flex items-center rounded-full border border-[#DADADB]/34 bg-[#DADADB]/20 px-2.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.07em] text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
               {uppercaseModel}
             </span>
           </div>

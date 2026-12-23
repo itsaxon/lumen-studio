@@ -80,12 +80,15 @@ export function TopBar({
       ).length,
   );
 
-  const navItems: Array<{ id: NavView; label: string }> = [
+  const allNavItems: Array<{ id: NavView; label: string }> = [
     { id: "all", label: "全部" },
     { id: "images", label: "图片" },
     { id: "videos", label: "视频" },
     { id: "favorites", label: "收藏" },
   ];
+  const navItems = IS_SHOWCASE_MODE
+    ? allNavItems.filter((item) => item.id !== "favorites")
+    : allNavItems;
 
   const hasFilters = filterProvider !== "all" || filterModel !== "all" || filterDate !== "all";
 
@@ -222,8 +225,8 @@ export function TopBar({
             </fieldset>
           )}
 
-          {/* Filters Popover — both modes */}
-          {hasItems && (
+          {/* Filters Popover — studio only */}
+          {hasItems && !IS_SHOWCASE_MODE && (
             <Popover>
               <PopoverTrigger asChild>
                 <button
@@ -397,10 +400,10 @@ export function TopBar({
               target="_blank"
               rel="noreferrer"
               aria-label="GitHub 仓库"
-              className="frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground sm:px-3.5"
+              title="GitHub 仓库"
+              className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90"
             >
               <Github className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">GitHub</span>
             </a>
           )}
 
