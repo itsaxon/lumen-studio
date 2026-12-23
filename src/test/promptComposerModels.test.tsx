@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PromptComposer } from "@/components/composer/PromptComposer";
 import { BUILTIN_MODELS, PROVIDER_META } from "@/config/models";
 import { formatModelDisplayName } from "@/lib/utils";
@@ -365,5 +365,44 @@ describe("OpenAI image parameter panel", () => {
     expect(within(dialog).getByText("生成参数")).toBeInTheDocument();
     expect(within(dialog).getByText("分辨率")).toBeInTheDocument();
     expect(within(dialog).getByRole("option", { name: "2K (默认)" })).toBeInTheDocument();
+  });
+});
+
+describe("PromptComposer prompt input height", () => {
+  it("returns the prompt input to its initial height after submitting", async () => {
+    useStudioStore.setState({
+      mode: "text-to-image",
+      provider: "openai",
+      modelId: "gpt-image-2.6-sunburst",
+      prompt: "",
+      negativePrompt: "",
+      params: {},
+      references: [],
+      batchCount: 1,
+      compareMode: false,
+      compareModelKeys: [],
+    });
+
+    const onSubmit = vi.fn(async () => {});
+    render(
+      <PromptComposer
+        models={BUILTIN_MODELS}
+        providers={[providerStatus("openai", true)]}
+        onSubmitTasks={onSubmit}
+      />,
+    );
+
+    const textarea = screen.getByPlaceholderText("描述你想生成的画面...");
+    Object.defineProperty(textarea, "scrollHeight", { configurable: true, value: 420 });
+    fireEvent.change(textarea, { target: { value: "A detailed prompt" } });
+    await waitFor(() => expect(textarea.style.height).toBe("288px"));
+
+    fireEvent.click(screen.getByRole("button", { name: "立即生成" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(textarea.style.height).toBe(""));
+    expect(useStudioStore.getState().prompt).toBe("A detailed prompt");
+
+    fireEvent.change(textarea, { target: { value: "A detailed prompt!" } });
+    await waitFor(() => expect(textarea.style.height).toBe("288px"));
   });
 });

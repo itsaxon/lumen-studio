@@ -317,6 +317,11 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
       }
 
       await onSubmitTasks(tasks);
+      const promptInput = promptRef.current;
+      if (promptInput) {
+        promptInput.style.height = "";
+        promptInput.scrollTop = 0;
+      }
     } finally {
       setSubmitting(false);
     }

@@ -119,6 +119,14 @@ export const GalleryGrid = memo(function GalleryGrid({
   const showEmptyWordmark =
     activeView !== "showcase" && (isLibraryEmpty || hasActiveFilters);
   const isShowcaseTitleOnly = IS_SHOWCASE_MODE && !hasActiveFilters;
+  // Keep the dot-matrix backdrop for the sparse first-run gallery, where the
+  // first row is not filled yet, so the canvas does not fall back to black.
+  const showSparseWordmark =
+    !IS_SHOWCASE_MODE &&
+    !showActiveCards &&
+    !hasActiveFilters &&
+    items.length > 0 &&
+    items.length <= columnCount;
 
   return (
     <section
@@ -371,22 +379,35 @@ export const GalleryGrid = memo(function GalleryGrid({
           });
 
           return (
-            <div
-              className={cn(
-                "grid items-start",
-                gridDensity === "s"
-                  ? "gap-2.5"
-                  : gridDensity === "m"
-                    ? "gap-3 sm:gap-3.5"
-                    : "gap-3 sm:gap-4",
-              )}
-              style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
-            >
-              {columns.map((col, colIdx) => (
-                <div key={colIdx} className="min-w-0">
-                  {col}
+            <div className="relative">
+              {showSparseWordmark && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 select-none"
+                >
+                  <DotMatrixWordmark
+                    text="LUMEN"
+                    className="w-full text-foreground opacity-[0.16]"
+                  />
                 </div>
-              ))}
+              )}
+              <div
+                className={cn(
+                  "relative grid items-start",
+                  gridDensity === "s"
+                    ? "gap-2.5"
+                    : gridDensity === "m"
+                      ? "gap-3 sm:gap-3.5"
+                      : "gap-3 sm:gap-4",
+                )}
+                style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
+              >
+                {columns.map((col, colIdx) => (
+                  <div key={colIdx} className="min-w-0">
+                    {col}
+                  </div>
+                ))}
+              </div>
             </div>
           );
         })()
