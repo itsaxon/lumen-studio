@@ -1,0 +1,28 @@
+{
+  "id": "rm-06-1",
+  "mediaType": "image",
+  "mode": "text-to-image",
+  "provider": "bailian",
+  "model": "qwen-image-2.1",
+  "modelName": "Qwen Image 2.1",
+  "prompt": "A full-body fashion editorial portrait of a 26-year-old East Asian woman with a razor-sharp nine-head proportion, a long slender neck and endlessly elongated legs, standing on the rain-slicked rooftop terrace of a skyscraper at blue hour. She has a narrow heart-shaped face, a defined jawline, a straight nose, matte deep-berry lips, monolid eyes with smoked-out shadow and a thin sharp liner, and pale porcelain skin that reads almost blue-white in the dusk ambient and turns luminous wherever the flash hits. Her hair is long, dark auburn-black, parted slightly off-center, blown sideways across her face by the wind in heavy glossy waves, one section caught against her lips. Wearing a black satin corset-style bustier top with visible boning and a square neckline, a high-waisted charcoal stretch-wool bodycon midi skirt that grips the hips and thighs and falls just below the knee with a high front slit, and knee-high black leather boots with stiletto heels. A chunky silver ear cuff, three fine layered silver chains at the collarbone, a wide silver cuff bracelet, short glossy black nails. Pose: she stands with one hip cocked hard against a wet steel-and-glass railing, one elbow hooked over the top rail, the other arm hanging loose with her fingers just brushing the skirt slit, weight on the straight back leg, the front leg bent with the pointed toe of the boot braced flat against the lower railing bar, pelvis pushed forward and rotated, waist cinched, shoulders tilted the opposite way so the torso reads as one long diagonal. Head tilted toward her raised shoulder, chin down, eyes locked dead-on into the lens, lips slightly parted, expression flat and unreadable, not angry, not inviting, entirely in control. Setting: an empty rooftop terrace thirty floors up, wet concrete underfoot with puddles mirroring the flash, a low steel railing beaded with rain, the city behind her dissolving into deep blue haze with scattered warm window lights and soft out-of-focus traffic trails, a heavy overcast sky in the last ten minutes of dusk. Shot at 35mm from slightly below hip height, hard direct on-camera flash freezing her against the blue ambient light, the flash laying a crisp bright falloff across her face and chest and throwing a hard shadow behind her onto the wet floor, background sinking into cool darkness, rain droplets and silver hardware spiking with specular highlights. Color palette steel blue, charcoal, black and wet concrete grey, with small warm amber city lights as the only warm accent, low saturation, high micro-contrast, clean luminous skin against a cold environment. Accessories deliberately quiet so the eye stays on the hip line, the diagonal torso and the gleaming boot. Highly detailed textures: boned satin, fine stretch wool, wet leather, rain-beaded steel, glassy puddles, wind-torn hair strands. Overall mood: cold urban glamour, cinematic unease, a woman entirely unbothered by the weather or the height, quiet menace dressed as elegance. 9:16 vertical composition, full body in frame with sky headroom and wet floor at the bottom, sharp focus on the eyes, the hip-to-shoulder diagonal and the boot braced on the railing.",
+  "params": {
+    "Model": "Qwen Image 2.1"
+  },
+  "createdAt": "2026-12-04T10:06:30.000Z",
+  "filePath": "public/2026-12/rm-06-1.jpg",
+  "thumbPath": "public/2026-12/rm-06-1.thumb.webp",
+  "fileSize": 368727,
+  "width": 1152,
+  "height": 2048,
+  "favorite": false,
+  "isPrivate": false,
+  "trashed": false,
+  "albums": [
+    "REAL MEDIA"
+  ],
+  "tags": [
+    "Portrait"
+  ],
+  "batchId": "rm-work-6"
+}
