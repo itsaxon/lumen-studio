@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   Film,
+  Globe,
   Heart,
   ImageOff,
   RotateCcw,
@@ -35,10 +36,12 @@ interface DetailModalProps {
   totalCount: number;
   hasPrev: boolean;
   hasNext: boolean;
+  authorMode?: boolean;
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
   onToggleFavorite: (item: GalleryItem) => void;
+  onToggleShowcase?: (item: GalleryItem) => void;
   onRemix: (item: GalleryItem) => void;
   onAnimateAsFirstFrame: (item: GalleryItem) => void;
   onTrash: (item: GalleryItem) => void;
@@ -75,10 +78,12 @@ export function DetailModal({
   totalCount,
   hasPrev,
   hasNext,
+  authorMode = false,
   onClose,
   onPrev,
   onNext,
   onToggleFavorite,
+  onToggleShowcase,
   onRemix,
   onAnimateAsFirstFrame,
   onTrash,
@@ -310,17 +315,38 @@ export function DetailModal({
                         {currentIndex + 1} / {totalCount}
                       </span>
                       {!IS_SHOWCASE_MODE && !item.trashed && (
-                        <button
-                          type="button"
-                          aria-label={item.favorite ? "取消收藏" : "收藏"}
-                          onClick={() => onToggleFavorite(item)}
-                          className={cn(
-                            "frost-pill flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full cursor-pointer",
-                            item.favorite && "border-[#47C86D]/60 text-[#47C86D]",
+                        <>
+                          {authorMode && onToggleShowcase && (
+                            <button
+                              type="button"
+                              aria-label={item.isPrivate ? "入选展厅" : "移出展厅"}
+                              title={
+                                item.isPrivate
+                                  ? "入选展厅（公开到 Pages）"
+                                  : "已入选展厅，点击移出"
+                              }
+                              onClick={() => onToggleShowcase(item)}
+                              className={cn(
+                                "frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium cursor-pointer",
+                                !item.isPrivate && "border-[#47C86D]/60 text-[#47C86D]",
+                              )}
+                            >
+                              <Globe className="h-3.5 w-3.5" />
+                              <span>{item.isPrivate ? "入选展厅" : "展厅中"}</span>
+                            </button>
                           )}
-                        >
-                          <Heart className={cn("h-4 w-4", item.favorite && "fill-current")} />
-                        </button>
+                          <button
+                            type="button"
+                            aria-label={item.favorite ? "取消收藏" : "收藏"}
+                            onClick={() => onToggleFavorite(item)}
+                            className={cn(
+                              "frost-pill flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full cursor-pointer",
+                              item.favorite && "border-[#47C86D]/60 text-[#47C86D]",
+                            )}
+                          >
+                            <Heart className={cn("h-4 w-4", item.favorite && "fill-current")} />
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>

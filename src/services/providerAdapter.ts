@@ -266,7 +266,71 @@ export async function buildProviderRequest(
 
   // 3 & 4. Alibaba Bailian (Pay-as-you-go & TokenPlan share DashScope Native API)
   if (modelConfig.mediaType === "image") {
+    const isKling = task.model.startsWith("kling/");
     const content: Array<Record<string, unknown>> = [];
+
+    if (isKling) {
+      // Kling requires exactly one text entry, followed by optional reference image URLs.
+      // kling-v3-image-generation only supports a single reference image.
+      content.push({ text: task.prompt.trim() });
+      if (task.mode === "image-to-image" && resolvedRefs.length > 0) {
+        const limit =
+          task.model === "kling/kling-v3-image-generation"
+            ? 1
+            : modelConfig.maxReferenceImages || 10;
+        for (const ref of resolvedRefs.slice(0, limit)) {
+          content.push({ image: ref.url });
+        }
+      }
+
+      const parameters: Record<string, unknown> = {
+        ...params,
+        watermark: params.watermark ?? false,
+      };
+      delete parameters.size;
+      delete parameters.seed;
+      delete parameters.negative_prompt;
+
+      const supportsSeries =
+        task.model === "kling/kling-v4-image-generation" ||
+        task.model === "kling/kling-v3-omni-image-generation";
+
+      if (supportsSeries && parameters.result_type === "series") {
+        delete parameters.n;
+        const rawAmount = parameters.series_amount;
+        if (task.model === "kling/kling-v4-image-generation" && rawAmount === "auto") {
+          parameters.series_amount = "auto";
+        } else {
+          const parsed = Number(rawAmount);
+          const maxSeries = task.model === "kling/kling-v4-image-generation" ? 10 : 9;
+          parameters.series_amount = Number.isFinite(parsed)
+            ? Math.min(maxSeries, Math.max(2, Math.round(parsed)))
+            : 4;
+        }
+      } else {
+        delete parameters.series_amount;
+        if (supportsSeries) {
+          parameters.result_type = "single";
+        } else {
+          delete parameters.result_type;
+        }
+        const nVal = Number(params.n);
+        parameters.n = Number.isFinite(nVal) && nVal >= 1 ? Math.min(9, Math.round(nVal)) : 1;
+      }
+
+      return {
+        endpoint: modelConfig.endpoint || "/api/v1/services/aigc/image-generation/generation",
+        headers: modelConfig.async ? { "X-DashScope-Async": "enable" } : undefined,
+        body: {
+          model: task.model,
+          input: {
+            messages: [{ role: "user", content }],
+          },
+          parameters,
+        },
+      };
+    }
+
     if (task.mode === "image-to-image" && resolvedRefs.length > 0) {
       for (const ref of resolvedRefs) {
         content.push({ image: ref.url });
@@ -304,6 +368,7 @@ export async function buildProviderRequest(
 
     return {
       endpoint: modelConfig.endpoint || "/api/v1/services/aigc/multimodal-generation/generation",
+      headers: modelConfig.async ? { "X-DashScope-Async": "enable" } : undefined,
       body: {
         model: task.model,
         input: {
@@ -579,7 +644,11 @@ export async function pollAsyncTask(
       const msg = c.message as Record<string, unknown> | undefined;
       const parts = (msg?.content as Array<Record<string, unknown>>) || [];
       for (const p of parts) {
-        if (typeof p.image === "string") outputs.push({ sourceUrl: p.image });
+        if (typeof p.image === "string" && p.image) {
+          outputs.push({ sourceUrl: p.image });
+        } else if (typeof p.watermark_image === "string" && p.watermark_image) {
+          outputs.push({ sourceUrl: p.watermark_image });
+        }
       }
     }
     if (outputs.length === 0) {

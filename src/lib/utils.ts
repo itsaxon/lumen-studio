@@ -82,6 +82,16 @@ export function formatModelDisplayName(modelId: string): string {
     return `SEEDANCE ${cleaned}`.toUpperCase();
   }
 
+  if (id === "kling/kling-v4-image-generation") return "KLING V4 IMAGE";
+  if (id === "kling/kling-v3-omni-image-generation") return "KLING V3 OMNI IMAGE";
+  if (id === "kling/kling-v3-image-generation") return "KLING V3 IMAGE";
+  if (id.startsWith("kling/")) {
+    return id
+      .replace(/^kling\//, "")
+      .replace(/-image-generation$/, " image")
+      .replace(/[-_]+/g, " ")
+      .toUpperCase();
+  }
   if (id.startsWith("wan2.7-image-pro")) return "WAN 2.7 PRO";
   if (id.startsWith("wan2.7-image")) return "WAN 2.7";
   if (id.startsWith("wan2.7-i2v")) return "WAN 2.7 I2V";

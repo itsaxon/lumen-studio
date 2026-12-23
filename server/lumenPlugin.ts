@@ -215,6 +215,11 @@ async function serveGalleryFile(
     baseDir = path.join(root, "public");
     rest = decoded.slice("public/".length);
     allowedExt = GALLERY_MEDIA_EXT;
+  } else if (!showcaseMode && decoded.startsWith("private/")) {
+    // Studio mode renders local private items (never exposed in showcase/Pages).
+    baseDir = path.join(root, "private");
+    rest = decoded.slice("private/".length);
+    allowedExt = GALLERY_MEDIA_EXT;
   } else if (!showcaseMode && decoded.startsWith(".trash/")) {
     // Studio trash view renders trashed items; never exposed in showcase mode.
     baseDir = path.join(root, ".trash");
@@ -312,6 +317,7 @@ async function copyDirRecursive(src: string, dest: string): Promise<void> {
 export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin {
   let projectRoot = process.cwd();
   let outDir = "dist";
+  let basePrefix = "";
   const showcaseMode = Boolean(options?.showcaseMode);
 
   return {
@@ -319,6 +325,7 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
     configResolved(config) {
       projectRoot = config.root;
       outDir = config.build.outDir || "dist";
+      basePrefix = (config.base || "/").replace(/\/+$/, "");
     },
     configureServer(server) {
       void ensureGalleryDirs(projectRoot);
@@ -329,15 +336,20 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
         const pathname = urlObj.pathname;
         const method = (req.method || "GET").toUpperCase();
 
-        // 1. Static gallery assets (public media only, byte-range for video)
-        if (pathname.startsWith("/gallery/")) {
-          await serveGalleryFile(
-            req,
-            res,
-            pathname.slice("/gallery/".length),
-            projectRoot,
-            showcaseMode || process.env.VITE_SHOWCASE_MODE === "true",
-          );
+        // 1. Static gallery assets & live showcase manifest (handles Vite `base` prefix)
+        const isShowcase = showcaseMode || process.env.VITE_SHOWCASE_MODE === "true";
+        const galleryRel = pathname.startsWith("/gallery/")
+          ? pathname.slice("/gallery/".length)
+          : basePrefix && pathname.startsWith(`${basePrefix}/gallery/`)
+            ? pathname.slice(`${basePrefix}/gallery/`.length)
+            : null;
+        if (galleryRel !== null) {
+          if (isShowcase && galleryRel === "manifest.json" && method === "GET") {
+            const manifest = await buildPublicManifest(projectRoot);
+            sendJson(res, 200, manifest);
+            return;
+          }
+          await serveGalleryFile(req, res, galleryRel, projectRoot, isShowcase);
           return;
         }
 
@@ -359,10 +371,10 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
         }
 
         try {
-          // 2. Provider config status (never returns API keys!)
+          // 2. Provider config status & studio flags (never returns API keys!)
           if (pathname === "/api/providers" && method === "GET") {
-            const { statuses } = resolveProvidersFromEnv(projectRoot);
-            sendJson(res, 200, { providers: statuses });
+            const { statuses, authorMode } = resolveProvidersFromEnv(projectRoot);
+            sendJson(res, 200, { providers: statuses, authorMode });
             return;
           }
 
@@ -731,7 +743,13 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
             return;
           }
           const message = err instanceof Error ? err.message : String(err);
-          sendJson(res, 500, { error: message });
+          const cause =
+            err instanceof Error && err.cause instanceof Error
+              ? err.cause.message
+              : err instanceof Error && err.cause && typeof err.cause === "object" && "code" in err.cause
+                ? String((err.cause as { code?: unknown }).code)
+                : "";
+          sendJson(res, 500, { error: cause ? `${message} (${cause})` : message });
         }
       });
     },

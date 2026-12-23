@@ -17,7 +17,7 @@ import {
   exportGalleryZip,
   fetchCustomModels,
   fetchGallery,
-  fetchProviders,
+  fetchStudioProviders,
   IS_SHOWCASE_MODE,
   importGalleryZip,
   rescanGallery,
@@ -98,10 +98,13 @@ export function App() {
 
   const providersQuery = useQuery({
     queryKey: ["providers"],
-    queryFn: fetchProviders,
+    queryFn: fetchStudioProviders,
     enabled: !IS_SHOWCASE_MODE,
     refetchOnWindowFocus: true,
   });
+
+  const providers = providersQuery.data?.providers ?? [];
+  const authorMode = !IS_SHOWCASE_MODE && Boolean(providersQuery.data?.authorMode);
 
   const customModelsQuery = useQuery({
     queryKey: ["custom-models"],
@@ -141,6 +144,7 @@ export function App() {
         if (activeView === "images" && item.mediaType !== "image") return false;
         if (activeView === "videos" && item.mediaType !== "video") return false;
         if (activeView === "favorites" && !item.favorite) return false;
+        if (activeView === "showcase" && item.isPrivate) return false;
       }
 
       if (filterProvider !== "all" && item.provider !== filterProvider) return false;
@@ -169,10 +173,11 @@ export function App() {
       return true;
     });
 
-    if (sortOrder === "oldest") {
-      return [...list].reverse();
-    }
-    return list;
+    return [...list].sort((a, b) => {
+      const ta = new Date(a.createdAt).getTime() || 0;
+      const tb = new Date(b.createdAt).getTime() || 0;
+      return sortOrder === "oldest" ? ta - tb : tb - ta;
+    });
   }, [allItems, activeView, filterProvider, filterModel, filterDate, searchQuery, sortOrder]);
 
   // Selection stays consistent with filters/deletes: resolve against the
@@ -223,6 +228,21 @@ export function App() {
         await updateGalleryItem(latest.id, { favorite: !latest.favorite });
         await invalidateGallery();
       }, "收藏操作失败");
+    },
+    [allItems, invalidateGallery, runGuarded],
+  );
+
+  const handleToggleShowcase = useCallback(
+    (item: GalleryItem) => {
+      void runGuarded(async () => {
+        const latest = allItems.find((i) => i.id === item.id) ?? item;
+        const nextPrivate = !latest.isPrivate;
+        await updateGalleryItem(latest.id, { isPrivate: nextPrivate });
+        await invalidateGallery();
+        toast.success(
+          nextPrivate ? "已移出展厅（移回 gallery/private）" : "已入选展厅（移入 gallery/public）",
+        );
+      }, "更新展厅状态失败");
     },
     [allItems, invalidateGallery, runGuarded],
   );
@@ -309,8 +329,8 @@ export function App() {
 
   const handleAnimateAsFirstFrame = useCallback(
     (item: GalleryItem) => {
-      const providers = providersQuery.data ?? [];
-      const configuredSet = new Set(providers.filter((p) => p.configured).map((p) => p.id));
+      const providerList = providersQuery.data?.providers ?? [];
+      const configuredSet = new Set(providerList.filter((p) => p.configured).map((p) => p.id));
       const i2vModels = models.filter((m) => m.modes.includes("image-to-video"));
       const preferred = i2vModels.find((m) => configuredSet.has(m.provider)) || i2vModels[0];
 
@@ -432,6 +452,7 @@ export function App() {
             <TopBar
               modelOptions={modelOptions}
               totalFiltered={filteredItems.length}
+              authorMode={authorMode}
               onExportSelected={handleExportSelected}
             />
 
@@ -451,9 +472,11 @@ export function App() {
                 modelOptions={modelOptions}
                 isLoading={galleryQuery.isLoading}
                 error={galleryError}
+                authorMode={authorMode}
                 onRetry={() => void galleryQuery.refetch()}
                 onOpenItem={handleOpenItem}
                 onToggleFavorite={handleToggleFavorite}
+                onToggleShowcase={authorMode ? handleToggleShowcase : undefined}
                 onRestore={handleRestore}
                 onDeleteForever={handleDeleteForever}
                 onEmptyTrash={handleEmptyTrash}
@@ -464,7 +487,8 @@ export function App() {
               <Suspense fallback={null}>
                 <StudioLayer
                   models={models}
-                  providers={providersQuery.data ?? []}
+                  providers={providers}
+                  authorMode={authorMode}
                   stats={galleryQuery.data?.stats}
                   customModels={customModelsQuery.data ?? []}
                   onSaveCustomModels={handleSaveCustomModels}
@@ -482,10 +506,12 @@ export function App() {
               totalCount={detail.totalCount}
               hasPrev={detail.index > 0}
               hasNext={detail.index >= 0 && detail.index < detail.navList.length - 1}
+              authorMode={authorMode}
               onClose={handleCloseDetail}
               onPrev={handlePrev}
               onNext={handleNext}
               onToggleFavorite={handleToggleFavorite}
+              onToggleShowcase={authorMode ? handleToggleShowcase : undefined}
               onRemix={handleRemix}
               onAnimateAsFirstFrame={handleAnimateAsFirstFrame}
               onTrash={handleTrash}

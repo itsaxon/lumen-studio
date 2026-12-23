@@ -31,6 +31,7 @@ import type {
 interface PromptComposerProps {
   models: ModelConfig[];
   providers: ProviderStatus[];
+  authorMode?: boolean;
   onSubmitTasks: (tasks: GenerationTask[]) => Promise<void>;
 }
 
@@ -50,7 +51,12 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-export function PromptComposer({ models, providers, onSubmitTasks }: PromptComposerProps) {
+export function PromptComposer({
+  models,
+  providers,
+  authorMode = false,
+  onSubmitTasks,
+}: PromptComposerProps) {
   const {
     mode,
     setMode,
@@ -161,6 +167,17 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
       const dur = Number(merged.duration) > 0 ? `${merged.duration}S` : "AUTO";
       return `${res} · ${dur}`;
     }
+    if (!merged.size && merged.resolution) {
+      const res = String(merged.resolution).toUpperCase();
+      const ratio = merged.aspect_ratio ? ` · ${String(merged.aspect_ratio).toUpperCase()}` : "";
+      const qty =
+        merged.result_type === "series"
+          ? ` · 组图${merged.series_amount === "auto" ? "AUTO" : `${merged.series_amount || 4}×`}`
+          : selectedModel.supportsBatchCount && batchCount > 1
+            ? ` · ${batchCount}×`
+            : "";
+      return `${res}${ratio}${qty}`;
+    }
     const size = String(merged.size || "2K")
       .replace("*", "×")
       .toUpperCase();
@@ -258,7 +275,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
             negativePrompt: negativePrompt.trim() || undefined,
             params: mergedParams,
             references: needsReferences ? references : undefined,
-            isPrivate: false,
+            isPrivate: authorMode,
             status: "queued",
             progress: 4,
             createdAt: now,
@@ -279,7 +296,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
             negativePrompt: negativePrompt.trim() || undefined,
             params: { ...getDefaultParams(selectedModel), ...params, n: count },
             references: needsReferences ? references : undefined,
-            isPrivate: false,
+            isPrivate: authorMode,
             status: "queued",
             progress: 4,
             createdAt: now,

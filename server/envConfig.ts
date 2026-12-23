@@ -34,13 +34,43 @@ function safeBaseUrl(raw: string | undefined, fallback: string, envName: string)
   }
 }
 
+/**
+ * Normalize DASHSCOPE_WORKSPACE_ID whether the user pasted:
+ * - pure workspace id: `ws-xxxx`
+ * - full workspace host: `ws-xxxx.cn-beijing.maas.aliyuncs.com`
+ * - full URL: `https://ws-xxxx.cn-beijing.maas.aliyuncs.com[/...]`
+ */
+export function resolveDashscopeWorkspaceUrl(
+  rawWorkspace: string,
+  region: string,
+): { baseUrl: string; displayHost: string } | null {
+  const cleaned = rawWorkspace.trim().replace(/\/+$/, "");
+  if (!cleaned) return null;
+  if (/^https?:\/\//i.test(cleaned)) {
+    try {
+      const u = new URL(cleaned);
+      return { baseUrl: u.origin, displayHost: u.host };
+    } catch {
+      return null;
+    }
+  }
+  if (cleaned.includes(".")) {
+    const host = cleaned.split("/")[0] || cleaned;
+    return { baseUrl: `https://${host}`, displayHost: host };
+  }
+  const host = `${cleaned}.${region}.maas.aliyuncs.com`;
+  return { baseUrl: `https://${host}`, displayHost: host };
+}
+
 export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
   configs: Record<ProviderId, ResolvedProviderConfig>;
   statuses: ProviderStatus[];
+  authorMode: boolean;
 } {
   // Load ALL env vars (empty prefix) from .env, .env.local, etc. (server-side only!)
   // Real process.env wins over dotenv files so CI/shell overrides are respected.
   const env = { ...loadEnv("development", projectRoot, ""), ...process.env };
+  const authorMode = (env.LUMEN_AUTHOR_MODE || "").trim().toLowerCase() === "true";
 
   const openaiKey = (env.OPENAI_API_KEY || "").trim();
   const openaiBase = safeBaseUrl(
@@ -60,11 +90,9 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
   const dashWorkspace = (env.DASHSCOPE_WORKSPACE_ID || "").trim();
   const dashRegion = (env.DASHSCOPE_REGION || "cn-beijing").trim();
   const dashBaseOverride = (env.DASHSCOPE_BASE_URL || "").trim();
+  const resolvedWorkspace = resolveDashscopeWorkspaceUrl(dashWorkspace, dashRegion);
   const dashBase = safeBaseUrl(
-    dashBaseOverride ||
-      (dashWorkspace
-        ? `https://${dashWorkspace}.${dashRegion}.maas.aliyuncs.com`
-        : "https://dashscope.aliyuncs.com"),
+    dashBaseOverride || resolvedWorkspace?.baseUrl || "https://dashscope.aliyuncs.com",
     "https://dashscope.aliyuncs.com",
     "DASHSCOPE_BASE_URL",
   );
@@ -137,12 +165,12 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
       baseUrl: dashBase,
       supportsImage: true,
       supportsVideo: true,
-      note: dashWorkspace
-        ? `已绑定业务空间专属域名 (${dashWorkspace}.${dashRegion})，支持 HappyWan 全系列`
-        : "未填 DASHSCOPE_WORKSPACE_ID，当前走共享域名（调用 HappyWan 需填写业务空间 ID）",
-      noteEn: dashWorkspace
-        ? `Bound to workspace endpoint (${dashWorkspace}.${dashRegion}), HappyWan enabled`
-        : "Using shared DashScope domain (set DASHSCOPE_WORKSPACE_ID to enable HappyWan)",
+      note: resolvedWorkspace
+        ? `已绑定业务空间专属域名 (${resolvedWorkspace.displayHost})，支持可灵图像与 HappyWan 全系列`
+        : "未填 DASHSCOPE_WORKSPACE_ID，当前走共享域名（调用可灵图像 / HappyWan 需填写业务空间 ID）",
+      noteEn: resolvedWorkspace
+        ? `Bound to workspace endpoint (${resolvedWorkspace.displayHost}), Kling & HappyWan enabled`
+        : "Using shared DashScope domain (set DASHSCOPE_WORKSPACE_ID to enable Kling & HappyWan)",
     },
     {
       id: "bailian-tokenplan",
@@ -159,5 +187,5 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
     },
   ];
 
-  return { configs, statuses };
+  return { configs, statuses, authorMode };
 }

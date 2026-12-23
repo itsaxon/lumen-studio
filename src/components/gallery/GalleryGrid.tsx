@@ -1,12 +1,12 @@
 import { AlertTriangle, ArrowUpRight, RefreshCw, SearchX, Sparkles, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
-import { memo, useMemo } from "react";
+import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { GalleryCard } from "@/components/gallery/GalleryCard";
 import { Button } from "@/components/ui/button";
 import { cn, formatModelDisplayName } from "@/lib/utils";
 import { IS_SHOWCASE_MODE } from "@/services/api";
 import { useTaskStore } from "@/store/useTaskStore";
-import { useStudioStore } from "@/store/useStudioStore";
+import { type GridDensity, useStudioStore } from "@/store/useStudioStore";
 import type { GalleryItem } from "@/types";
 
 interface GalleryGridProps {
@@ -14,12 +14,47 @@ interface GalleryGridProps {
   modelOptions: string[];
   isLoading: boolean;
   error?: string | null;
+  authorMode?: boolean;
   onRetry?: () => void;
   onOpenItem: (id: string) => void;
   onToggleFavorite: (item: GalleryItem) => void;
+  onToggleShowcase?: (item: GalleryItem) => void;
   onRestore: (item: GalleryItem) => void;
   onDeleteForever: (item: GalleryItem) => void;
   onEmptyTrash: () => void;
+}
+
+function getColumnCount(width: number, density: GridDensity): number {
+  if (density === "s") {
+    if (width >= 1536) return 7;
+    if (width >= 1280) return 6;
+    if (width >= 1024) return 5;
+    if (width >= 640) return 3;
+    return 2;
+  }
+  if (density === "m") {
+    if (width >= 1280) return 5;
+    if (width >= 1024) return 4;
+    if (width >= 640) return 3;
+    return 2;
+  }
+  // "l": large immersive cards
+  if (width >= 1280) return 4;
+  if (width >= 1024) return 3;
+  if (width >= 640) return 2;
+  return 1;
+}
+
+function useColumnCount(density: GridDensity): number {
+  const [width, setWidth] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1440,
+  );
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return getColumnCount(width, density);
 }
 
 export const GalleryGrid = memo(function GalleryGrid({
@@ -27,9 +62,11 @@ export const GalleryGrid = memo(function GalleryGrid({
   modelOptions,
   isLoading,
   error,
+  authorMode = false,
   onRetry,
   onOpenItem,
   onToggleFavorite,
+  onToggleShowcase,
   onRestore,
   onDeleteForever,
   onEmptyTrash,
@@ -44,6 +81,7 @@ export const GalleryGrid = memo(function GalleryGrid({
   const setFilterProvider = useStudioStore((s) => s.setFilterProvider);
   const setFilterDate = useStudioStore((s) => s.setFilterDate);
   const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
+  const gridDensity = useStudioStore((s) => s.gridDensity);
   const tasks = useTaskStore((s) => s.tasks);
   const activeTasks = useMemo(
     () =>
@@ -69,6 +107,9 @@ export const GalleryGrid = memo(function GalleryGrid({
     setFilterModel("all");
     setFilterDate("all");
   };
+
+  const columnCount = useColumnCount(gridDensity);
+  const isCompact = gridDensity === "s";
 
   const showActiveCards =
     !IS_SHOWCASE_MODE &&
@@ -208,10 +249,13 @@ export const GalleryGrid = memo(function GalleryGrid({
           )}
         </div>
       ) : (
-        <div className="columns-1 gap-3 sm:columns-2 sm:gap-4 lg:columns-3 xl:columns-4">
-          {/* Signature Translucent Pearl-White Frosted Generating Card + Localized Green Core Orb */}
-          {showActiveCards &&
-            activeTasks.map((task) => {
+        (() => {
+          // Distribute cards left-to-right across columns so chronological order
+          // reads naturally row by row (unlike CSS `columns-*` which fills down col 1 first).
+          const cards: ReactNode[] = [];
+
+          if (showActiveCards) {
+            for (const task of activeTasks) {
               const statusLabel =
                 task.status === "submitting"
                   ? "提交中"
@@ -226,9 +270,9 @@ export const GalleryGrid = memo(function GalleryGrid({
                   ? `${String(task.params?.resolution || "1080P").toUpperCase()} · ${
                       Number(task.params?.duration) > 0 ? `${task.params.duration}S` : "AUTO"
                     }`
-                  : String(task.params?.size || "2K").toUpperCase();
+                  : String(task.params?.size || task.params?.resolution || "2K").toUpperCase();
 
-              return (
+              cards.push(
                 <motion.div
                   key={task.id}
                   initial={{ opacity: 0, scale: 0.96 }}
@@ -243,9 +287,9 @@ export const GalleryGrid = memo(function GalleryGrid({
                       setTasksDrawerOpen(true);
                     }
                   }}
-                  className="frost-gen-card relative mb-4 h-[312px] break-inside-avoid overflow-hidden rounded-[18px] p-4.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  className="frost-gen-card relative mb-4 h-[312px] overflow-hidden rounded-[18px] p-4.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                 >
-                  {/* Localized Breathing #47C86D Green Focal Glow Orb (Reference Material Signature) */}
+                  {/* Localized Breathing #47C86D Green Focal Glow Orb */}
                   <div
                     aria-hidden="true"
                     className="animate-orb-breathe pointer-events-none absolute -right-4 top-20 h-40 w-40 rounded-full"
@@ -292,22 +336,52 @@ export const GalleryGrid = memo(function GalleryGrid({
                       </div>
                     </div>
                   </div>
-                </motion.div>
+                </motion.div>,
               );
-            })}
+            }
+          }
 
-          {/* Saved Gallery Works */}
-          {items.map((item) => (
-            <GalleryCard
-              key={item.id}
-              item={item}
-              onOpen={onOpenItem}
-              onToggleFavorite={onToggleFavorite}
-              onRestore={onRestore}
-              onDeleteForever={onDeleteForever}
-            />
-          ))}
-        </div>
+          for (const item of items) {
+            cards.push(
+              <GalleryCard
+                key={item.id}
+                item={item}
+                authorMode={authorMode}
+                compact={isCompact}
+                onOpen={onOpenItem}
+                onToggleFavorite={onToggleFavorite}
+                onToggleShowcase={onToggleShowcase}
+                onRestore={onRestore}
+                onDeleteForever={onDeleteForever}
+              />,
+            );
+          }
+
+          const columns: ReactNode[][] = Array.from({ length: columnCount }, () => []);
+          cards.forEach((card, idx) => {
+            columns[idx % columnCount]!.push(card);
+          });
+
+          return (
+            <div
+              className={cn(
+                "grid items-start",
+                gridDensity === "s"
+                  ? "gap-2.5"
+                  : gridDensity === "m"
+                    ? "gap-3 sm:gap-3.5"
+                    : "gap-3 sm:gap-4",
+              )}
+              style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
+            >
+              {columns.map((col, colIdx) => (
+                <div key={colIdx} className="min-w-0">
+                  {col}
+                </div>
+              ))}
+            </div>
+          );
+        })()
       )}
     </section>
   );

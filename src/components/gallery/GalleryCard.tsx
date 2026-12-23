@@ -1,4 +1,4 @@
-import { Check, Heart, ImageOff, Play, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Globe, Heart, ImageOff, Play, RotateCcw, Trash2 } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { cn, formatShortModelBadge, formatVideoClock } from "@/lib/utils";
@@ -13,16 +13,22 @@ const FINE_POINTER =
 
 interface GalleryCardProps {
   item: GalleryItem;
+  authorMode?: boolean;
+  compact?: boolean;
   onOpen: (id: string) => void;
   onToggleFavorite: (item: GalleryItem) => void;
+  onToggleShowcase?: (item: GalleryItem) => void;
   onRestore?: (item: GalleryItem) => void;
   onDeleteForever?: (item: GalleryItem) => void;
 }
 
 function GalleryCardImpl({
   item,
+  authorMode = false,
+  compact = false,
   onOpen,
   onToggleFavorite,
+  onToggleShowcase,
   onRestore,
   onDeleteForever,
 }: GalleryCardProps) {
@@ -85,7 +91,10 @@ function GalleryCardImpl({
 
   return (
     <div
-      className="mb-4 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_320px]"
+      className={cn(
+        "break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_260px]",
+        compact ? "mb-2.5" : "mb-3.5 sm:mb-4",
+      )}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -155,9 +164,9 @@ function GalleryCardImpl({
             />
           )}
 
-          {/* Floating video button (play + duration) — no resolution/size info overlay */}
+          {/* Floating video button (play + duration) — dark transparent glass matching 07/08 */}
           {item.mediaType === "video" && (
-            <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 flex h-[26px] items-center gap-1.5 rounded-full border border-[#DADADB]/34 bg-gradient-to-br from-[#DADADB]/30 to-[#141416]/75 px-2.5 text-[10px] font-medium tracking-[0.04em] text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
+            <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 flex h-[26px] items-center gap-1.5 rounded-full border border-[#DADADB]/27 bg-[#080808]/20 px-2.5 text-[10px] font-medium tracking-[0.04em] text-[#F4F4F5] backdrop-blur-[18px]">
               <Play className="h-2.5 w-2.5 fill-current" />
               <span className="font-mono">{videoDurationLabel}</span>
             </div>
@@ -209,23 +218,44 @@ function GalleryCardImpl({
                   </button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  aria-label={item.favorite ? "取消收藏" : "收藏"}
-                  title={item.favorite ? "取消收藏" : "收藏"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleFavorite(item);
-                  }}
-                  className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer",
-                    item.favorite
-                      ? "border-[#47C86D]/55 bg-[#47C86D]/24 text-[#47C86D]"
-                      : "border-[#DADADB]/36 bg-[#DADADB]/22 text-[#F4F4F5] hover:bg-[#DADADB]/34",
+                <>
+                  {authorMode && onToggleShowcase && (
+                    <button
+                      type="button"
+                      aria-label={item.isPrivate ? "入选展厅" : "移出展厅"}
+                      title={item.isPrivate ? "入选展厅（公开到 Pages）" : "已入选展厅，点击移出"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleShowcase(item);
+                      }}
+                      className={cn(
+                        "flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer",
+                        !item.isPrivate
+                          ? "border-[#47C86D]/55 bg-[#47C86D]/24 text-[#47C86D]"
+                          : "border-[#DADADB]/36 bg-[#DADADB]/22 text-[#F4F4F5] hover:bg-[#DADADB]/34",
+                      )}
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                    </button>
                   )}
-                >
-                  <Heart className={cn("h-3.5 w-3.5", item.favorite && "fill-current")} />
-                </button>
+                  <button
+                    type="button"
+                    aria-label={item.favorite ? "取消收藏" : "收藏"}
+                    title={item.favorite ? "取消收藏" : "收藏"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(item);
+                    }}
+                    className={cn(
+                      "flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer",
+                      item.favorite
+                        ? "border-[#47C86D]/55 bg-[#47C86D]/24 text-[#47C86D]"
+                        : "border-[#DADADB]/36 bg-[#DADADB]/22 text-[#F4F4F5] hover:bg-[#DADADB]/34",
+                    )}
+                  >
+                    <Heart className={cn("h-3.5 w-3.5", item.favorite && "fill-current")} />
+                  </button>
+                </>
               )}
             </div>
           )}

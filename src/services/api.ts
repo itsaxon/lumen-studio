@@ -80,12 +80,22 @@ export async function rescanGallery(): Promise<GalleryResponse> {
   return (await resp.json()) as GalleryResponse;
 }
 
-export async function fetchProviders(): Promise<ProviderStatus[]> {
-  if (IS_SHOWCASE_MODE) return [];
+export interface StudioProvidersResponse {
+  providers: ProviderStatus[];
+  authorMode: boolean;
+}
+
+export async function fetchStudioProviders(): Promise<StudioProvidersResponse> {
+  if (IS_SHOWCASE_MODE) return { providers: [], authorMode: false };
   const resp = await fetch("/api/providers");
   if (!resp.ok) throw await errorFromResponse(resp, "Failed to load provider status");
-  const data = (await resp.json()) as { providers: ProviderStatus[] };
-  return data.providers;
+  const data = (await resp.json()) as { providers: ProviderStatus[]; authorMode?: boolean };
+  return { providers: data.providers, authorMode: Boolean(data.authorMode) };
+}
+
+export async function fetchProviders(): Promise<ProviderStatus[]> {
+  const { providers } = await fetchStudioProviders();
+  return providers;
 }
 
 export async function fetchCustomModels(): Promise<ModelConfig[]> {

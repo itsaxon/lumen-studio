@@ -16,19 +16,30 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { PROVIDER_META } from "@/config/models";
 import { cn, formatModelDisplayName, startViewTransitionSafe } from "@/lib/utils";
 import { IS_SHOWCASE_MODE } from "@/services/api";
-import { type DateFilter, type NavView, useStudioStore } from "@/store/useStudioStore";
+import {
+  type DateFilter,
+  type GridDensity,
+  type NavView,
+  useStudioStore,
+} from "@/store/useStudioStore";
 import { useTaskStore } from "@/store/useTaskStore";
 import type { ProviderId } from "@/types";
 
 interface TopBarProps {
   modelOptions: string[];
   totalFiltered: number;
+  authorMode?: boolean;
   onExportSelected: () => void;
 }
 
 const BASE = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
 
-export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBarProps) {
+export function TopBar({
+  modelOptions,
+  totalFiltered,
+  authorMode = false,
+  onExportSelected,
+}: TopBarProps) {
   const theme = useStudioStore((s) => s.theme);
   const toggleTheme = useStudioStore((s) => s.toggleTheme);
   const activeView = useStudioStore((s) => s.activeView);
@@ -48,7 +59,15 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
   const selectedIds = useStudioStore((s) => s.selectedIds);
   const setSettingsOpen = useStudioStore((s) => s.setSettingsOpen);
   const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
+  const gridDensity = useStudioStore((s) => s.gridDensity);
+  const setGridDensity = useStudioStore((s) => s.setGridDensity);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
+  const densityOptions: Array<{ id: GridDensity; label: string; title: string }> = [
+    { id: "s", label: "S", title: "小图视图（每行更多）" },
+    { id: "m", label: "M", title: "中图视图（均衡）" },
+    { id: "l", label: "L", title: "大图视图（沉浸）" },
+  ];
 
   const activeTaskCount = useTaskStore(
     (s) =>
@@ -66,6 +85,7 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
     { id: "images", label: "图片" },
     { id: "videos", label: "视频" },
     { id: "favorites", label: "收藏" },
+    ...(!IS_SHOWCASE_MODE && authorMode ? [{ id: "showcase" as NavView, label: "展厅" }] : []),
     ...(!IS_SHOWCASE_MODE ? [{ id: "trash" as NavView, label: "回收站" }] : []),
   ];
 
@@ -167,6 +187,40 @@ export function TopBar({ modelOptions, totalFiltered, onExportSelected }: TopBar
           >
             <Search className="h-3.5 w-3.5" />
           </button>
+
+          {/* Grid Density Switcher (S / M / L) — both Studio and Showcase */}
+          <fieldset
+            aria-label="图片视图大小"
+            className="frost-track flex h-8.5 items-center gap-0.5 rounded-full p-[3px]"
+          >
+            {densityOptions.map((opt) => {
+              const active = gridDensity === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={opt.title}
+                  aria-pressed={active}
+                  onClick={() => setGridDensity(opt.id)}
+                  className={cn(
+                    "relative flex h-full w-7 items-center justify-center rounded-full font-mono text-[11px] transition-colors cursor-pointer",
+                    active
+                      ? "font-semibold text-[#080808]"
+                      : "text-foreground/70 hover:text-foreground",
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="lumen-density-pill"
+                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 rounded-full bg-[#DADADB]"
+                    />
+                  )}
+                  <span className="relative z-10">{opt.label}</span>
+                </button>
+              );
+            })}
+          </fieldset>
 
           {/* Filters Popover — both modes */}
           <Popover>

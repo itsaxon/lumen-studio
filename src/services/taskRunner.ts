@@ -187,7 +187,7 @@ async function finalizeOutputs(
         params: task.params,
         seed: out.seed ?? (typeof task.params.seed === "number" ? task.params.seed : undefined),
         durationMs,
-        isPrivate: false,
+        isPrivate: Boolean(task.isPrivate),
         albums: [],
         tags: [],
         references: task.references,
@@ -248,7 +248,8 @@ async function pollLoop(task: GenerationTask, ctl: AbortController): Promise<voi
   pollControllers.set(task.id, ctl);
 
   let current = task;
-  const pollIntervalMs = task.provider === "volcengine-ark" ? 6000 : 10000;
+  const pollIntervalMs =
+    task.provider === "volcengine-ark" ? 6000 : task.mediaType === "image" ? 5000 : 10000;
   const modelMeta = modelCatalog.find((m) => m.provider === task.provider && m.id === task.model);
   const deadline = Date.now() + POLL_DEADLINE_MS;
   let transientErrors = 0;
@@ -310,7 +311,9 @@ async function pollLoop(task: GenerationTask, ctl: AbortController): Promise<voi
           remoteStatus: poll.remoteStatus,
           error: poll.error || "生成失败",
         });
-        toast.error(poll.error || "视频生成失败");
+        toast.error(
+          poll.error || (current.mediaType === "video" ? "视频生成失败" : "图片生成失败"),
+        );
         break;
       }
       if (Date.now() > deadline) {

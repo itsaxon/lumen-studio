@@ -128,8 +128,12 @@ export function validateModelConfig(raw: unknown): ModelValidationResult {
   const provider = raw.provider as ProviderId;
   const mediaType = raw.mediaType as MediaType;
 
-  if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id)) {
-    errors.push("id 无效（字母数字开头，可含 . _ -，≤128 字符）");
+  if (
+    !id ||
+    id.length > 128 ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)?$/.test(id)
+  ) {
+    errors.push("id 无效（字母数字开头，可含 . _ - 及单个 / 命名空间，≤128 字符）");
   }
   if (!name) errors.push("缺少 name");
   if (!VALID_PROVIDER_IDS.includes(provider)) {

@@ -46,6 +46,41 @@ describe("pollAsyncTask — UNKNOWN streak guard (no infinite retry, no false fa
     expect(r.outputs?.[0]?.sourceUrl).toBe("https://cdn.example/v.mp4");
   });
 
+  it("maps Bailian Kling async image SUCCEEDED choices to multiple image outputs", async () => {
+    mockPollResponse({
+      output: {
+        task_status: "SUCCEEDED",
+        choices: [
+          {
+            finish_reason: "stop",
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  type: "image",
+                  image: "https://p4-fdl.klingai.com/1.png",
+                  watermark_image: "https://p4-fdl.klingai.com/1-wm.png",
+                },
+                {
+                  type: "image",
+                  image: "https://p4-fdl.klingai.com/2.png",
+                },
+              ],
+            },
+          },
+        ],
+      },
+      usage: { image_count: 2, SR: "4k", size: "4992*3328", credits_consumed: 49.6 },
+    });
+    const r = await pollAsyncTask("bailian", `kling-${Date.now()}`);
+    expect(r.status).toBe("succeeded");
+    expect(r.outputs).toEqual([
+      { sourceUrl: "https://p4-fdl.klingai.com/1.png" },
+      { sourceUrl: "https://p4-fdl.klingai.com/2.png" },
+    ]);
+    expect(r.usage?.imageCount).toBe(2);
+  });
+
   it("fails a SUCCEEDED task that carries no media URL", async () => {
     mockPollResponse({ output: { task_status: "SUCCEEDED" } });
     const r = await pollAsyncTask("bailian-tokenplan", `empty-${Date.now()}`);

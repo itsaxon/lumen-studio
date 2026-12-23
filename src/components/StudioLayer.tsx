@@ -7,6 +7,7 @@ import type { ModelConfig, ProviderStatus, StorageStats } from "@/types";
 interface StudioLayerProps {
   models: ModelConfig[];
   providers: ProviderStatus[];
+  authorMode?: boolean;
   stats?: StorageStats;
   customModels: ModelConfig[];
   onSaveCustomModels: (models: ModelConfig[]) => Promise<void>;
@@ -23,6 +24,7 @@ interface StudioLayerProps {
 export default function StudioLayer({
   models,
   providers,
+  authorMode = false,
   stats,
   customModels,
   onSaveCustomModels,
@@ -35,7 +37,12 @@ export default function StudioLayer({
 
   return (
     <>
-      <PromptComposer models={models} providers={providers} onSubmitTasks={enqueueTasks} />
+      <PromptComposer
+        models={models}
+        providers={providers}
+        authorMode={authorMode}
+        onSubmitTasks={enqueueTasks}
+      />
 
       <TasksDrawer
         onRetry={(tk) => void retryTask(tk)}

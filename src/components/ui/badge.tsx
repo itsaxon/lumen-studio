@@ -15,7 +15,7 @@ export function Badge({
     warning: "bg-amber-400/14 text-amber-300 border-amber-400/35",
     danger: "bg-rose-500/16 text-rose-300 border-rose-400/35",
     glass:
-      "bg-gradient-to-br from-[#DADADB]/26 to-[#DADADB]/12 text-[#F4F4F5] border-[#DADADB]/32 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]",
+      "bg-[#080808]/20 text-[#F4F4F5] border-[#DADADB]/24 backdrop-blur-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]",
   };
 
   return (

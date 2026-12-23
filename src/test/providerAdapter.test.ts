@@ -126,6 +126,119 @@ describe("providerAdapter request builders", () => {
     expect(vidReq.headers?.["X-DashScope-Async"]).toBe("enable");
   });
 
+  it("builds Bailian pay-as-you-go Kling v4 / v3-omni / v3 async image requests", async () => {
+    const klingV4 = BUILTIN_MODELS.find(
+      (m) => m.provider === "bailian" && m.id === "kling/kling-v4-image-generation",
+    )!;
+    expect(klingV4.async).toBe(true);
+
+    // v4 single mode with multi-reference images
+    const v4Single = await buildProviderRequest(
+      {
+        provider: "bailian",
+        model: klingV4.id,
+        mode: "image-to-image",
+        prompt: "参考 <<<image_1>>> 生成夜景建筑",
+        params: {
+          resolution: "4k",
+          aspect_ratio: "16:9",
+          result_type: "single",
+          series_amount: "4",
+          n: 2,
+          watermark: false,
+        },
+        references: [
+          {
+            role: "reference",
+            name: "a.png",
+            mimeType: "image/png",
+            url: "https://example.com/a.png",
+          },
+          {
+            role: "reference",
+            name: "b.png",
+            mimeType: "image/png",
+            url: "https://example.com/b.png",
+          },
+        ],
+      },
+      klingV4,
+    );
+    expect(v4Single.endpoint).toBe("/api/v1/services/aigc/image-generation/generation");
+    expect(v4Single.headers?.["X-DashScope-Async"]).toBe("enable");
+    const v4SingleMsgs = (v4Single.body.input as { messages: Array<{ content: unknown[] }> })
+      .messages;
+    expect(v4SingleMsgs[0]!.content).toEqual([
+      { text: "参考 <<<image_1>>> 生成夜景建筑" },
+      { image: "https://example.com/a.png" },
+      { image: "https://example.com/b.png" },
+    ]);
+    const v4SingleParams = v4Single.body.parameters as Record<string, unknown>;
+    expect(v4SingleParams.result_type).toBe("single");
+    expect(v4SingleParams.n).toBe(2);
+    expect("series_amount" in v4SingleParams).toBe(false);
+
+    // v4 series mode (auto & numeric) omits n
+    const v4Series = await buildProviderRequest(
+      {
+        provider: "bailian",
+        model: klingV4.id,
+        mode: "text-to-image",
+        prompt: "四季光影连续组图",
+        params: {
+          resolution: "2k",
+          aspect_ratio: "auto",
+          result_type: "series",
+          series_amount: "auto",
+          n: 3,
+        },
+      },
+      klingV4,
+    );
+    const v4SeriesParams = v4Series.body.parameters as Record<string, unknown>;
+    expect(v4SeriesParams.result_type).toBe("series");
+    expect(v4SeriesParams.series_amount).toBe("auto");
+    expect("n" in v4SeriesParams).toBe(false);
+
+    // v3 only accepts a single reference image and no result_type / series_amount
+    const klingV3 = BUILTIN_MODELS.find(
+      (m) => m.provider === "bailian" && m.id === "kling/kling-v3-image-generation",
+    )!;
+    const v3Req = await buildProviderRequest(
+      {
+        provider: "bailian",
+        model: klingV3.id,
+        mode: "image-to-image",
+        prompt: "日落花店",
+        params: { resolution: "2k", aspect_ratio: "1:1", n: 2, result_type: "series" },
+        references: [
+          {
+            role: "reference",
+            name: "1.png",
+            mimeType: "image/png",
+            url: "https://example.com/1.png",
+          },
+          {
+            role: "reference",
+            name: "2.png",
+            mimeType: "image/png",
+            url: "https://example.com/2.png",
+          },
+        ],
+      },
+      klingV3,
+    );
+    const v3Msgs = (v3Req.body.input as { messages: Array<{ content: unknown[] }> }).messages;
+    expect(v3Msgs[0]!.content).toEqual([
+      { text: "日落花店" },
+      { image: "https://example.com/1.png" },
+    ]);
+    const v3Params = v3Req.body.parameters as Record<string, unknown>;
+    expect(v3Params.n).toBe(2);
+    expect("result_type" in v3Params).toBe(false);
+    expect("series_amount" in v3Params).toBe(false);
+  });
+
   it("merges custom models", () => {
     const merged = mergeModelConfigs([
       {

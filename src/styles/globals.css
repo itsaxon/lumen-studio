@@ -44,25 +44,14 @@
   --accent: #47c86d;
   --accent-foreground: #080808;
   --ring: rgba(71, 200, 109, 0.5);
-  /* High-ratio luminous frosted pearl-white (#DADADB) glass — never muddy black */
-  --frost-surface: linear-gradient(
-    148deg,
-    rgba(218, 218, 219, 0.24) 0%,
-    rgba(218, 218, 219, 0.13) 48%,
-    rgba(218, 218, 219, 0.2) 100%
-  );
-  --frost-dock: linear-gradient(
-    158deg,
-    rgba(218, 218, 219, 0.26) 0%,
-    rgba(218, 218, 219, 0.15) 45%,
-    rgba(218, 218, 219, 0.19) 100%
-  );
-  --frost-pill: rgba(218, 218, 219, 0.15);
-  --frost-pill-hover: rgba(218, 218, 219, 0.24);
-  --frost-track: rgba(218, 218, 219, 0.1);
-  --frost-border: rgba(218, 218, 219, 0.26);
-  --frost-specular:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 28px rgba(218, 218, 219, 0.06);
+  /* Dark transparent glass — 80% transparent (20% opacity) */
+  --frost-surface: rgba(8, 8, 8, 0.2);
+  --frost-dock: rgba(8, 8, 8, 0.2);
+  --frost-pill: rgba(8, 8, 8, 0.2);
+  --frost-pill-hover: rgba(8, 8, 8, 0.35);
+  --frost-track: rgba(8, 8, 8, 0.2);
+  --frost-border: rgba(218, 218, 219, 0.24);
+  --frost-specular: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --danger: #fb7185;
   --success: #47c86d;
   --warning: #fbbf24;
@@ -185,12 +174,12 @@
   background: var(--muted-foreground);
 }
 
-/* Signature high-ratio translucent pearl-white (#DADADB) frosted glass surfaces */
+/* Translucent dark glass surfaces synced with 07/08 in design/lumen-studio.pen */
 .frost-bar {
   background: var(--frost-surface);
-  backdrop-filter: blur(16px) saturate(140%) brightness(1.12);
-  -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.12);
-  border: 1px solid var(--frost-border);
+  backdrop-filter: blur(28px) saturate(135%);
+  -webkit-backdrop-filter: blur(28px) saturate(135%);
+  border: 1px solid var(--border);
   box-shadow:
     var(--frost-specular),
     0 14px 40px rgba(0, 0, 0, 0.42);
@@ -198,8 +187,8 @@
 
 .frost-dock {
   background: var(--frost-dock, var(--frost-surface));
-  backdrop-filter: blur(18px) saturate(140%) brightness(1.1);
-  -webkit-backdrop-filter: blur(18px) saturate(140%) brightness(1.1);
+  backdrop-filter: blur(32px) saturate(135%);
+  -webkit-backdrop-filter: blur(32px) saturate(135%);
   border: 1px solid var(--frost-border);
   box-shadow:
     var(--frost-specular),
@@ -207,14 +196,9 @@
 }
 
 .frost-panel {
-  background: linear-gradient(
-    155deg,
-    rgba(218, 218, 219, 0.22) 0%,
-    rgba(28, 28, 32, 0.86) 34%,
-    rgba(16, 16, 19, 0.92) 100%
-  );
-  backdrop-filter: blur(18px) saturate(140%) brightness(1.06);
-  -webkit-backdrop-filter: blur(18px) saturate(140%) brightness(1.06);
+  background: rgba(8, 8, 8, 0.2);
+  backdrop-filter: blur(28px) saturate(135%);
+  -webkit-backdrop-filter: blur(28px) saturate(135%);
   border: 1px solid var(--frost-border);
   box-shadow:
     var(--frost-specular),
@@ -231,15 +215,17 @@
 .frost-track {
   background: var(--frost-track);
   border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .frost-pill {
   background: var(--frost-pill);
   border: 1px solid var(--frost-border);
-  backdrop-filter: blur(12px) brightness(1.1);
-  -webkit-backdrop-filter: blur(12px) brightness(1.1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  box-shadow:
+    var(--frost-specular),
+    0 1px 2px rgba(0, 0, 0, 0.08);
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
@@ -252,17 +238,12 @@
 }
 
 .frost-gen-card {
-  background: linear-gradient(
-    145deg,
-    rgba(218, 218, 219, 0.36) 0%,
-    rgba(218, 218, 219, 0.17) 46%,
-    rgba(218, 218, 219, 0.22) 100%
-  );
-  backdrop-filter: blur(16px) saturate(140%) brightness(1.08);
-  -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.08);
-  border: 1px solid rgba(218, 218, 219, 0.36);
+  background: rgba(8, 8, 8, 0.2);
+  backdrop-filter: blur(24px) saturate(135%);
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
+  border: 1px solid rgba(218, 218, 219, 0.3);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 18px 48px rgba(0, 0, 0, 0.45);
 }
 
