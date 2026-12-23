@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -37,5 +37,26 @@ describe("TopBar in showcase mode", () => {
     expect(github).toHaveTextContent("");
     expect(github).toHaveAttribute("title", "GitHub 仓库");
     expect(github.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("collapses mobile search, nav, density, GitHub and theme into a hamburger menu", async () => {
+    render(<TopBar modelOptions={[]} totalFiltered={0} hasItems onExportSelected={() => {}} />);
+
+    const trigger = screen.getByRole("button", { name: "打开菜单" });
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog");
+
+    expect(within(dialog).getByText("浏览")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "全部" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "图片" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "视频" })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("搜索作品")).toBeInTheDocument();
+    expect(within(dialog).getByText("视图大小")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "GitHub 仓库" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "切换主题" })).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "图片" }));
+    expect(useStudioStore.getState().activeView).toBe("images");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

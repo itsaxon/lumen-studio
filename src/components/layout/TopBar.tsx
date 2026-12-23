@@ -2,6 +2,7 @@ import {
   CheckSquare,
   Download,
   Github,
+  Menu,
   Moon,
   Search,
   Settings,
@@ -61,7 +62,7 @@ export function TopBar({
   const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
   const gridDensity = useStudioStore((s) => s.gridDensity);
   const setGridDensity = useStudioStore((s) => s.setGridDensity);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [condensed, setCondensed] = useState(false);
 
   useEffect(() => {
@@ -185,7 +186,7 @@ export function TopBar({
         {/* Right Controls */}
         <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
           {/* Frosted Search Capsule — available in BOTH studio and showcase (>=sm) */}
-          <div className="frost-track relative hidden h-8.5 w-44 items-center rounded-full focus-within:ring-2 focus-within:ring-ring sm:flex md:w-52">
+          <div className="frost-track relative hidden h-8.5 w-44 items-center rounded-full focus-within:ring-2 focus-within:ring-ring lg:flex md:w-52">
             <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
             <input
               type="text"
@@ -207,23 +208,11 @@ export function TopBar({
             )}
           </div>
 
-          {/* Mobile (<640px) search toggle — both modes */}
-          <button
-            type="button"
-            aria-label={mobileSearchOpen ? "收起搜索" : "展开搜索"}
-            aria-expanded={mobileSearchOpen}
-            aria-controls="lumen-mobile-search"
-            onClick={() => setMobileSearchOpen((o) => !o)}
-            className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer sm:hidden"
-          >
-            <Search className="h-3.5 w-3.5" />
-          </button>
-
           {/* Grid Density Switcher (S / M / L) — both Studio and Showcase */}
           {hasItems && (
             <fieldset
               aria-label="图片视图大小"
-              className="frost-track flex h-8.5 items-center gap-0.5 rounded-full p-[3px]"
+              className="frost-track hidden h-8.5 items-center gap-0.5 rounded-full p-[3px] lg:flex"
             >
               {densityOptions.map((opt) => {
                 const active = gridDensity === opt.id;
@@ -431,7 +420,7 @@ export function TopBar({
               rel="noreferrer"
               aria-label="GitHub 仓库"
               title="GitHub 仓库"
-              className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90"
+              className="frost-pill hidden h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 lg:flex"
             >
               <Github className="h-3.5 w-3.5" />
             </a>
@@ -443,80 +432,145 @@ export function TopBar({
             aria-label="切换主题"
             title="切换主题"
             onClick={handleToggleTheme}
-            className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
+            className="frost-pill hidden h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer lg:flex"
           >
             {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
         </div>
-      </div>
 
-      {/* Expanded Mobile Search Row (<640px, both modes) */}
-      {mobileSearchOpen && (
-        <div
-          id="lumen-mobile-search"
-          className="frost-bar pointer-events-auto mx-auto mt-2 flex h-10 max-w-[1680px] items-center gap-2 rounded-full px-3.5 sm:hidden"
-        >
-          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜索"
-            aria-label="搜索作品"
-            className="h-full w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-          />
-          {searchQuery && (
+        {/* Mobile menu */}
+        <Popover open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <PopoverTrigger asChild>
             <button
               type="button"
-              aria-label="清空搜索"
-              onClick={() => setSearchQuery("")}
-              className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+              aria-label="打开菜单"
+              title="菜单"
+              className="frost-pill flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full text-foreground/90 cursor-pointer lg:hidden"
             >
-              <X className="h-3.5 w-3.5" />
+              <Menu className="h-4 w-4" />
             </button>
-          )}
-          <button
-            type="button"
-            aria-label="收起搜索"
-            onClick={() => setMobileSearchOpen(false)}
-            className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            data-lenis-prevent
+            className="max-h-[min(78dvh,40rem)] w-[min(22rem,calc(100vw-1.5rem))] space-y-4 overflow-y-auto overscroll-contain p-4"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+            <div className="space-y-2">
+              <div className="text-[11px] font-medium text-muted-foreground">浏览</div>
+              <div className="flex flex-wrap gap-1.5">
+                {navItems.map((item) => {
+                  const active = activeView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveView(item.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={cn(
+                        "rounded-full border px-3.5 py-1.5 text-xs transition-colors cursor-pointer",
+                        active
+                          ? "border-[#DADADB] bg-[#DADADB] font-semibold text-[#080808]"
+                          : "border-border text-foreground/75 hover:bg-[#DADADB]/10",
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-      {/* Mobile breadcrumb navigation */}
-      <nav
-        aria-label="主导航（移动端）"
-        className="pointer-events-auto mx-auto mt-2 flex w-fit max-w-full items-center gap-1 rounded-full bg-background/70 px-3 py-1 text-xs backdrop-blur-md lg:hidden"
-      >
-        {navItems.map((item, index) => {
-          const active = activeView === item.id;
-          return (
-            <span key={item.id} className="flex items-center gap-1">
-              {index > 0 && (
-                <span aria-hidden="true" className="text-foreground/25">
-                  /
-                </span>
+            <div className="frost-track flex h-9 items-center gap-2 rounded-full px-3.5">
+              <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="搜索"
+                aria-label="搜索作品"
+                className="h-full w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="清空搜索"
+                  onClick={() => setSearchQuery("")}
+                  className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            {hasItems && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] font-medium text-muted-foreground">视图大小</span>
+                <fieldset
+                  aria-label="图片视图大小"
+                  className="frost-track flex h-8.5 items-center gap-0.5 rounded-full p-[3px]"
+                >
+                  {densityOptions.map((opt) => {
+                    const active = gridDensity === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        title={opt.title}
+                        aria-pressed={active}
+                        onClick={() => {
+                          setGridDensity(opt.id);
+                          setMobileMenuOpen(false);
+                        }}
+                        className={cn(
+                          "relative flex h-full w-7 items-center justify-center rounded-full font-mono text-[11px] transition-colors cursor-pointer",
+                          active
+                            ? "font-semibold text-[#080808]"
+                            : "text-foreground/70 hover:text-foreground",
+                        )}
+                      >
+                        {active && <span className="absolute inset-0 rounded-full bg-[#DADADB]" />}
+                        <span className="relative z-10">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </fieldset>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              {IS_SHOWCASE_MODE && (
+                <a
+                  href="https://github.com/itsaxon/lumen-studio"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="frost-pill inline-flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-foreground"
+                >
+                  <Github className="h-3.5 w-3.5" />
+                  GitHub 仓库
+                </a>
               )}
               <button
                 type="button"
-                onClick={() => setActiveView(item.id)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "rounded px-1 py-0.5 transition-colors cursor-pointer",
-                  active
-                    ? "font-semibold text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
+                aria-label="切换主题"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleToggleTheme();
+                }}
+                className="frost-pill inline-flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs text-foreground cursor-pointer"
               >
-                {item.label}
+                {theme === "dark" ? (
+                  <Sun className="h-3.5 w-3.5" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" />
+                )}
+                <span>{theme === "dark" ? "浅色主题" : "深色主题"}</span>
               </button>
-            </span>
-          );
-        })}
-      </nav>
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
     </header>
   );
 }
