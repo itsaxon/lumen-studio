@@ -144,7 +144,6 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
     const pool = availableModels.length > 0 ? availableModels : compatibleModels;
     return pool.find((m) => m.provider === provider && m.id === modelId) || pool[0];
   }, [availableModels, compatibleModels, provider, modelId]);
-  const isOpenAIImage = selectedModel?.provider === "openai" && selectedModel.mediaType === "image";
 
   useEffect(() => {
     if (!selectedModel) return;
@@ -497,9 +496,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                     className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-foreground">
-                        {isOpenAIImage ? "PARAMETERS" : "生成参数"}
-                      </span>
+                      <span className="text-xs font-semibold text-foreground">生成参数</span>
                       <span className="font-mono text-[10px] text-muted-foreground">
                         {formatModelDisplayName(selectedModel.id)}
                       </span>
@@ -507,9 +504,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
 
                     {selectedModel.supportsBatchCount && !compareMode && (
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-muted-foreground">
-                          {isOpenAIImage ? "BATCH COUNT" : "单次生成数量"}
-                        </span>
+                        <span className="text-muted-foreground">单次生成数量</span>
                         <div className="frost-track flex items-center gap-0.5 rounded-full p-0.5">
                           {[1, 2, 3, 4].map((n) => (
                             <button

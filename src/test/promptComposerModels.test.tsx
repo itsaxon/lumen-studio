@@ -295,7 +295,7 @@ describe("PromptComposer prompt placeholder", () => {
 });
 
 describe("OpenAI image parameter panel", () => {
-  it("uses uppercase English labels and new defaults for OpenAI image models", async () => {
+  it("keeps Chinese field labels while using uppercase English options and new defaults", async () => {
     useStudioStore.setState({
       mode: "text-to-image",
       provider: "openai",
@@ -315,20 +315,22 @@ describe("OpenAI image parameter panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "生成参数" }));
     const dialog = await screen.findByRole("dialog");
 
-    expect(within(dialog).getByText("PARAMETERS")).toBeInTheDocument();
-    expect(within(dialog).getByText("BATCH COUNT")).toBeInTheDocument();
-    for (const label of [
-      "RESOLUTION",
-      "QUALITY",
-      "COMPLEXITY",
-      "BACKGROUND",
-      "FORMAT",
-      "MODERATION",
-    ]) {
+    expect(within(dialog).getByText("生成参数")).toBeInTheDocument();
+    expect(within(dialog).getByText("单次生成数量")).toBeInTheDocument();
+    for (const label of ["分辨率", "画质", "规划复杂度", "背景", "格式", "审核强度"]) {
       expect(within(dialog).getByText(label)).toBeInTheDocument();
     }
-    expect(within(dialog).queryByText("分辨率")).toBeNull();
+    expect(within(dialog).queryByText("RESOLUTION")).toBeNull();
     expect(within(dialog).queryByText(/\(auto\)/i)).toBeNull();
+
+    const optionTexts = within(dialog)
+      .getAllByRole("option")
+      .map((option) => option.textContent?.trim() ?? "");
+    expect(optionTexts).toContain("AUTO");
+    expect(optionTexts).toContain("JPEG");
+    expect(optionTexts).toContain("LOW");
+    expect(optionTexts).toContain("TRANSPARENT (PNG/WEBP)");
+    expect(optionTexts.every((text) => text === text.toUpperCase())).toBe(true);
 
     const selects = within(dialog).getAllByRole("combobox");
     expect(selects.map((select) => (select as HTMLSelectElement).value)).toEqual([
@@ -362,6 +364,6 @@ describe("OpenAI image parameter panel", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("生成参数")).toBeInTheDocument();
     expect(within(dialog).getByText("分辨率")).toBeInTheDocument();
-    expect(within(dialog).queryByText("PARAMETERS")).toBeNull();
+    expect(within(dialog).getByRole("option", { name: "2K (默认)" })).toBeInTheDocument();
   });
 });

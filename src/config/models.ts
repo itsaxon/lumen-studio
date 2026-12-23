@@ -4,8 +4,8 @@ import { filterValidModels } from "./modelSchema.ts";
 const OPENAI_IMAGE_PARAMS: ParamFieldSchema[] = [
   {
     key: "size",
-    label: "RESOLUTION",
-    labelEn: "RESOLUTION",
+    label: "分辨率",
+    labelEn: "Resolution",
     type: "select",
     defaultValue: "864x1536",
     options: [
@@ -20,8 +20,8 @@ const OPENAI_IMAGE_PARAMS: ParamFieldSchema[] = [
   },
   {
     key: "quality",
-    label: "QUALITY",
-    labelEn: "QUALITY",
+    label: "画质",
+    labelEn: "Quality",
     type: "select",
     defaultValue: "high",
     options: [
@@ -35,8 +35,8 @@ const OPENAI_IMAGE_PARAMS: ParamFieldSchema[] = [
   },
   {
     key: "complexity",
-    label: "COMPLEXITY",
-    labelEn: "COMPLEXITY",
+    label: "规划复杂度",
+    labelEn: "Complexity",
     type: "select",
     defaultValue: "high",
     options: [
@@ -47,8 +47,8 @@ const OPENAI_IMAGE_PARAMS: ParamFieldSchema[] = [
   },
   {
     key: "background",
-    label: "BACKGROUND",
-    labelEn: "BACKGROUND",
+    label: "背景",
+    labelEn: "Background",
     type: "select",
     defaultValue: "auto",
     options: [
@@ -59,8 +59,8 @@ const OPENAI_IMAGE_PARAMS: ParamFieldSchema[] = [
   },
   {
     key: "output_format",
-    label: "FORMAT",
-    labelEn: "FORMAT",
+    label: "格式",
+    labelEn: "Format",
     type: "select",
     defaultValue: "jpeg",
     options: [
@@ -71,8 +71,8 @@ const OPENAI_IMAGE_PARAMS: ParamFieldSchema[] = [
   },
   {
     key: "moderation",
-    label: "MODERATION",
-    labelEn: "MODERATION",
+    label: "审核强度",
+    labelEn: "Moderation",
     type: "select",
     defaultValue: "low",
     options: [
