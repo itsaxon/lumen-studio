@@ -1,17 +1,9 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { GalleryGrid } from "@/components/gallery/GalleryGrid";
 import { useStudioStore } from "@/store/useStudioStore";
 import { useTaskStore } from "@/store/useTaskStore";
 import type { GalleryItem } from "@/types";
-
-vi.mock("@/components/motion/DotMatrixWordmark", () => ({
-  DotMatrixWordmark: ({ text, className }: { text: string; className?: string }) => (
-    <div data-testid="dot-matrix-wordmark" className={className}>
-      {text}
-    </div>
-  ),
-}));
 
 function item(id: string): GalleryItem {
   return {
@@ -51,7 +43,7 @@ beforeEach(() => {
 });
 
 describe("GalleryGrid sparse backdrop", () => {
-  it("shows the dot-matrix wordmark while the grid holds fewer than a full row", () => {
+  it("shows the full-screen dot grid while the grid holds fewer than a full row", () => {
     const { rerender } = render(
       <GalleryGrid
         items={[item("a")]}
@@ -62,8 +54,11 @@ describe("GalleryGrid sparse backdrop", () => {
       />,
     );
 
-    expect(screen.getByTestId("dot-matrix-wordmark")).toHaveTextContent("LUMEN");
-    expect(screen.getByTestId("dot-matrix-wordmark")).toHaveClass("opacity-[0.16]");
+    const dotGrid = screen.getByTestId("gallery-dot-grid");
+    expect(dotGrid).toHaveClass("fixed", "inset-0", "-z-10");
+    expect(dotGrid).toHaveClass("opacity-[0.08]");
+    expect(dotGrid.style.backgroundSize).toBe("18px 18px");
+    expect(dotGrid.textContent).toBe("");
 
     rerender(
       <GalleryGrid
@@ -74,6 +69,6 @@ describe("GalleryGrid sparse backdrop", () => {
         onToggleFavorite={() => {}}
       />,
     );
-    expect(screen.queryByTestId("dot-matrix-wordmark")).toBeNull();
+    expect(screen.queryByTestId("gallery-dot-grid")).toBeNull();
   });
 });

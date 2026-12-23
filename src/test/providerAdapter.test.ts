@@ -145,7 +145,7 @@ describe("providerAdapter request builders", () => {
           result_type: "single",
           series_amount: "4",
           n: 2,
-          watermark: false,
+          watermark: true,
         },
         references: [
           {
@@ -176,6 +176,7 @@ describe("providerAdapter request builders", () => {
     const v4SingleParams = v4Single.body.parameters as Record<string, unknown>;
     expect(v4SingleParams.result_type).toBe("single");
     expect(v4SingleParams.n).toBe(2);
+    expect(v4SingleParams.watermark).toBe(false);
     expect("series_amount" in v4SingleParams).toBe(false);
 
     // v4 series mode (auto & numeric) omits n

@@ -13,7 +13,6 @@ import { resolveDetailSelection } from "@/lib/detailSelection";
 import { formatBytes } from "@/lib/utils";
 import {
   deleteGalleryItem,
-  exportGalleryZip,
   fetchGallery,
   fetchStudioProviders,
   IS_SHOWCASE_MODE,
@@ -45,8 +44,6 @@ export function App() {
   const sortOrder = useStudioStore((s) => s.sortOrder);
   const selectedItemId = useStudioStore((s) => s.selectedItemId);
   const setSelectedItemId = useStudioStore((s) => s.setSelectedItemId);
-  const selectedIds = useStudioStore((s) => s.selectedIds);
-  const clearSelection = useStudioStore((s) => s.clearSelection);
   const loadRemix = useStudioStore((s) => s.loadRemix);
 
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
@@ -287,26 +284,6 @@ export function App() {
     [loadRemix, models, providersQuery.data],
   );
 
-  const triggerZipDownload = useCallback(async (ids: string[], label: string) => {
-    try {
-      const blob = await exportGalleryZip(ids);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `lumen-archive-${new Date().toISOString().slice(0, 10)}.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success(label);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "导出失败");
-    }
-  }, []);
-
-  const handleExportSelected = useCallback(async () => {
-    await triggerZipDownload(selectedIds, `已导出 ${selectedIds.length} 件作品为 ZIP`);
-    clearSelection();
-  }, [clearSelection, selectedIds, triggerZipDownload]);
-
   const handleCloseDetail = useCallback(() => setSelectedItemId(null), [setSelectedItemId]);
 
   const handlePrev = useCallback(() => {
@@ -329,7 +306,8 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <TooltipProvider delayDuration={200}>
         <SmoothScrollProvider extraLocked={confirmState !== null}>
-          <div className="relative min-h-dvh bg-background text-foreground">
+          {/* isolate: negative-z mist and dot-grid layers must paint above this shell's background. */}
+          <div className="relative isolate min-h-dvh bg-background text-foreground">
             <a
               href="#lumen-gallery"
               className="frost-pill sr-only rounded-full px-4 py-2 text-sm text-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70]"
@@ -347,12 +325,7 @@ export function App() {
               }}
             />
 
-            <TopBar
-              modelOptions={modelOptions}
-              totalFiltered={filteredItems.length}
-              hasItems={allItems.length > 0}
-              onExportSelected={handleExportSelected}
-            />
+            <TopBar hasItems={allItems.length > 0} />
 
             {IS_SHOWCASE_MODE && (
               <Suspense fallback={null}>

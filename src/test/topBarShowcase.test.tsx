@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe("TopBar in showcase mode", () => {
   it("hides the favorites tab and filters button, and leaves GitHub as an icon-only link", () => {
-    render(<TopBar modelOptions={[]} totalFiltered={0} hasItems onExportSelected={() => {}} />);
+    render(<TopBar hasItems />);
 
     expect(screen.queryByText("收藏")).toBeNull();
     expect(screen.queryByRole("button", { name: "筛选作品" })).toBeNull();
@@ -40,7 +40,7 @@ describe("TopBar in showcase mode", () => {
   });
 
   it("collapses mobile search, nav, density, GitHub and theme into a hamburger menu", async () => {
-    render(<TopBar modelOptions={[]} totalFiltered={0} hasItems onExportSelected={() => {}} />);
+    render(<TopBar hasItems />);
 
     const trigger = screen.getByRole("button", { name: "打开菜单" });
     fireEvent.click(trigger);
@@ -61,7 +61,7 @@ describe("TopBar in showcase mode", () => {
   });
 
   it("opens the search field from the mobile menu", async () => {
-    render(<TopBar modelOptions={[]} totalFiltered={0} hasItems onExportSelected={() => {}} />);
+    render(<TopBar hasItems />);
 
     fireEvent.click(screen.getByRole("button", { name: "打开菜单" }));
     const dialog = await screen.findByRole("dialog");

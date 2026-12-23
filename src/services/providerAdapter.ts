@@ -285,7 +285,8 @@ export async function buildProviderRequest(
 
       const parameters: Record<string, unknown> = {
         ...params,
-        watermark: params.watermark ?? false,
+        // Kling images never add a watermark; the parameter panel has no toggle.
+        watermark: false,
       };
       delete parameters.size;
       delete parameters.seed;

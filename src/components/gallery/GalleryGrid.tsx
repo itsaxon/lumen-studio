@@ -8,7 +8,7 @@ import { cn, formatModelDisplayName } from "@/lib/utils";
 import { IS_SHOWCASE_MODE } from "@/services/api";
 import { useTaskStore } from "@/store/useTaskStore";
 import { type GridDensity, useStudioStore } from "@/store/useStudioStore";
-import type { GalleryItem } from "@/types";
+import type { GalleryItem, GenerationTask } from "@/types";
 
 interface GalleryGridProps {
   items: GalleryItem[];
@@ -54,6 +54,26 @@ function useColumnCount(density: GridDensity): number {
     return () => window.removeEventListener("resize", onResize);
   }, []);
   return getColumnCount(width, density);
+}
+
+/**
+ * Match an in-flight card to the frame it will become, so the masonry never
+ * jumps from a squat status tile to a tall portrait result.
+ */
+function getTaskAspectRatio(task: GenerationTask): number {
+  const candidates = [
+    task.params?.aspect_ratio,
+    task.params?.ratio,
+    task.params?.size,
+  ];
+  for (const value of candidates) {
+    if (typeof value !== "string") continue;
+    const match = value.match(/^(\d+(?:\.\d+)?)\s*[:xX×*]\s*(\d+(?:\.\d+)?)$/);
+    if (!match) continue;
+    const ratio = Number(match[1]) / Number(match[2]);
+    if (Number.isFinite(ratio) && ratio >= 0.45 && ratio <= 2.2) return ratio;
+  }
+  return task.mediaType === "video" ? 16 / 9 : 4 / 5;
 }
 
 export const GalleryGrid = memo(function GalleryGrid({
@@ -119,12 +139,11 @@ export const GalleryGrid = memo(function GalleryGrid({
   const showEmptyWordmark =
     activeView !== "showcase" && (isLibraryEmpty || hasActiveFilters);
   const isShowcaseTitleOnly = IS_SHOWCASE_MODE && !hasActiveFilters;
-  // Keep the dot-matrix backdrop for the sparse first-run gallery, where the
-  // first row is not filled yet, so the canvas does not fall back to black.
-  const showSparseWordmark =
+  // Keep a full-screen dot-grid canvas behind the sparse first-run gallery,
+  // where the first row is not filled yet, so the screen does not fall back to black.
+  const showSparseDotGrid =
     !IS_SHOWCASE_MODE &&
     !showActiveCards &&
-    !hasActiveFilters &&
     items.length > 0 &&
     items.length <= columnCount;
 
@@ -288,15 +307,18 @@ export const GalleryGrid = memo(function GalleryGrid({
                       Number(task.params?.duration) > 0 ? `${task.params.duration}S` : "AUTO"
                     }`
                   : String(task.params?.size || task.params?.resolution || "2K").toUpperCase();
+              const progress = Math.round(task.progress);
+              const taskAspectRatio = getTaskAspectRatio(task);
 
               cards.push(
                 <motion.div
                   key={task.id}
-                  initial={{ opacity: 0, scale: 0.96 }}
+                  initial={{ opacity: 0, scale: 0.97 }}
                   animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                   role="button"
                   tabIndex={0}
-                  aria-label={`${statusLabel}，打开任务抽屉`}
+                  aria-label={`${statusLabel}，进度 ${progress}%，打开任务抽屉`}
                   onClick={() => setTasksDrawerOpen(true)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -304,52 +326,73 @@ export const GalleryGrid = memo(function GalleryGrid({
                       setTasksDrawerOpen(true);
                     }
                   }}
-                  className="frost-gen-card relative mb-4 h-[312px] overflow-hidden rounded-[18px] p-4.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  className={cn(
+                    "generation-card group relative w-full cursor-pointer overflow-hidden rounded-[18px] border border-[#DADADB]/16 text-white transition-colors duration-300 hover:border-[#DADADB]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
+                    isCompact ? "mb-2.5" : "mb-3.5 sm:mb-4",
+                  )}
+                  style={{
+                    aspectRatio: taskAspectRatio,
+                    minHeight: taskAspectRatio >= 1 ? 260 : 328,
+                  }}
                 >
-                  {/* Localized Breathing #47C86D Green Focal Glow Orb */}
-                  <div
-                    aria-hidden="true"
-                    className="animate-orb-breathe pointer-events-none absolute -right-4 top-20 h-40 w-40 rounded-full"
-                    style={{
-                      background:
-                        "radial-gradient(circle, rgba(71,200,109,0.72) 0%, rgba(71,200,109,0.22) 48%, rgba(71,200,109,0) 76%)",
-                      filter: "blur(16px)",
-                    }}
-                  />
+                  <div className="generation-card__atmosphere" aria-hidden="true" />
+                  <div className="generation-card__grain" aria-hidden="true" />
+                  <div className="generation-card__scrim" aria-hidden="true" />
 
-                  <div className="relative z-10 flex h-full flex-col justify-between">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-[15px] font-semibold text-foreground" aria-live="polite">
-                          {statusLabel}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[10px] tracking-[0.06em] text-foreground/75">
-                          {formatModelDisplayName(task.model)} · {specTag}
+                  <div className="relative z-10 flex h-full flex-col justify-between p-4 sm:p-4.5 lg:p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="inline-flex items-center gap-2 text-[13px] font-medium leading-none tracking-[0.02em] text-white/90">
+                        <span
+                          className="generation-card__beacon relative flex h-1.5 w-1.5"
+                          aria-hidden="true"
+                        >
+                          <span className="generation-card__beacon-ring absolute inset-0 rounded-full bg-[#A4E1B4]" />
+                          <span className="relative h-1.5 w-1.5 rounded-full bg-[#A4E1B4] shadow-[0_0_9px_rgba(130,218,153,0.56)]" />
+                        </span>
+                        <span aria-live="polite">{statusLabel}</span>
+                      </div>
+                      <ArrowUpRight
+                        className="h-4 w-4 text-white/65 transition-[color,transform] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white"
+                        aria-hidden="true"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-brand text-[34px] font-light leading-[0.85] tracking-[-0.04em] tabular-nums text-white sm:text-[36px]">
+                          {progress}
+                          <span className="ml-0.5 align-baseline text-[17px] font-normal tracking-normal text-white/55">
+                            %
+                          </span>
+                        </span>
+                        <div
+                          role="progressbar"
+                          aria-label="生成进度"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={progress}
+                          className="h-[3px] min-w-0 flex-1 overflow-hidden rounded-full bg-white/14"
+                        >
+                          <motion.div
+                            className="h-full rounded-full bg-[linear-gradient(90deg,#6AB783_0%,#ADDDB8_100%)] shadow-[0_0_12px_rgba(113,193,136,0.35)]"
+                            initial={{ width: "10%" }}
+                            animate={{ width: `${Math.max(10, task.progress)}%` }}
+                            transition={{ duration: 0.5, ease: "easeOut" }}
+                          />
                         </div>
                       </div>
-                      <ArrowUpRight className="h-4 w-4 text-foreground/80" />
-                    </div>
 
-                    <div className="flex items-center justify-between">
-                      <span className="font-brand text-[48px] font-light leading-none tracking-[-0.03em] text-foreground">
-                        {Math.round(task.progress)}%
-                      </span>
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#47C86D]/75 bg-[#47C86D]/30 shadow-[0_0_24px_rgba(71,200,109,0.4)]">
-                        <span className="h-2 w-2 rounded-full bg-[#080808]" />
-                      </span>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <p className="line-clamp-2 text-xs leading-relaxed text-foreground/85">
+                      <p className="mt-3 line-clamp-2 text-xs leading-[1.7] text-white/74">
                         {task.prompt}
                       </p>
-                      <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#DADADB]/24">
-                        <motion.div
-                          className="h-full rounded-full bg-[#47C86D]"
-                          initial={{ width: "8%" }}
-                          animate={{ width: `${Math.max(10, task.progress)}%` }}
-                          transition={{ duration: 0.5, ease: "easeOut" }}
-                        />
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="inline-flex min-w-0 items-center truncate rounded-full border border-white/14 bg-black/25 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-white/80 backdrop-blur-md">
+                          {formatModelDisplayName(task.model)}
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] font-medium tracking-[0.08em] text-white/58">
+                          {specTag}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -379,21 +422,22 @@ export const GalleryGrid = memo(function GalleryGrid({
           });
 
           return (
-            <div className="relative">
-              {showSparseWordmark && (
+            <>
+              {showSparseDotGrid && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 select-none"
-                >
-                  <DotMatrixWordmark
-                    text="LUMEN"
-                    className="w-full text-foreground opacity-[0.16]"
-                  />
-                </div>
+                  data-testid="gallery-dot-grid"
+                  className="pointer-events-none fixed inset-0 -z-10 text-foreground opacity-[0.08]"
+                  style={{
+                    backgroundImage:
+                      "radial-gradient(circle, currentColor 1px, transparent 1.3px)",
+                    backgroundSize: "18px 18px",
+                  }}
+                />
               )}
               <div
                 className={cn(
-                  "relative grid items-start",
+                  "grid items-start",
                   gridDensity === "s"
                     ? "gap-2.5"
                     : gridDensity === "m"
@@ -408,7 +452,7 @@ export const GalleryGrid = memo(function GalleryGrid({
                   </div>
                 ))}
               </div>
-            </div>
+            </>
           );
         })()
       )}
