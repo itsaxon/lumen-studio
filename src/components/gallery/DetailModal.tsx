@@ -61,6 +61,7 @@ export function DetailModal({
   onDelete,
 }: DetailModalProps) {
   const [zoomed, setZoomed] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   // Radix Dialog's default close-focus targets its <Trigger>, but this lightbox
   // opens programmatically (no Trigger), so the default would drop focus to
   // <body>. Capture the opener element on the open transition and restore it.
@@ -80,18 +81,32 @@ export function DetailModal({
   useEffect(() => {
     setZoomed(false);
     setMediaFailed(false);
+    setFullscreen(false);
   }, [item?.id]);
 
   // Esc is handled by Radix; arrows navigate between works.
   useEffect(() => {
-    if (!item) return;
+    if (!item || fullscreen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft" && hasPrev) onPrev();
       if (e.key === "ArrowRight" && hasNext) onNext();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [item, hasPrev, hasNext, onPrev, onNext]);
+  }, [item, fullscreen, hasPrev, hasNext, onPrev, onNext]);
+
+  // Escape should leave fullscreen without closing the detail dialog.
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [fullscreen]);
 
   const copyText = async (text: string) => {
     try {
@@ -173,44 +188,23 @@ export function DetailModal({
                   </button>
                 </div>
 
-                {/* Prev / Next Floating Circular Arrows */}
-                {hasPrev && (
-                  <button
-                    type="button"
-                    aria-label="上一件作品"
-                    onClick={onPrev}
-                    className="frost-pill absolute left-3 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer sm:left-6"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                )}
-                {hasNext && (
-                  <button
-                    type="button"
-                    aria-label="下一件作品"
-                    onClick={onNext}
-                    className="frost-pill absolute right-3 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer sm:right-6"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                )}
-
                 {/* Full-Resolution Media */}
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, scale: 0.98 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className={cn(
-                    "flex items-center justify-center",
-                    zoomed ? "min-w-max cursor-zoom-out" : "max-h-full max-w-full",
-                  )}
-                  onClick={
-                    item.mediaType === "image" && !mediaFailed
-                      ? () => setZoomed((z) => !z)
-                      : undefined
-                  }
-                >
+                <div className="flex flex-col items-center">
+                  <motion.div
+                    key={item.id}
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    className={cn(
+                      "flex items-center justify-center",
+                      zoomed ? "min-w-max cursor-zoom-out" : "max-h-full max-w-full",
+                    )}
+                    onClick={
+                      item.mediaType === "image" && !mediaFailed
+                        ? () => setFullscreen(true)
+                        : undefined
+                    }
+                  >
                   {mediaFailed ? (
                     <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#DADADB]/20 bg-[#121214] px-10 py-12 text-[#8A8A92]">
                       <ImageOff className="h-8 w-8" aria-hidden="true" />
@@ -255,12 +249,28 @@ export function DetailModal({
                       )}
                     />
                   )}
-                </motion.div>
-              </div>
-
-              {/* Bottom Keyboard Counter Pill (desktop) */}
-              <div className="frost-pill pointer-events-none absolute bottom-5 left-1/2 hidden -translate-x-1/2 rounded-full px-3.5 py-1.5 text-[11px] text-[#DADADB]/85 sm:block">
-                {currentIndex + 1} / {totalCount} · ← → 切换作品 · Esc 关闭
+                  </motion.div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="上一件作品"
+                      onClick={onPrev}
+                      disabled={!hasPrev}
+                      className="frost-pill flex h-10 w-10 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer disabled:pointer-events-none disabled:opacity-25"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="下一件作品"
+                      onClick={onNext}
+                      disabled={!hasNext}
+                      className="frost-pill flex h-10 w-10 items-center justify-center rounded-full text-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer disabled:pointer-events-none disabled:opacity-25"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Right Detached Floating Frosted Glass HUD Panel */}
@@ -277,7 +287,7 @@ export function DetailModal({
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      {/* Compact counter for mobile (desktop pill lives on the stage) */}
+                      {/* Compact counter for mobile */}
                       <span className="font-mono text-[11px] text-muted-foreground sm:hidden">
                         {currentIndex + 1} / {totalCount}
                       </span>
@@ -360,7 +370,16 @@ export function DetailModal({
                         </>
                       ) : (
                         <>
-                          <Button variant="default" size="sm" className="flex-1" asChild>
+                          <Button
+                            variant="default"
+                            size="sm"
+                            className="flex-1"
+                            onClick={() => void copyText(item.prompt)}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                            复制提示词
+                          </Button>
+                          <Button variant="frost" size="sm" asChild>
                             <a
                               href={resolveGalleryAssetUrl(item.filePath)}
                               download={item.filePath.split("/").pop()}
@@ -368,10 +387,6 @@ export function DetailModal({
                               <Download className="h-3.5 w-3.5" />
                               下载
                             </a>
-                          </Button>
-                          <Button variant="frost" size="sm" onClick={() => void copyText(item.prompt)}>
-                            <Copy className="h-3.5 w-3.5" />
-                            复制提示词
                           </Button>
                         </>
                       )}
@@ -424,6 +439,30 @@ export function DetailModal({
                 </div>
               </aside>
             </motion.div>
+          )}
+          {item && fullscreen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="全屏查看作品"
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-[#050507]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                aria-label="关闭全屏"
+                title="关闭全屏"
+                onClick={() => setFullscreen(false)}
+                className="frost-pill absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full text-[#F4F4F5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:right-6 sm:top-6"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <img
+                src={resolveGalleryAssetUrl(item.filePath)}
+                alt={altText}
+                className="h-full w-full object-contain p-2 sm:p-8"
+              />
+            </div>
           )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

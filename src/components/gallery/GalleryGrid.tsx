@@ -134,7 +134,7 @@ export const GalleryGrid = memo(function GalleryGrid({
     >
       {/* Showcase Model Filter Strip (exact match to 05) */}
       {IS_SHOWCASE_MODE && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-1">
+        <div className="mb-5 flex flex-wrap items-center gap-3 px-1">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -167,9 +167,6 @@ export const GalleryGrid = memo(function GalleryGrid({
               );
             })}
           </div>
-          <span className="text-xs text-muted-foreground">
-            查看模型与无损原画（共 {items.length} 件）
-          </span>
         </div>
       )}
 
@@ -350,11 +347,12 @@ export const GalleryGrid = memo(function GalleryGrid({
             }
           }
 
-          for (const item of items) {
+          items.forEach((item, index) => {
             cards.push(
               <GalleryCard
                 key={item.id}
                 item={item}
+                number={items.length - index}
                 authorMode={authorMode}
                 compact={isCompact}
                 onOpen={onOpenItem}
@@ -362,7 +360,7 @@ export const GalleryGrid = memo(function GalleryGrid({
                 onToggleShowcase={onToggleShowcase}
               />,
             );
-          }
+          });
 
           const columns: ReactNode[][] = Array.from({ length: columnCount }, () => []);
           cards.forEach((card, idx) => {

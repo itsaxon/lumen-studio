@@ -55,4 +55,20 @@ describe("TopBar utility controls", () => {
     expect(screen.getByLabelText("搜索作品")).toBeInTheDocument();
     expect(screen.getByTitle("切换主题")).toBeInTheDocument();
   });
+
+  it("condenses the sticky bar once the page is scrolled", () => {
+    const { container } = render(
+      <TopBar modelOptions={[]} totalFiltered={0} onExportSelected={() => {}} />,
+    );
+    const bar = container.querySelector(".frost-bar");
+    expect(bar).toHaveClass("h-[54px]");
+
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 120 });
+    fireEvent.scroll(window);
+    expect(bar).toHaveClass("h-11");
+
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+    fireEvent.scroll(window);
+    expect(bar).toHaveClass("h-[54px]");
+  });
 });

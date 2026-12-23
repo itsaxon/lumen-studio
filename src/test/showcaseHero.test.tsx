@@ -3,11 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShowcaseHero } from "@/components/showcase/ShowcaseHero";
 import type { GalleryItem } from "@/types";
 
-// The WebGL shader is irrelevant to these DOM assertions.
-vi.mock("@/components/motion/FluidShaderCanvas", () => ({
-  FluidShaderCanvas: () => null,
-}));
-
 function item(id: string, patch: Partial<GalleryItem> = {}): GalleryItem {
   return {
     id,
@@ -107,6 +102,8 @@ describe("ShowcaseHero — random, neutral, rightward marquee (owner acceptance)
   it("uses the shared dot-matrix hero without the removed copy or pause control", () => {
     const { container } = render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
     expect(container.querySelector("canvas")).toBeInTheDocument();
+    expect(container.firstElementChild).not.toHaveClass("dark");
+    expect(screen.queryByText("GPT IMAGE 2.6")).toBeNull();
     expect(screen.queryByText("光影所至，帧帧原画。")).toBeNull();
     expect(screen.queryByText("浏览作品集")).toBeNull();
     expect(screen.queryByText("本地拉取运行")).toBeNull();

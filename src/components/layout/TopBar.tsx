@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PROVIDER_META } from "@/config/models";
@@ -62,6 +62,14 @@ export function TopBar({
   const gridDensity = useStudioStore((s) => s.gridDensity);
   const setGridDensity = useStudioStore((s) => s.setGridDensity);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [condensed, setCondensed] = useState(false);
+
+  useEffect(() => {
+    const updateCondensed = () => setCondensed(window.scrollY > 24);
+    updateCondensed();
+    window.addEventListener("scroll", updateCondensed, { passive: true });
+    return () => window.removeEventListener("scroll", updateCondensed);
+  }, []);
 
   const densityOptions: Array<{ id: GridDensity; label: string; title: string }> = [
     { id: "s", label: "S", title: "小图视图（每行更多）" },
@@ -101,8 +109,18 @@ export function TopBar({
   const logoSrc = `${BASE}/${theme === "dark" ? "logo-dark.png" : "logo-light.png"}`;
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:pt-3.5">
-      <div className="frost-bar pointer-events-auto mx-auto flex h-[54px] max-w-[1680px] items-center justify-between gap-2 rounded-full px-3 sm:gap-3 sm:px-4">
+    <header
+      className={cn(
+        "pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-[padding] duration-300 ease-out sm:px-6 sm:pt-3.5",
+        condensed && "pt-[max(0.4rem,env(safe-area-inset-top))] sm:pt-2",
+      )}
+    >
+      <div
+        className={cn(
+          "frost-bar pointer-events-auto mx-auto flex max-w-[1680px] items-center justify-between gap-2 rounded-full px-3 transition-[height,padding,box-shadow] duration-300 ease-out sm:gap-3 sm:px-4",
+          condensed ? "h-11 px-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.35)] sm:px-3" : "h-[54px]",
+        )}
+      >
         {/* Left: User Logo + Brand Wordmark ONLY */}
         <button
           type="button"

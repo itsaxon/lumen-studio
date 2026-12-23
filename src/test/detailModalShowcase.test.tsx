@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/services/api", async (importOriginal) => {
@@ -66,5 +66,41 @@ describe("DetailModal showcase trimming", () => {
     expect(screen.getByText("提示词")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "复制提示词" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "下载" })).toBeInTheDocument();
+  });
+
+  it("makes the copy action the wide button and puts it before download", () => {
+    renderDetail();
+
+    const copy = screen.getByRole("button", { name: "复制提示词" });
+    const download = screen.getByRole("link", { name: "下载" });
+    expect(copy).toHaveClass("flex-1");
+    expect(download).not.toHaveClass("flex-1");
+    expect(copy.compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the icon-only pager directly under the image", () => {
+    renderDetail();
+
+    const image = screen.getByAltText(item.prompt);
+    const prev = screen.getByRole("button", { name: "上一件作品" });
+    const next = screen.getByRole("button", { name: "下一件作品" });
+    expect(screen.queryByText(/切换作品/)).toBeNull();
+    expect(prev).toBeDisabled();
+    expect(next).toBeDisabled();
+    expect(prev.parentElement).toBe(next.parentElement);
+    expect(image.compareDocumentPosition(prev) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("opens a fullscreen viewer from the image and exposes a top-right close control", () => {
+    renderDetail();
+
+    fireEvent.click(screen.getByAltText(item.prompt));
+    const fullscreen = screen.getByRole("dialog", { name: "全屏查看作品" });
+    const close = screen.getByRole("button", { name: "关闭全屏" });
+    expect(fullscreen).toContainElement(close);
+    expect(within(fullscreen).getByAltText(item.prompt)).toBeInTheDocument();
+
+    fireEvent.click(close);
+    expect(screen.queryByRole("button", { name: "关闭全屏" })).toBeNull();
   });
 });

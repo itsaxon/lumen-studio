@@ -326,17 +326,15 @@ export function App() {
               跳到作品集
             </a>
 
-            {/* Subtle Translucent Pearl-White Top Mist (Studio Mode) */}
-            {!IS_SHOWCASE_MODE && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-72"
-                style={{
-                  background:
-                    "radial-gradient(60% 100% at 50% 0%, rgba(218,218,219,0.12) 0%, transparent 80%)",
-                }}
-              />
-            )}
+            {/* Subtle Translucent Pearl-White Top Mist (shared by studio and showcase) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-72"
+              style={{
+                background:
+                  "radial-gradient(60% 100% at 50% 0%, rgba(218,218,219,0.12) 0%, transparent 80%)",
+              }}
+            />
 
             <TopBar
               modelOptions={modelOptions}

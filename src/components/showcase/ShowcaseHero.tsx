@@ -1,16 +1,10 @@
 import { ArrowUpRight } from "lucide-react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { type CSSProperties, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { DotMatrixWordmark } from "@/components/motion/DotMatrixWordmark";
-import { cn, formatShortModelBadge } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { resolveGalleryAssetUrl } from "@/services/api";
 import type { GalleryItem } from "@/types";
-
-const FluidShaderCanvas = lazy(() =>
-  import("@/components/motion/FluidShaderCanvas").then((m) => ({
-    default: m.FluidShaderCanvas,
-  })),
-);
 
 /** Plates shown in the marquee; pool is shuffled once per mount (stable across renders). */
 const PLATE_COUNT = 12;
@@ -33,12 +27,13 @@ function shuffle<T>(input: T[]): T[] {
 
 interface HeroPlateProps {
   item: GalleryItem;
+  number: number;
   onOpenItem: (id: string) => void;
   /** Duplicate track copy: hidden from AT and keyboard. */
   duplicate?: boolean;
 }
 
-function HeroPlate({ item, onOpenItem, duplicate = false }: HeroPlateProps) {
+function HeroPlate({ item, number, onOpenItem, duplicate = false }: HeroPlateProps) {
   const hasThumb = Boolean(item.thumbPath);
   // 0 = thumbnail, 1 = original file, 2 = neutral placeholder (never a broken img)
   const [stage, setStage] = useState(hasThumb ? 0 : 1);
@@ -79,8 +74,8 @@ function HeroPlate({ item, onOpenItem, duplicate = false }: HeroPlateProps) {
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#080808]/88" />
 
       <span className="relative z-10 mt-auto flex w-full items-center justify-between">
-        <span className="font-mono text-[10px] font-medium tracking-[0.07em] text-[#F4F4F5]">
-          {formatShortModelBadge(item.model)}
+        <span className="hover-reveal font-mono text-[10px] font-medium tracking-[0.08em] text-[#F4F4F5]/75">
+          {String(number).padStart(2, "0")}
         </span>
         <ArrowUpRight className="h-4 w-4 text-white/70" />
       </span>
@@ -109,6 +104,13 @@ export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
   const plates = useMemo(() => {
     const pool = items.filter((i) => i.mediaType === "image" && (i.thumbPath || i.filePath));
     return shuffle(pool).slice(0, PLATE_COUNT);
+  }, [items]);
+  const numberById = useMemo(() => {
+    const numbers = new Map<string, number>();
+    for (const [index, item] of items.entries()) {
+      numbers.set(item.id, items.length - index);
+    }
+    return numbers;
   }, [items]);
 
   // Measure one track half and derive a constant-speed duration.
@@ -140,23 +142,8 @@ export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
   return (
     <section
       ref={containerRef}
-      className="dark relative isolate flex w-full flex-col justify-between overflow-hidden border-b border-border pt-24"
+      className="relative isolate flex w-full flex-col justify-between overflow-hidden border-b border-border pt-24"
     >
-      {/* Dark shader stage: section is scoped .dark so hero copy stays
-          high-contrast in BOTH light and dark app themes. */}
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <Suspense fallback={<div className="h-full w-full bg-[#080808]" />}>
-          <FluidShaderCanvas intensity={0.95} />
-        </Suspense>
-        <div
-          className="absolute inset-x-0 top-0 h-px"
-          style={{
-            background:
-              "linear-gradient(90deg, transparent 15%, rgba(218,218,219,0.5) 50%, transparent 85%)",
-          }}
-        />
-      </div>
-
       <motion.div
         style={{ y: yTitle, opacity: opacityHero }}
         className="mx-auto w-full max-w-[1680px] px-3 pt-4 sm:px-6"
@@ -193,10 +180,21 @@ export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
               style={{ "--marquee-duration": `${durationSec}s` } as CSSProperties}
             >
               {plates.map((item) => (
-                <HeroPlate key={item.id} item={item} onOpenItem={onOpenItem} />
+                <HeroPlate
+                  key={item.id}
+                  item={item}
+                  number={numberById.get(item.id) ?? 0}
+                  onOpenItem={onOpenItem}
+                />
               ))}
               {plates.map((item) => (
-                <HeroPlate key={`dup-${item.id}`} item={item} onOpenItem={onOpenItem} duplicate />
+                <HeroPlate
+                  key={`dup-${item.id}`}
+                  item={item}
+                  number={numberById.get(item.id) ?? 0}
+                  onOpenItem={onOpenItem}
+                  duplicate
+                />
               ))}
             </div>
           </section>
