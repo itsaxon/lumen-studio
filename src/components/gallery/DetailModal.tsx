@@ -152,10 +152,10 @@ export function DetailModal({
               <div
                 onClick={(e) => e.stopPropagation()}
                 data-lenis-prevent
-                className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto overscroll-contain p-4 pt-16 sm:p-10"
+                className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto overscroll-contain p-4 pt-14 sm:p-10"
               >
                 {/* Top-Left Original Spec Pill */}
-                <div className="frost-pill pointer-events-none absolute left-3 top-3 z-10 flex max-w-[60vw] truncate items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11px] text-[#F4F4F5] sm:left-6 sm:top-5 sm:px-3.5">
+                <div className="frost-pill pointer-events-none absolute left-3 top-3 z-10 hidden max-w-[60vw] truncate items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11px] text-[#F4F4F5] sm:left-6 sm:top-5 sm:flex sm:px-3.5">
                   <span>原图</span>
                   {item.width && item.height && (
                     <span>
@@ -172,7 +172,7 @@ export function DetailModal({
                     <button
                       type="button"
                       onClick={() => setZoomed((z) => !z)}
-                      className="frost-pill flex h-8.5 items-center gap-1.5 rounded-full px-3 font-mono text-[11px] text-[#F4F4F5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                      className="frost-pill hidden h-8.5 items-center gap-1.5 rounded-full px-3 font-mono text-[11px] text-[#F4F4F5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:flex"
                     >
                       {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
                       <span>{zoomed ? "适应" : "100%"}</span>
@@ -233,7 +233,7 @@ export function DetailModal({
                       loop
                       playsInline
                       onError={() => setMediaFailed(true)}
-                      className="max-h-[52dvh] max-w-full rounded-2xl shadow-[0_28px_72px_rgba(0,0,0,0.85)] lg:max-h-[84vh]"
+                      className="max-h-[60dvh] max-w-full rounded-2xl shadow-[0_28px_72px_rgba(0,0,0,0.85)] sm:max-h-[52dvh] lg:max-h-[84vh]"
                     />
                   ) : (
                     <img
@@ -247,7 +247,7 @@ export function DetailModal({
                         "rounded-2xl shadow-[0_28px_72px_rgba(0,0,0,0.85)] transition-opacity duration-300",
                         zoomed
                           ? "max-h-none max-w-none"
-                          : "max-h-[52dvh] max-w-full object-contain cursor-zoom-in lg:max-h-[84vh]",
+                          : "max-h-[60dvh] max-w-full object-contain cursor-zoom-in sm:max-h-[52dvh] lg:max-h-[84vh]",
                       )}
                     />
                   )}
@@ -280,7 +280,7 @@ export function DetailModal({
                 onClick={(e) => e.stopPropagation()}
                 className="shrink-0 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 lg:w-[416px] lg:p-4 lg:pl-0"
               >
-                <div className="frost-panel flex h-full max-h-[44dvh] flex-col overflow-hidden rounded-[20px] lg:max-h-full">
+                <div className="frost-panel flex h-full max-h-[36dvh] flex-col overflow-hidden rounded-[20px] sm:max-h-[44dvh] lg:max-h-full">
                   {/* HUD Header */}
                   <div className="flex items-center justify-between border-b border-border px-5 py-4">
                     <div className="min-w-0">
@@ -452,16 +452,16 @@ export function DetailModal({
                 aria-label="关闭全屏"
                 title="关闭全屏"
                 onClick={() => setFullscreen(false)}
-                className="frost-pill absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full text-[#F4F4F5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:right-6 sm:top-6"
+                className="frost-pill absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-[#F4F4F5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:right-6 sm:top-6 sm:h-10 sm:w-10"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4 sm:h-5 sm:w-5" />
               </button>
               <img
                 src={resolveGalleryAssetUrl(item.filePath)}
                 alt={altText}
                 width={item.width}
                 height={item.height}
-                className="h-full w-full object-contain p-2 sm:p-8"
+                className="h-full w-full object-contain p-2 pt-12 sm:p-8"
               />
             </div>
           )}

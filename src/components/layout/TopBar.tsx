@@ -486,25 +486,34 @@ export function TopBar({
         </div>
       )}
 
-      {/* Compact Mobile Nav Strip */}
+      {/* Mobile breadcrumb navigation */}
       <nav
         aria-label="主导航（移动端）"
-        className="frost-bar pointer-events-auto mx-auto mt-2 flex w-fit max-w-full items-center justify-center gap-0.5 rounded-full p-1 lg:hidden"
+        className="pointer-events-auto mx-auto mt-2 flex w-fit max-w-full items-center gap-1 rounded-full bg-background/70 px-3 py-1 text-xs backdrop-blur-md lg:hidden"
       >
-        {navItems.map((item) => {
+        {navItems.map((item, index) => {
           const active = activeView === item.id;
           return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveView(item.id)}
-              className={cn(
-                "rounded-full px-2.5 py-1 text-xs transition-colors cursor-pointer sm:px-3",
-                active ? "bg-[#DADADB] font-semibold text-[#080808]" : "text-foreground/75",
+            <span key={item.id} className="flex items-center gap-1">
+              {index > 0 && (
+                <span aria-hidden="true" className="text-foreground/25">
+                  /
+                </span>
               )}
-            >
-              {item.label}
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveView(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "rounded px-1 py-0.5 transition-colors cursor-pointer",
+                  active
+                    ? "font-semibold text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {item.label}
+              </button>
+            </span>
           );
         })}
       </nav>
