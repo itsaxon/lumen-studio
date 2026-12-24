@@ -15,10 +15,13 @@ import {
   deleteGalleryItem,
   fetchGallery,
   fetchStudioProviders,
+  type GalleryResponse,
   IS_SHOWCASE_MODE,
+  reorderGalleryItems,
   updateGalleryItem,
 } from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
+import { isTerminalTaskStatus, useTaskStore } from "@/store/useTaskStore";
 import type { GalleryItem } from "@/types";
 
 // Mode-exclusive layers are lazy so the showcase bundle never ships studio
@@ -32,9 +35,23 @@ const EMPTY_ITEMS: GalleryItem[] = [];
 
 type ConfirmState = { item: GalleryItem } | null;
 
+function mergeReorderedItems(all: GalleryItem[], orderedVisibleIds: string[]): GalleryItem[] {
+  const byId = new Map(all.map((item) => [item.id, item]));
+  const orderedSet = new Set(orderedVisibleIds);
+  const orderedVisible = orderedVisibleIds
+    .map((id) => byId.get(id))
+    .filter((item): item is GalleryItem => Boolean(item));
+  if (orderedVisible.length === 0) return all;
+
+  let cursor = 0;
+  return all.map((item) => (orderedSet.has(item.id) ? orderedVisible[cursor++]! : item));
+}
+
 export function App() {
   const queryClient = useQueryClient();
   const theme = useStudioStore((s) => s.theme);
+  const gridDensity = useStudioStore((s) => s.gridDensity);
+  const setGridDensity = useStudioStore((s) => s.setGridDensity);
   const activeView = useStudioStore((s) => s.activeView);
   const searchQuery = useStudioStore((s) => s.searchQuery);
   const filterProvider = useStudioStore((s) => s.filterProvider);
@@ -48,6 +65,7 @@ export function App() {
 
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const [draggingCard, setDraggingCard] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -101,6 +119,17 @@ export function App() {
   // A brand-new local library (nothing generated yet) unlocks the first-run
   // dot-matrix empty state.
   const isLibraryEmpty = !IS_SHOWCASE_MODE && galleryQuery.isSuccess && allItems.length === 0;
+  const hasActiveTasks = useTaskStore((s) =>
+    s.tasks.some((tk) => !isTerminalTaskStatus(tk.status)),
+  );
+
+  // Keep empty Studio sessions at the default "m" density so a prior "s"/"l"
+  // choice never surprises the user when generating their first work.
+  useEffect(() => {
+    if (isLibraryEmpty && !hasActiveTasks && gridDensity !== "m") {
+      setGridDensity("m");
+    }
+  }, [isLibraryEmpty, hasActiveTasks, gridDensity, setGridDensity]);
 
   const modelOptions = useMemo(() => {
     const set = new Set<string>();
@@ -158,11 +187,10 @@ export function App() {
       return true;
     });
 
-    return [...list].sort((a, b) => {
-      const ta = new Date(a.createdAt).getTime() || 0;
-      const tb = new Date(b.createdAt).getTime() || 0;
-      return sortOrder === "oldest" ? ta - tb : tb - ta;
-    });
+    if (sortOrder === "oldest") {
+      return [...list].reverse();
+    }
+    return list;
   }, [allItems, activeView, filterProvider, filterModel, filterDate, searchQuery, sortOrder]);
 
   // Selection stays consistent with filters/deletes: resolve against the
@@ -217,11 +245,71 @@ export function App() {
     [allItems, invalidateGallery, runGuarded],
   );
 
-  // Deleting is irreversible, so every request goes through a confirmation
-  // dialog before the file is removed from local disk.
+  // Deleting from the detail modal goes through a confirmation dialog.
   const handleDelete = useCallback((item: GalleryItem) => {
     setConfirmState({ item });
   }, []);
+
+  // Dragging a card into the bottom-right wastebasket deletes it directly.
+  const handleDropDelete = useCallback(
+    (item: GalleryItem) => {
+      if (IS_SHOWCASE_MODE) return;
+      const queryKey = ["gallery", "studio"] as const;
+      const previous = queryClient.getQueryData<GalleryResponse>(queryKey);
+
+      if (previous) {
+        queryClient.setQueryData<GalleryResponse>(queryKey, {
+          ...previous,
+          items: previous.items.filter((i) => i.id !== item.id),
+        });
+      }
+      if (selectedItemId === item.id) setSelectedItemId(null);
+
+      void deleteGalleryItem(item.id)
+        .then(async () => {
+          await invalidateGallery();
+          toast.success("已删除作品");
+        })
+        .catch((err) => {
+          if (previous) {
+            queryClient.setQueryData(queryKey, previous);
+          }
+          toast.error(err instanceof Error ? err.message : "删除作品失败");
+        });
+    },
+    [invalidateGallery, queryClient, selectedItemId, setSelectedItemId],
+  );
+
+  const handleReorderItems = useCallback(
+    (orderedVisibleIds: string[]) => {
+      if (IS_SHOWCASE_MODE || orderedVisibleIds.length < 2) return;
+      const canonicalVisible =
+        sortOrder === "oldest" ? [...orderedVisibleIds].reverse() : orderedVisibleIds;
+      const queryKey = ["gallery", "studio"] as const;
+      const previous = queryClient.getQueryData<GalleryResponse>(queryKey);
+      const baseItems = previous?.items ?? allItems;
+      const nextItems = mergeReorderedItems(baseItems, canonicalVisible);
+      const unchanged =
+        nextItems.length === baseItems.length &&
+        nextItems.every((item, idx) => item.id === baseItems[idx]?.id);
+      if (unchanged) return;
+
+      if (previous) {
+        queryClient.setQueryData<GalleryResponse>(queryKey, {
+          ...previous,
+          items: nextItems,
+        });
+      }
+
+      void reorderGalleryItems(nextItems.map((i) => i.id)).catch((err) => {
+        if (previous) {
+          queryClient.setQueryData(queryKey, previous);
+        }
+        toast.error(err instanceof Error ? err.message : "保存排序失败");
+      });
+    },
+    [allItems, queryClient, sortOrder],
+  );
 
   const runConfirm = useCallback(async () => {
     if (!confirmState) return;
@@ -305,7 +393,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider delayDuration={200}>
-        <SmoothScrollProvider extraLocked={confirmState !== null}>
+        <SmoothScrollProvider extraLocked={confirmState !== null || draggingCard}>
           {/* isolate: negative-z mist and dot-grid layers must paint above this shell's background. */}
           <div className="relative isolate min-h-dvh bg-background text-foreground">
             <a
@@ -343,6 +431,9 @@ export function App() {
                 onRetry={() => void galleryQuery.refetch()}
                 onOpenItem={handleOpenItem}
                 onToggleFavorite={handleToggleFavorite}
+                onReorderItems={IS_SHOWCASE_MODE ? undefined : handleReorderItems}
+                onDropDelete={IS_SHOWCASE_MODE ? undefined : handleDropDelete}
+                onDragActiveChange={setDraggingCard}
               />
             </main>
 

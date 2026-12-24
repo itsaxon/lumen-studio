@@ -150,6 +150,17 @@ export async function deleteGalleryItem(id: string): Promise<void> {
   if (!resp.ok) throw new Error("Failed to delete item");
 }
 
+export async function reorderGalleryItems(ids: string[]): Promise<string[]> {
+  const resp = await fetch("/api/gallery/order", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (!resp.ok) throw await errorFromResponse(resp, "保存排序失败");
+  const data = (await resp.json()) as { ids?: string[] };
+  return Array.isArray(data.ids) ? data.ids : ids;
+}
+
 export async function exportGalleryZip(ids: string[]): Promise<Blob> {
   const resp = await fetch("/api/gallery/export", {
     method: "POST",

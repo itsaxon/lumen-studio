@@ -9,6 +9,8 @@ import {
   deleteItemForever,
   exportItemsToZip,
   importArchiveFromZip,
+  readGalleryOrder,
+  saveGalleryOrder,
   saveGeneratedMedia,
   scanGallery,
   updateItemMetadata,
@@ -148,5 +150,37 @@ describe("galleryStorage local disk persistence & recovery", () => {
     const studioAfterDelete = await scanGallery(tmpDir, "studio");
     expect(studioAfterDelete.items).toHaveLength(0);
     expect(studioAfterDelete.stats.privateBytes).toBe(0);
+  });
+
+  it("persists custom drag-and-drop order, prepends newly generated items, and cleans deleted ids", async () => {
+    const baseInput = {
+      mediaType: "image" as const,
+      mode: "text-to-image" as const,
+      provider: "openai" as const,
+      model: "gpt-image-2.6-flare",
+      params: { size: "1024x1024" },
+      sourceBase64: samplePngBase64,
+      sourceMimeType: "image/png",
+      isPrivate: true,
+    };
+
+    const first = await saveGeneratedMedia({ ...baseInput, id: "item_a", prompt: "A" }, tmpDir);
+    const second = await saveGeneratedMedia({ ...baseInput, id: "item_b", prompt: "B" }, tmpDir);
+    const third = await saveGeneratedMedia({ ...baseInput, id: "item_c", prompt: "C" }, tmpDir);
+
+    await saveGalleryOrder([first.id, third.id, second.id], tmpDir);
+    const orderedScan = await scanGallery(tmpDir, "studio");
+    expect(orderedScan.items.map((i) => i.id)).toEqual(["item_a", "item_c", "item_b"]);
+
+    // Newly generated media prepends to the top while preserving the custom order below.
+    const fourth = await saveGeneratedMedia({ ...baseInput, id: "item_d", prompt: "D" }, tmpDir);
+    const afterNew = await scanGallery(tmpDir, "studio");
+    expect(afterNew.items.map((i) => i.id)).toEqual([fourth.id, "item_a", "item_c", "item_b"]);
+
+    // Deleting an item removes its id from .order.json too.
+    await deleteItemForever("item_c", tmpDir);
+    expect(await readGalleryOrder(tmpDir)).toEqual(["item_d", "item_a", "item_b"]);
+    const afterDelete = await scanGallery(tmpDir, "studio");
+    expect(afterDelete.items.map((i) => i.id)).toEqual(["item_d", "item_a", "item_b"]);
   });
 });

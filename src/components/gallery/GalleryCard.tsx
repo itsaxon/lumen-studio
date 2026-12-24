@@ -1,5 +1,6 @@
 import { Check, Globe, Heart, ImageOff, Play } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
+import { memo, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { cn, formatShortModelBadge, formatVideoClock } from "@/lib/utils";
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
@@ -16,6 +17,12 @@ interface GalleryCardProps {
   number: number;
   authorMode?: boolean;
   compact?: boolean;
+  canDrag?: boolean;
+  isDragging?: boolean;
+  isAnyDragging?: boolean;
+  cardRef?: (el: HTMLDivElement | null) => void;
+  onCardPointerDown?: (item: GalleryItem, event: ReactPointerEvent<HTMLDivElement>) => void;
+  shouldSuppressClick?: (itemId: string) => boolean;
   onOpen: (id: string) => void;
   onToggleFavorite: (item: GalleryItem) => void;
   onToggleShowcase?: (item: GalleryItem) => void;
@@ -26,6 +33,12 @@ function GalleryCardImpl({
   number,
   authorMode = false,
   compact = false,
+  canDrag = false,
+  isDragging = false,
+  isAnyDragging = false,
+  cardRef,
+  onCardPointerDown,
+  shouldSuppressClick,
   onOpen,
   onToggleFavorite,
   onToggleShowcase,
@@ -52,7 +65,7 @@ function GalleryCardImpl({
         : undefined),
   );
   const handleMouseEnter = () => {
-    if (item.mediaType !== "video" || !FINE_POINTER || failed) return;
+    if (isAnyDragging || item.mediaType !== "video" || !FINE_POINTER || failed) return;
     setHoveringVideo(true);
     playTimerRef.current = window.setTimeout(() => {
       void videoRef.current?.play().catch(() => {});
@@ -71,11 +84,17 @@ function GalleryCardImpl({
   };
 
   const handleClick = () => {
+    if (shouldSuppressClick?.(item.id)) return;
     if (selectMode) {
       toggleItemSelected(item.id);
       return;
     }
     onOpen(item.id);
+  };
+
+  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!canDrag || selectMode) return;
+    onCardPointerDown?.(item, e);
   };
 
   const altText = item.prompt.slice(0, 100);
@@ -87,24 +106,41 @@ function GalleryCardImpl({
         ? "16 / 9"
         : undefined;
 
+  const formattedNumber = String(number).padStart(2, "0");
+
   return (
-    <div
+    <motion.div
+      ref={cardRef}
+      layout="position"
+      transition={{ layout: { type: "spring", stiffness: 420, damping: 34 } }}
+      data-gallery-card-id={item.id}
+      data-dragging={isDragging ? "true" : undefined}
       className={cn(
-        "break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_260px]",
+        "break-inside-avoid",
+        !isAnyDragging && "[content-visibility:auto] [contain-intrinsic-size:auto_260px]",
+        canDrag && "select-none [-webkit-touch-callout:none]",
         compact ? "mb-2.5" : "mb-3.5 sm:mb-4",
       )}
+      onPointerDown={handlePointerDown}
+      onContextMenu={(e) => {
+        if (canDrag && isAnyDragging) e.preventDefault();
+      }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       <TiltCard
         onClick={handleClick}
+        disableTilt={isAnyDragging}
         aria-label={`${altText || "作品"}，打开详情`}
         aria-pressed={selectMode ? isSelected : undefined}
         className={cn(
-          "group relative overflow-hidden rounded-[18px] border bg-surface cursor-pointer transition-colors duration-300",
-          isSelected && !IS_SHOWCASE_MODE
-            ? "border-[#47C86D] ring-2 ring-[#47C86D]/50"
-            : "border-[#DADADB]/16 hover:border-[#DADADB]/40",
+          "group relative overflow-hidden rounded-[18px] border bg-surface transition-colors duration-300",
+          isAnyDragging ? "cursor-grabbing" : "cursor-pointer",
+          isDragging
+            ? "border-dashed border-foreground/30 bg-foreground/[0.04]"
+            : isSelected && !IS_SHOWCASE_MODE
+              ? "border-[#47C86D] ring-2 ring-[#47C86D]/50"
+              : "border-[#DADADB]/16 hover:border-[#DADADB]/40",
         )}
       >
         <div
@@ -123,17 +159,18 @@ function GalleryCardImpl({
               <img
                 src={thumbUrl}
                 alt={altText}
+                draggable={false}
                 loading="lazy"
                 decoding="async"
                 onLoad={() => setLoaded(true)}
                 onError={() => setFailed(true)}
                 className={cn(
                   "h-full w-full object-cover transition-opacity duration-300",
-                  loaded ? "opacity-100" : "opacity-0",
-                  hoveringVideo && "opacity-0",
+                  isDragging ? "opacity-20" : loaded ? "opacity-100" : "opacity-0",
+                  hoveringVideo && !isDragging && "opacity-0",
                 )}
               />
-              {hoveringVideo && (
+              {hoveringVideo && !isDragging && (
                 <video
                   ref={videoRef}
                   src={originalUrl}
@@ -151,19 +188,21 @@ function GalleryCardImpl({
             <img
               src={thumbUrl}
               alt={altText}
+              draggable={false}
               loading="lazy"
               decoding="async"
               onLoad={() => setLoaded(true)}
               onError={() => setFailed(true)}
               className={cn(
-                "block h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.035]",
-                loaded ? "opacity-100" : "opacity-0",
+                "block h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out",
+                !isAnyDragging && "group-hover:scale-[1.035]",
+                isDragging ? "opacity-20" : loaded ? "opacity-100" : "opacity-0",
               )}
             />
           )}
 
           {/* Floating video button (play + duration) — dark transparent glass matching 07/08 */}
-          {item.mediaType === "video" && (
+          {item.mediaType === "video" && !isDragging && (
             <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 flex h-[26px] items-center gap-1.5 rounded-full border border-[#DADADB]/27 bg-[#080808]/20 px-2.5 text-[10px] font-medium tracking-[0.04em] text-[#F4F4F5] backdrop-blur-[18px]">
               <Play className="h-2.5 w-2.5 fill-current" />
               <span className="font-mono">{videoDurationLabel}</span>
@@ -186,7 +225,7 @@ function GalleryCardImpl({
           )}
 
           {/* Quick Action (favorite): hover on desktop, always visible on touch */}
-          {!selectMode && !IS_SHOWCASE_MODE && (
+          {!selectMode && !IS_SHOWCASE_MODE && !isAnyDragging && (
             <div className="hover-reveal absolute right-3.5 top-3.5 z-20 flex items-center gap-1.5">
               {authorMode && onToggleShowcase && (
                 <button
@@ -227,18 +266,27 @@ function GalleryCardImpl({
             </div>
           )}
 
-          {/* Bottom Scrim + Model Capsule: hover on desktop, subtle always-on on touch */}
-          <div className="hover-reveal pointer-events-none absolute inset-x-0 bottom-0 hidden items-end justify-between gap-3 bg-gradient-to-t from-[#080808]/88 via-[#080808]/32 to-transparent p-3.5 pt-16 lg:flex">
+          {/* Bottom Scrim + Model Capsule: hover on desktop, live-visible while reordering */}
+          <div
+            style={isAnyDragging ? { opacity: 1, transform: "none" } : undefined}
+            className={cn(
+              "hover-reveal pointer-events-none absolute inset-x-0 bottom-0 hidden items-end justify-between gap-3 bg-gradient-to-t from-[#080808]/88 via-[#080808]/32 to-transparent p-3.5 pt-16 lg:flex",
+              isAnyDragging && "flex",
+            )}
+          >
             <span className="inline-flex items-center rounded-full border border-[#DADADB]/34 bg-[#DADADB]/20 px-2.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.07em] text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
               {uppercaseModel}
             </span>
-            <span className="font-mono text-[10px] font-medium tracking-[0.08em] text-[#F4F4F5]/75">
-              {String(number).padStart(2, "0")}
+            <span
+              data-testid={`card-number-${item.id}`}
+              className="font-mono text-[10px] font-medium tracking-[0.08em] text-[#F4F4F5]/75"
+            >
+              {formattedNumber}
             </span>
           </div>
         </div>
       </TiltCard>
-    </div>
+    </motion.div>
   );
 }
 

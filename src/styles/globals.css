@@ -241,53 +241,10 @@
   border-color: rgba(218, 218, 219, 0.38);
 }
 
-/* Generating card: an image-shaped latent field rather than a glass UI tile. */
+/* Generating card: darkroom base + scrim framing the React Bits Grainient breathing core. */
 .generation-card {
   isolation: isolate;
-  background-color: #0b100e;
-}
-
-.generation-card__atmosphere {
-  position: absolute;
-  inset: -18%;
-  background:
-    radial-gradient(40% 22% at 75% 22%, rgba(218, 232, 221, 0.22) 0%, transparent 72%),
-    radial-gradient(
-      50% 26% at 42% 33%,
-      rgba(136, 187, 152, 0.4) 0%,
-      rgba(78, 136, 102, 0.2) 48%,
-      transparent 78%
-    ),
-    radial-gradient(55% 26% at 74% 50%, rgba(84, 153, 111, 0.34) 0%, transparent 76%),
-    radial-gradient(60% 34% at 35% 69%, rgba(47, 98, 74, 0.44) 0%, transparent 78%),
-    linear-gradient(155deg, #142019 0%, #0c1310 48%, #07090a 100%);
-  filter: blur(20px) saturate(1.02);
-  transform-origin: center;
-  animation: generation-aura-drift 13s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-.generation-card__atmosphere::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 24%,
-    rgba(219, 236, 225, 0.11) 43%,
-    transparent 61%
-  );
-  mix-blend-mode: screen;
-}
-
-.generation-card__grain {
-  position: absolute;
-  inset: 0;
-  opacity: 0.22;
-  mix-blend-mode: soft-light;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
-  background-size: 200px 200px;
+  background: radial-gradient(60% 45% at 50% 42%, rgba(45, 122, 76, 0.34) 0%, #080c0a 75%);
 }
 
 .generation-card__scrim {
@@ -295,23 +252,14 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(4, 7, 5, 0.56) 0%, rgba(4, 7, 5, 0) 22%),
-    linear-gradient(180deg, rgba(4, 7, 5, 0) 38%, rgba(4, 7, 5, 0.64) 64%, rgba(4, 7, 5, 0.96) 100%);
-}
-
-@keyframes generation-aura-drift {
-  0% {
-    transform: translate3d(-2.5%, 1.5%, 0) scale(1.02) rotate(-1deg);
-  }
-  100% {
-    transform: translate3d(2%, -2%, 0) scale(1.05) rotate(0.7deg);
-  }
+    linear-gradient(180deg, rgba(4, 7, 5, 0.52) 0%, rgba(4, 7, 5, 0) 24%),
+    linear-gradient(180deg, rgba(4, 7, 5, 0) 40%, rgba(4, 7, 5, 0.62) 68%, rgba(4, 7, 5, 0.94) 100%);
 }
 
 @keyframes generation-beacon {
   0% {
     transform: scale(1);
-    opacity: 0.45;
+    opacity: 0.55;
   }
   70%,
   100% {
@@ -321,7 +269,7 @@
 }
 
 .generation-card__beacon-ring {
-  animation: generation-beacon 2.8s ease-out infinite;
+  animation: generation-beacon 2.4s ease-out infinite;
 }
 
 /* Blur-to-sharp media arrival reveal */
@@ -424,7 +372,6 @@
     animation: none;
     will-change: auto;
   }
-  .generation-card__atmosphere,
   .generation-card__beacon-ring,
   .animate-pulse,
   .animate-spin {

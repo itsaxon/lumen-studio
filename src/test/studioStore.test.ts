@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { ReferenceAsset } from "@/types";
 
@@ -52,5 +52,38 @@ describe("useStudioStore — mode/reference consistency (validation-bypass regre
     expect(useStudioStore.getState().batchCount).toBe(4);
     useStudioStore.getState().setBatchCount(-3);
     expect(useStudioStore.getState().batchCount).toBe(1);
+  });
+
+  it("ignores legacy persisted gridDensity on rehydration and always defaults to M", async () => {
+    const backing = new Map<string, string>();
+    backing.set(
+      "lumen-studio-prefs-v2",
+      JSON.stringify({ state: { theme: "light", gridDensity: "l" }, version: 0 }),
+    );
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => backing.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        backing.set(key, value);
+      },
+      removeItem: (key: string) => {
+        backing.delete(key);
+      },
+    });
+
+    try {
+      useStudioStore.setState({ theme: "dark", gridDensity: "l" });
+
+      await useStudioStore.persist.rehydrate();
+
+      const s = useStudioStore.getState();
+      expect(s.theme).toBe("light");
+      expect(s.gridDensity).toBe("m");
+
+      const partialize = useStudioStore.persist.getOptions().partialize;
+      expect(partialize?.(s)).toEqual({ theme: "light" });
+    } finally {
+      vi.unstubAllGlobals();
+      useStudioStore.setState({ theme: "dark", gridDensity: "m" });
+    }
   });
 });

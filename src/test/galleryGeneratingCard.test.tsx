@@ -55,6 +55,9 @@ describe("GalleryGrid generating card", () => {
 
     const card = screen.getByRole("button", { name: "生成中，进度 20%，打开任务抽屉" });
     expect(card.style.aspectRatio).toBe("0.5625");
+    expect(card.querySelector('[data-testid="generation-grainient"]')).toBeInTheDocument();
+    expect(card.querySelector(".generation-card__sweep")).toBeNull();
+    expect(card.querySelector(".generation-card__rim")).toBeNull();
     expect(screen.getByRole("progressbar", { name: "生成进度" })).toHaveAttribute(
       "aria-valuenow",
       "20",

@@ -1,14 +1,56 @@
 import { AlertTriangle, ArrowUpRight, RefreshCw, SearchX, Sparkles } from "lucide-react";
-import { motion } from "motion/react";
-import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
+import { motion, useMotionValue } from "motion/react";
+import {
+  memo,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { GalleryCard } from "@/components/gallery/GalleryCard";
 import { DotMatrixWordmark } from "@/components/motion/DotMatrixWordmark";
+import { Grainient } from "@/components/motion/Grainient";
 import { Button } from "@/components/ui/button";
 import { cn, formatModelDisplayName } from "@/lib/utils";
-import { IS_SHOWCASE_MODE } from "@/services/api";
-import { useTaskStore } from "@/store/useTaskStore";
+import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
 import { type GridDensity, useStudioStore } from "@/store/useStudioStore";
+import { useTaskStore } from "@/store/useTaskStore";
 import type { GalleryItem, GenerationTask } from "@/types";
+
+const LONG_PRESS_MS = 140;
+const HOLD_MOVE_TOLERANCE_PX = 8;
+
+interface DragSession {
+  item: GalleryItem;
+  pointerId: number;
+  width: number;
+  height: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+interface PendingPress {
+  timerId: number;
+  item: GalleryItem;
+  pointerId: number;
+  pointerType: string;
+  startX: number;
+  startY: number;
+  cardRect: { left: number; top: number; width: number; height: number };
+}
+
+function moveArrayItem<T>(list: T[], fromIndex: number, toIndex: number): T[] {
+  if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return list;
+  const next = [...list];
+  const [moved] = next.splice(fromIndex, 1);
+  if (moved === undefined) return list;
+  next.splice(toIndex, 0, moved);
+  return next;
+}
 
 interface GalleryGridProps {
   items: GalleryItem[];
@@ -21,6 +63,9 @@ interface GalleryGridProps {
   onOpenItem: (id: string) => void;
   onToggleFavorite: (item: GalleryItem) => void;
   onToggleShowcase?: (item: GalleryItem) => void;
+  onReorderItems?: (orderedIds: string[]) => void;
+  onDropDelete?: (item: GalleryItem) => void;
+  onDragActiveChange?: (active: boolean) => void;
 }
 
 function getColumnCount(width: number, density: GridDensity): number {
@@ -55,6 +100,8 @@ function useColumnCount(density: GridDensity): number {
   }, []);
   return getColumnCount(width, density);
 }
+
+const GENERATION_GRAINIENT_COLORS = ["#070a08", "#0f2419", "#255d3d", "#5aa879"];
 
 /**
  * Match an in-flight card to the frame it will become, so the masonry never
@@ -95,6 +142,9 @@ export const GalleryGrid = memo(function GalleryGrid({
   onOpenItem,
   onToggleFavorite,
   onToggleShowcase,
+  onReorderItems,
+  onDropDelete,
+  onDragActiveChange,
 }: GalleryGridProps) {
   const activeView = useStudioStore((s) => s.activeView);
   const filterModel = useStudioStore((s) => s.filterModel);
@@ -107,7 +157,390 @@ export const GalleryGrid = memo(function GalleryGrid({
   const setFilterDate = useStudioStore((s) => s.setFilterDate);
   const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
   const gridDensity = useStudioStore((s) => s.gridDensity);
+  const selectMode = useStudioStore((s) => s.selectMode);
   const tasks = useTaskStore((s) => s.tasks);
+
+  const canDrag = !IS_SHOWCASE_MODE && !selectMode && Boolean(onReorderItems || onDropDelete);
+
+  const [dragSession, setDragSession] = useState<DragSession | null>(null);
+  const [previewOrderIds, setPreviewOrderIds] = useState<string[] | null>(null);
+  const [overTrash, setOverTrash] = useState(false);
+
+  const ghostX = useMotionValue(0);
+  const ghostY = useMotionValue(0);
+
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const onReorderRef = useRef(onReorderItems);
+  onReorderRef.current = onReorderItems;
+  const onDropDeleteRef = useRef(onDropDelete);
+  onDropDeleteRef.current = onDropDelete;
+  const onDragActiveChangeRef = useRef(onDragActiveChange);
+  onDragActiveChangeRef.current = onDragActiveChange;
+
+  const cardElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const cardRefCallbacksRef = useRef<Map<string, (el: HTMLDivElement | null) => void>>(new Map());
+  const trashZoneRef = useRef<HTMLDivElement | null>(null);
+  const pendingPressRef = useRef<PendingPress | null>(null);
+  const activeDragRef = useRef<DragSession | null>(null);
+  const previewOrderRef = useRef<string[] | null>(null);
+  const initialOrderRef = useRef<string[]>([]);
+  const overTrashRef = useRef(false);
+  const lastSwappedTargetIdRef = useRef<string | null>(null);
+  const suppressClickRef = useRef<{ itemId: string; expiresAt: number } | null>(null);
+  const pointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const autoScrollRafRef = useRef(0);
+  const detachListenersRef = useRef<(() => void) | null>(null);
+
+  const registerCardRef = useCallback((id: string) => {
+    let cb = cardRefCallbacksRef.current.get(id);
+    if (!cb) {
+      cb = (el: HTMLDivElement | null) => {
+        if (el) {
+          cardElementsRef.current.set(id, el);
+        } else {
+          cardElementsRef.current.delete(id);
+          cardRefCallbacksRef.current.delete(id);
+        }
+      };
+      cardRefCallbacksRef.current.set(id, cb);
+    }
+    return cb;
+  }, []);
+
+  const shouldSuppressClick = useCallback((itemId: string) => {
+    const suppressed = suppressClickRef.current;
+    if (!suppressed) return false;
+    if (suppressed.itemId === itemId && performance.now() <= suppressed.expiresAt) {
+      suppressClickRef.current = null;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const checkOverTrash = useCallback((clientX: number, clientY: number) => {
+    if (!onDropDeleteRef.current) return false;
+    const el = trashZoneRef.current;
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    return clientX >= rect.left - 24 && clientY >= rect.top - 24;
+  }, []);
+
+  const stopAutoScroll = useCallback(() => {
+    if (autoScrollRafRef.current) {
+      cancelAnimationFrame(autoScrollRafRef.current);
+      autoScrollRafRef.current = 0;
+    }
+  }, []);
+
+  const startAutoScroll = useCallback(() => {
+    stopAutoScroll();
+    const tick = () => {
+      if (!activeDragRef.current) {
+        autoScrollRafRef.current = 0;
+        return;
+      }
+      if (!overTrashRef.current) {
+        const y = pointerPosRef.current.y;
+        const topZone = 92;
+        const bottomZone = window.innerHeight - 130;
+        if (y < topZone) {
+          const factor = Math.max(0, (topZone - y) / topZone);
+          window.scrollBy(0, -Math.ceil(4 + factor * 12));
+        } else if (y > bottomZone) {
+          const factor = Math.max(0, (y - bottomZone) / 130);
+          window.scrollBy(0, Math.ceil(4 + factor * 12));
+        }
+      }
+      autoScrollRafRef.current = requestAnimationFrame(tick);
+    };
+    autoScrollRafRef.current = requestAnimationFrame(tick);
+  }, [stopAutoScroll]);
+
+  const cleanupDragState = useCallback(
+    (wasActive: boolean) => {
+      if (pendingPressRef.current) {
+        window.clearTimeout(pendingPressRef.current.timerId);
+        pendingPressRef.current = null;
+      }
+      detachListenersRef.current?.();
+      detachListenersRef.current = null;
+      stopAutoScroll();
+      activeDragRef.current = null;
+      previewOrderRef.current = null;
+      overTrashRef.current = false;
+      lastSwappedTargetIdRef.current = null;
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+      setDragSession(null);
+      setPreviewOrderIds(null);
+      setOverTrash(false);
+      if (wasActive) {
+        onDragActiveChangeRef.current?.(false);
+      }
+    },
+    [stopAutoScroll],
+  );
+
+  useEffect(() => () => cleanupDragState(Boolean(activeDragRef.current)), [cleanupDragState]);
+
+  const handleCardPointerDown = useCallback(
+    (item: GalleryItem, event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!canDrag) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if ((event.target as HTMLElement | null)?.closest("button")) return;
+
+      // Clear any leftover press before starting a fresh one.
+      cleanupDragState(Boolean(activeDragRef.current));
+
+      const cardEl = cardElementsRef.current.get(item.id) ?? event.currentTarget;
+      const rawRect = cardEl.getBoundingClientRect();
+      const cardRect = {
+        left: rawRect.left,
+        top: rawRect.top,
+        width: rawRect.width > 0 ? rawRect.width : 220,
+        height: rawRect.height > 0 ? rawRect.height : 280,
+      };
+      const pointerId = event.pointerId;
+      const pointerType = event.pointerType;
+      const startX = event.clientX;
+      const startY = event.clientY;
+      pointerPosRef.current = { x: startX, y: startY };
+
+      const activateDrag = () => {
+        const pending = pendingPressRef.current;
+        if (!pending || pending.pointerId !== pointerId) return;
+        window.clearTimeout(pending.timerId);
+        pendingPressRef.current = null;
+
+        const ghostWidth = Math.min(pending.cardRect.width, 260);
+        const ratio = pending.cardRect.height / Math.max(pending.cardRect.width, 1);
+        const ghostHeight = Math.min(Math.max(ghostWidth * ratio, 120), 380);
+        const scaleX = ghostWidth / Math.max(pending.cardRect.width, 1);
+        const scaleY = ghostHeight / Math.max(pending.cardRect.height, 1);
+        const offsetX = Math.max(
+          20,
+          Math.min(ghostWidth - 20, (pointerPosRef.current.x - pending.cardRect.left) * scaleX),
+        );
+        const offsetY = Math.max(
+          20,
+          Math.min(ghostHeight - 20, (pointerPosRef.current.y - pending.cardRect.top) * scaleY),
+        );
+
+        const session: DragSession = {
+          item: pending.item,
+          pointerId,
+          width: ghostWidth,
+          height: ghostHeight,
+          offsetX,
+          offsetY,
+        };
+        const currentIds = itemsRef.current.map((it) => it.id);
+        initialOrderRef.current = currentIds;
+        previewOrderRef.current = currentIds;
+        activeDragRef.current = session;
+        overTrashRef.current = false;
+        suppressClickRef.current = {
+          itemId: pending.item.id,
+          expiresAt: performance.now() + 30000,
+        };
+
+        ghostX.set(pointerPosRef.current.x - offsetX);
+        ghostY.set(pointerPosRef.current.y - offsetY);
+
+        document.body.style.userSelect = "none";
+        document.body.style.cursor = "grabbing";
+        try {
+          navigator.vibrate?.(10);
+        } catch {
+          // ignore unsupported vibration
+        }
+
+        setPreviewOrderIds(currentIds);
+        setDragSession(session);
+        onDragActiveChangeRef.current?.(true);
+        startAutoScroll();
+      };
+
+      const updateSwapTarget = (clientX: number, clientY: number) => {
+        const drag = activeDragRef.current;
+        const currentOrder = previewOrderRef.current;
+        if (!drag || !currentOrder || !onReorderRef.current) return;
+
+        let hoveredId: string | null = null;
+        for (const candidateId of currentOrder) {
+          if (candidateId === drag.item.id) continue;
+          const el = cardElementsRef.current.get(candidateId);
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) continue;
+          if (
+            clientX >= rect.left &&
+            clientX <= rect.right &&
+            clientY >= rect.top &&
+            clientY <= rect.bottom
+          ) {
+            hoveredId = candidateId;
+            break;
+          }
+        }
+
+        // Release the swap lock once the pointer leaves the card we just swapped with.
+        if (lastSwappedTargetIdRef.current && hoveredId !== lastSwappedTargetIdRef.current) {
+          lastSwappedTargetIdRef.current = null;
+        }
+        if (!hoveredId || hoveredId === lastSwappedTargetIdRef.current) return;
+
+        const fromIdx = currentOrder.indexOf(drag.item.id);
+        const toIdx = currentOrder.indexOf(hoveredId);
+        if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+          const nextOrder = moveArrayItem(currentOrder, fromIdx, toIdx);
+          previewOrderRef.current = nextOrder;
+          setPreviewOrderIds(nextOrder);
+          lastSwappedTargetIdRef.current = hoveredId;
+        }
+      };
+
+      const onWindowPointerMove = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return;
+        pointerPosRef.current = { x: e.clientX, y: e.clientY };
+
+        const pending = pendingPressRef.current;
+        if (pending) {
+          if (
+            Math.hypot(e.clientX - pending.startX, e.clientY - pending.startY) >
+            HOLD_MOVE_TOLERANCE_PX
+          ) {
+            if (pending.pointerType === "mouse") {
+              // Desktop mouse press-and-drag lifts immediately without waiting out the timer.
+              activateDrag();
+            } else {
+              // Touch movement before the hold threshold belongs to native scrolling.
+              cleanupDragState(false);
+              return;
+            }
+          } else {
+            return;
+          }
+        }
+
+        const drag = activeDragRef.current;
+        if (!drag) return;
+
+        ghostX.set(e.clientX - drag.offsetX);
+        ghostY.set(e.clientY - drag.offsetY);
+
+        const nextOverTrash = checkOverTrash(e.clientX, e.clientY);
+        if (nextOverTrash !== overTrashRef.current) {
+          overTrashRef.current = nextOverTrash;
+          setOverTrash(nextOverTrash);
+        }
+
+        if (!nextOverTrash) {
+          updateSwapTarget(e.clientX, e.clientY);
+        }
+      };
+
+      const onWindowTouchMove = (e: TouchEvent) => {
+        if (activeDragRef.current) {
+          e.preventDefault();
+        }
+      };
+
+      const finishDrag = (e: PointerEvent, cancelled: boolean) => {
+        if (e.pointerId !== pointerId) return;
+
+        if (pendingPressRef.current) {
+          cleanupDragState(false);
+          return;
+        }
+
+        const drag = activeDragRef.current;
+        if (!drag) {
+          cleanupDragState(false);
+          return;
+        }
+
+        suppressClickRef.current = {
+          itemId: drag.item.id,
+          expiresAt: performance.now() + 450,
+        };
+
+        const droppedInTrash = !cancelled && (overTrashRef.current || checkOverTrash(e.clientX, e.clientY));
+        const finalOrder = previewOrderRef.current;
+        const initialOrder = initialOrderRef.current;
+        const orderChanged =
+          !cancelled &&
+          !droppedInTrash &&
+          finalOrder !== null &&
+          (finalOrder.length !== initialOrder.length ||
+            finalOrder.some((id, idx) => id !== initialOrder[idx]));
+
+        cleanupDragState(true);
+
+        if (droppedInTrash) {
+          onDropDeleteRef.current?.(drag.item);
+        } else if (orderChanged && finalOrder) {
+          onReorderRef.current?.(finalOrder);
+        }
+      };
+
+      const onWindowPointerUp = (e: PointerEvent) => finishDrag(e, false);
+      const onWindowPointerCancel = (e: PointerEvent) => finishDrag(e, true);
+
+      const onWindowKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          cleanupDragState(Boolean(activeDragRef.current));
+        }
+      };
+
+      window.addEventListener("pointermove", onWindowPointerMove);
+      window.addEventListener("pointerup", onWindowPointerUp);
+      window.addEventListener("pointercancel", onWindowPointerCancel);
+      window.addEventListener("keydown", onWindowKeyDown);
+      window.addEventListener("touchmove", onWindowTouchMove, { passive: false });
+
+      detachListenersRef.current = () => {
+        window.removeEventListener("pointermove", onWindowPointerMove);
+        window.removeEventListener("pointerup", onWindowPointerUp);
+        window.removeEventListener("pointercancel", onWindowPointerCancel);
+        window.removeEventListener("keydown", onWindowKeyDown);
+        window.removeEventListener("touchmove", onWindowTouchMove);
+      };
+
+      const timerId = window.setTimeout(activateDrag, LONG_PRESS_MS);
+
+      pendingPressRef.current = {
+        timerId,
+        item,
+        pointerId,
+        pointerType,
+        startX,
+        startY,
+        cardRect,
+      };
+    },
+    [canDrag, checkOverTrash, cleanupDragState, ghostX, ghostY, startAutoScroll],
+  );
+
+  const displayItems = useMemo(() => {
+    if (!previewOrderIds) return items;
+    const byId = new Map(items.map((it) => [it.id, it]));
+    const ordered: GalleryItem[] = [];
+    const seen = new Set<string>();
+    for (const id of previewOrderIds) {
+      const found = byId.get(id);
+      if (found) {
+        ordered.push(found);
+        seen.add(id);
+      }
+    }
+    for (const it of items) {
+      if (!seen.has(it.id)) ordered.unshift(it);
+    }
+    return ordered;
+  }, [items, previewOrderIds]);
   const activeTasks = useMemo(
     () =>
       tasks.filter(
@@ -310,7 +743,7 @@ export const GalleryGrid = memo(function GalleryGrid({
           const cards: ReactNode[] = [];
 
           if (showActiveCards) {
-            for (const task of activeTasks) {
+            activeTasks.forEach((task, taskIdx) => {
               const statusLabel =
                 task.status === "submitting"
                   ? "提交中"
@@ -358,8 +791,27 @@ export const GalleryGrid = memo(function GalleryGrid({
                     minHeight: taskAspectRatio >= 1 ? 260 : 328,
                   }}
                 >
-                  <div className="generation-card__atmosphere" aria-hidden="true" />
-                  <div className="generation-card__grain" aria-hidden="true" />
+                  <Grainient
+                    aria-hidden="true"
+                    data-testid="generation-grainient"
+                    className="pointer-events-none absolute inset-0"
+                    type="radial"
+                    colors={GENERATION_GRAINIENT_COLORS}
+                    speed={1.8}
+                    flow={0.85}
+                    scale={1}
+                    softness={1}
+                    silk={0.35}
+                    breathe={0.9}
+                    variation={taskIdx * 1.37}
+                    grainAmount={0.05}
+                    grainSize={1.15}
+                    grainAnimated
+                    interactive
+                    stir={0.55}
+                    clickSwirl={false}
+                    intro
+                  />
                   <div className="generation-card__scrim" aria-hidden="true" />
 
                   <div className="relative z-10 flex h-full flex-col justify-between p-4 sm:p-4.5 lg:p-5">
@@ -421,17 +873,23 @@ export const GalleryGrid = memo(function GalleryGrid({
                   </div>
                 </motion.div>,
               );
-            }
+            });
           }
 
-          items.forEach((item, index) => {
+          displayItems.forEach((item, index) => {
             cards.push(
               <GalleryCard
                 key={item.id}
                 item={item}
-                number={items.length - index}
+                number={displayItems.length - index}
                 authorMode={authorMode}
                 compact={isCompact}
+                canDrag={canDrag}
+                isDragging={dragSession?.item.id === item.id}
+                isAnyDragging={dragSession !== null}
+                cardRef={registerCardRef(item.id)}
+                onCardPointerDown={handleCardPointerDown}
+                shouldSuppressClick={shouldSuppressClick}
                 onOpen={onOpenItem}
                 onToggleFavorite={onToggleFavorite}
                 onToggleShowcase={onToggleShowcase}
@@ -465,6 +923,82 @@ export const GalleryGrid = memo(function GalleryGrid({
           );
         })()
       )}
+
+      {typeof document !== "undefined" &&
+        createPortal(
+          <>
+            {/* Icon-free bottom-right wastebasket: appears only while dragging a card */}
+            {dragSession && onDropDelete && (
+              <motion.div
+                ref={trashZoneRef}
+                data-testid="gallery-trash-zone"
+                data-active={overTrash ? "true" : "false"}
+                role="region"
+                aria-label="废纸篓，拖至此处删除作品"
+                initial={{ opacity: 0, scale: 0.94, y: 10 }}
+                animate={{ opacity: 1, scale: overTrash ? 1.03 : 1, y: 0 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                style={{ bottom: "calc(var(--vv-bottom, 0px) + 1.5rem)" }}
+                className={cn(
+                  "pointer-events-none fixed right-3 z-40 flex h-[126px] w-[164px] select-none items-center justify-center overflow-hidden rounded-[22px] border border-dashed backdrop-blur-xl transition-colors duration-200 sm:right-6 sm:h-[136px] sm:w-[216px]",
+                  overTrash
+                    ? "border-rose-500/70 bg-rose-500/14 text-rose-600 shadow-[0_0_48px_rgba(244,63,94,0.22)] dark:border-rose-400/75 dark:bg-rose-950/65 dark:text-rose-200 dark:shadow-[0_0_52px_rgba(244,63,94,0.28)]"
+                    : "border-foreground/18 bg-surface/80 text-foreground/60 shadow-[0_18px_48px_rgba(0,0,0,0.22)] dark:bg-[#0d0d10]/76 dark:text-white/55 dark:shadow-[0_18px_48px_rgba(0,0,0,0.48)]",
+                )}
+              >
+                {overTrash && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        "radial-gradient(70% 70% at 50% 50%, rgba(244,63,94,0.22) 0%, transparent 78%)",
+                    }}
+                  />
+                )}
+                <span className="relative z-10 text-xs font-medium tracking-[0.08em]">
+                  {overTrash ? "松手删除" : "拖至此删除"}
+                </span>
+              </motion.div>
+            )}
+
+            {/* Floating lifted card preview */}
+            {dragSession && (
+              <motion.div
+                data-testid="gallery-drag-ghost"
+                aria-hidden="true"
+                initial={{ opacity: 0.9, scale: 1 }}
+                animate={
+                  overTrash
+                    ? { opacity: 0.72, scale: 0.58, rotate: -3 }
+                    : { opacity: 0.96, scale: 1.03, rotate: 0 }
+                }
+                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                style={{
+                  x: ghostX,
+                  y: ghostY,
+                  width: dragSession.width,
+                  height: dragSession.height,
+                  transformOrigin: "center center",
+                }}
+                className={cn(
+                  "pointer-events-none fixed left-0 top-0 z-50 overflow-hidden rounded-[18px] border bg-[#121214] shadow-[0_28px_72px_rgba(0,0,0,0.68)]",
+                  overTrash ? "border-rose-400/75" : "border-white/30",
+                )}
+              >
+                <img
+                  src={resolveGalleryAssetUrl(
+                    dragSession.item.thumbPath || dragSession.item.filePath,
+                  )}
+                  alt=""
+                  draggable={false}
+                  className="h-full w-full object-cover"
+                />
+              </motion.div>
+            )}
+          </>,
+          document.body,
+        )}
     </section>
   );
 });

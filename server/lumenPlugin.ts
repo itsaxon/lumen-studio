@@ -13,6 +13,7 @@ import {
   exportItemsToZip,
   getGalleryRoot,
   type SaveGeneratedMediaInput,
+  saveGalleryOrder,
   saveGeneratedMedia,
   saveReferenceAsset,
   saveVideoPoster,
@@ -543,6 +544,21 @@ export function lumenStudioPlugin(options?: { showcaseMode?: boolean }): Plugin 
               pathname.slice("/api/gallery/refs/".length),
               projectRoot,
             );
+            return;
+          }
+
+          if (pathname === "/api/gallery/order" && method === "PUT") {
+            if (isShowcase) {
+              sendJson(res, 403, { error: "Forbidden in showcase mode" });
+              return;
+            }
+            const body = await readJsonBody<{ ids?: unknown }>(req);
+            if (!Array.isArray(body.ids)) {
+              sendJson(res, 400, { error: "`ids` must be an array" });
+              return;
+            }
+            const ids = await saveGalleryOrder(body.ids, projectRoot);
+            sendJson(res, 200, { ok: true, ids });
             return;
           }
 

@@ -6,6 +6,7 @@ interface TiltCardProps {
   children: ReactNode;
   className?: string;
   maxTilt?: number;
+  disableTilt?: boolean;
   onClick?: () => void;
   "aria-label"?: string;
   "aria-pressed"?: boolean;
@@ -21,6 +22,7 @@ export function TiltCard({
   children,
   className,
   maxTilt = 6,
+  disableTilt = false,
   onClick,
   "aria-label": ariaLabel,
   "aria-pressed": ariaPressed,
@@ -39,14 +41,21 @@ export function TiltCard({
 
   useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
 
+  useEffect(() => {
+    if (!disableTilt) return;
+    rawRotateX.set(0);
+    rawRotateY.set(0);
+  }, [disableTilt, rawRotateX, rawRotateY]);
+
   const handleEnter = (e: PointerEvent<HTMLDivElement>) => {
+    if (disableTilt) return;
     if (e.pointerType === "mouse") {
       rectRef.current = ref.current?.getBoundingClientRect() ?? null;
     }
   };
 
   const handleMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (reduced || e.pointerType !== "mouse") return;
+    if (reduced || disableTilt || e.pointerType !== "mouse") return;
     const rect = rectRef.current ?? ref.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
     pendingRef.current = {

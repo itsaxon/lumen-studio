@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   exportGalleryZip: vi.fn(async (_ids: string[]) => new Blob()),
   fetchGallery: vi.fn(),
   fetchStudioProviders: vi.fn(),
+  reorderGalleryItems: vi.fn(async (ids: string[]) => ids),
   updateGalleryItem: vi.fn(),
   resolveGalleryAssetUrl: (p: string) => `/gallery/${p}`,
 }));

@@ -243,8 +243,17 @@ export const useStudioStore = create<StudioState>()(
       storage: createJSONStorage(() => throttledLocalStorage),
       partialize: (state) => ({
         theme: state.theme,
-        gridDensity: state.gridDensity,
       }),
+      // Ignore legacy persisted `gridDensity` so every fresh visit starts at "m".
+      merge: (persisted, current) => {
+        const stored = persisted as Partial<StudioState> | undefined;
+        return {
+          ...current,
+          theme:
+            stored?.theme === "light" || stored?.theme === "dark" ? stored.theme : current.theme,
+          gridDensity: "m",
+        };
+      },
     },
   ),
 );

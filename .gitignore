@@ -21,6 +21,7 @@ dist-ssr
 # Private gallery items & transient task queue
 gallery/private/
 gallery/.tasks.json
+gallery/.order.json
 gallery/.index-cache.json
 
 # The GitHub Pages showcase lives on the `showcase` branch only.

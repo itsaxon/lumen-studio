@@ -34,6 +34,103 @@ const MAX_REFERENCES = 8;
 const MAX_ZIP_ENTRIES = 5000;
 const MAX_ZIP_ENTRY_BYTES = 300 * MB;
 const MAX_ZIP_TOTAL_BYTES = 1024 * MB;
+const MAX_ORDER_IDS = 10000;
+
+let orderQueue: Promise<unknown> = Promise.resolve();
+let orderTmpSeq = 0;
+
+function enqueueOrder<T>(fn: () => Promise<T>): Promise<T> {
+  const run = orderQueue.then(fn, fn);
+  orderQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+function getOrderFilePath(projectRoot = process.cwd()): string {
+  return path.join(getGalleryRoot(projectRoot), ".order.json");
+}
+
+function sanitizeOrderIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string" || !isValidItemId(entry) || seen.has(entry)) continue;
+    seen.add(entry);
+    out.push(entry);
+    if (out.length >= MAX_ORDER_IDS) break;
+  }
+  return out;
+}
+
+async function readOrderUnsafe(projectRoot: string): Promise<{ exists: boolean; ids: string[] }> {
+  const file = getOrderFilePath(projectRoot);
+  let raw: string;
+  try {
+    raw = await fs.readFile(file, "utf-8");
+  } catch {
+    return { exists: false, ids: [] };
+  }
+  try {
+    return { exists: true, ids: sanitizeOrderIds(JSON.parse(raw)) };
+  } catch {
+    return { exists: false, ids: [] };
+  }
+}
+
+async function writeOrderUnsafe(ids: string[], projectRoot: string): Promise<void> {
+  const file = getOrderFilePath(projectRoot);
+  const tmpFile = `${file}.${process.pid}.${++orderTmpSeq}.tmp`;
+  try {
+    await fs.writeFile(tmpFile, JSON.stringify(ids, null, 2), "utf-8");
+    await fs.rename(tmpFile, file);
+  } catch (err) {
+    await fs.unlink(tmpFile).catch(() => {});
+    throw err;
+  }
+}
+
+export async function readGalleryOrder(projectRoot = process.cwd()): Promise<string[]> {
+  await ensureGalleryDirs(projectRoot);
+  return enqueueOrder(async () => (await readOrderUnsafe(projectRoot)).ids);
+}
+
+export async function saveGalleryOrder(
+  ids: unknown,
+  projectRoot = process.cwd(),
+): Promise<string[]> {
+  if (!Array.isArray(ids)) {
+    throw new HttpError(400, "`ids` must be an array of item ids");
+  }
+  const clean = sanitizeOrderIds(ids);
+  await ensureGalleryDirs(projectRoot);
+  return enqueueOrder(async () => {
+    await writeOrderUnsafe(clean, projectRoot);
+    return clean;
+  });
+}
+
+async function prependItemToOrderIfPresent(id: string, projectRoot: string): Promise<void> {
+  await enqueueOrder(async () => {
+    const { exists, ids } = await readOrderUnsafe(projectRoot);
+    if (!exists) return;
+    const next = [id, ...ids.filter((existing) => existing !== id)].slice(0, MAX_ORDER_IDS);
+    await writeOrderUnsafe(next, projectRoot);
+  });
+}
+
+async function removeItemFromOrderIfPresent(id: string, projectRoot: string): Promise<void> {
+  await enqueueOrder(async () => {
+    const { exists, ids } = await readOrderUnsafe(projectRoot);
+    if (!exists) return;
+    const next = ids.filter((existing) => existing !== id);
+    if (next.length !== ids.length) {
+      await writeOrderUnsafe(next, projectRoot);
+    }
+  });
+}
 const VALID_MODES: GenerationMode[] = [
   "text-to-image",
   "image-to-image",
@@ -223,7 +320,24 @@ export async function scanGallery(
     }
   }
 
-  items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const orderIds = await readGalleryOrder(projectRoot);
+  if (orderIds.length > 0) {
+    const rank = new Map<string, number>();
+    orderIds.forEach((id, idx) => {
+      rank.set(id, idx);
+    });
+    items.sort((a, b) => {
+      const ra = rank.get(a.id);
+      const rb = rank.get(b.id);
+      if (ra !== undefined && rb !== undefined) return ra - rb;
+      // Newly created items not yet listed in .order.json stay at the front (newest-first).
+      if (ra === undefined && rb !== undefined) return -1;
+      if (ra !== undefined && rb === undefined) return 1;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  } else {
+    items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
 
   const warnings: StorageStats["warnings"] = [];
   if (largestFileBytes > 80 * MB) {
@@ -527,6 +641,7 @@ export async function saveGeneratedMedia(
 
   const jsonPath = path.join(targetDir, `${id}.json`);
   await fs.writeFile(jsonPath, JSON.stringify(item, null, 2), "utf-8");
+  await prependItemToOrderIfPresent(id, projectRoot);
   return item;
 }
 
@@ -697,6 +812,7 @@ export async function deleteItemForever(id: string, projectRoot = process.cwd())
     await fs.unlink(path.join(root, item.thumbPath)).catch(() => {});
   }
   await fs.unlink(jsonPath).catch(() => {});
+  await removeItemFromOrderIfPresent(id, projectRoot);
   await cleanupOrphanedRefs(projectRoot, orphanCandidates);
   return true;
 }
