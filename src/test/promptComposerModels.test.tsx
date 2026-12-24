@@ -317,30 +317,70 @@ describe("OpenAI image parameter panel", () => {
 
     expect(within(dialog).getByText("生成参数")).toBeInTheDocument();
     expect(within(dialog).getByText("单次生成数量")).toBeInTheDocument();
-    for (const label of ["分辨率", "画质", "规划复杂度", "背景", "格式", "审核强度"]) {
+    for (const label of ["分辨率", "画质", "复杂度", "格式", "背景", "审核强度", "过程预览图"]) {
       expect(within(dialog).getByText(label)).toBeInTheDocument();
     }
     expect(within(dialog).queryByText("RESOLUTION")).toBeNull();
     expect(within(dialog).queryByText(/\(auto\)/i)).toBeNull();
 
-    const optionTexts = within(dialog)
+    const selects = within(dialog).getAllByRole("combobox");
+    const sizeOptionTexts = within(selects[0]!)
       .getAllByRole("option")
       .map((option) => option.textContent?.trim() ?? "");
-    expect(optionTexts).toContain("AUTO");
-    expect(optionTexts).toContain("JPEG");
-    expect(optionTexts).toContain("LOW");
-    expect(optionTexts).toContain("TRANSPARENT (PNG/WEBP)");
-    expect(optionTexts.every((text) => text === text.toUpperCase())).toBe(true);
+    expect(sizeOptionTexts).toEqual([
+      "Auto",
+      "1:1 (1024x1024)",
+      "2:3 (1024x1536)",
+      "3:2 (1536x1024)",
+      "9:16 (864×1536)",
+      "9:16 2K (1440×2560)",
+      "9:16 4K (2160×3840)",
+      "16:9 2K (2560x1440)",
+      "16:9 4K (3840x2160)",
+      "自定义",
+    ]);
 
-    const selects = within(dialog).getAllByRole("combobox");
+    const otherOptionTexts = selects.slice(1).flatMap((select) =>
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent?.trim() ?? ""),
+    );
+    expect(otherOptionTexts).toContain("AUTO");
+    expect(otherOptionTexts).toContain("EXTRA HIGH");
+    expect(otherOptionTexts).toContain("DEFAULT");
+    expect(otherOptionTexts).toContain("JPEG");
+    expect(otherOptionTexts).toContain("SVG");
+    expect(otherOptionTexts).toContain("GIF");
+    expect(otherOptionTexts).toContain("TRANSPARENT");
+    expect(otherOptionTexts).toContain("NONE");
+    expect(otherOptionTexts).toContain("LOW");
+    expect(otherOptionTexts.every((text) => text === text.toUpperCase())).toBe(true);
+
     expect(selects.map((select) => (select as HTMLSelectElement).value)).toEqual([
       "864x1536",
+      "max",
       "high",
-      "high",
-      "auto",
       "jpeg",
+      "auto",
       "low",
+      "0",
     ]);
+
+    expect(within(dialog).getByTestId("param-select-display-size")).toHaveTextContent("9:16");
+
+    fireEvent.change(selects[0]!, { target: { value: "1440x2560" } });
+    expect(within(dialog).getByTestId("param-select-display-size")).toHaveTextContent("9:16 2K");
+
+    fireEvent.change(selects[0]!, { target: { value: "2160x3840" } });
+    expect(within(dialog).getByTestId("param-select-display-size")).toHaveTextContent("9:16 4K");
+
+    fireEvent.change(selects[0]!, { target: { value: "2560x1440" } });
+    expect(within(dialog).getByTestId("param-select-display-size")).toHaveTextContent("16:9 2K");
+
+    fireEvent.change(selects[0]!, { target: { value: "custom" } });
+    expect(within(dialog).getByTestId("param-select-display-size")).toHaveTextContent("自定义");
+    expect(within(dialog).getByLabelText("自定义宽度")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("自定义高度")).toBeInTheDocument();
   });
 
   it("keeps the localized parameter panel for non-OpenAI models", async () => {

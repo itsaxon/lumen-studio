@@ -61,6 +61,14 @@ function useColumnCount(density: GridDensity): number {
  * jumps from a squat status tile to a tall portrait result.
  */
 function getTaskAspectRatio(task: GenerationTask): number {
+  if (task.params?.size === "custom") {
+    const w = Number(task.params.custom_width);
+    const h = Number(task.params.custom_height);
+    if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+      const ratio = w / h;
+      if (ratio >= 0.45 && ratio <= 2.2) return ratio;
+    }
+  }
   const candidates = [
     task.params?.aspect_ratio,
     task.params?.ratio,
@@ -139,13 +147,10 @@ export const GalleryGrid = memo(function GalleryGrid({
   const showEmptyWordmark =
     activeView !== "showcase" && (isLibraryEmpty || hasActiveFilters);
   const isShowcaseTitleOnly = IS_SHOWCASE_MODE && !hasActiveFilters;
-  // Keep a full-screen dot-grid canvas behind the sparse first-run gallery,
-  // where the first row is not filled yet, so the screen does not fall back to black.
-  const showSparseDotGrid =
-    !IS_SHOWCASE_MODE &&
-    !showActiveCards &&
-    items.length > 0 &&
-    items.length <= columnCount;
+  // Show the full-screen dot-grid canvas behind Studio whenever at least one
+  // card (generating or finished) is displayed; keep the empty LUMEN wordmark clean.
+  const showDotGrid =
+    !IS_SHOWCASE_MODE && !error && !isLoading && (items.length > 0 || showActiveCards);
 
   return (
     <section
@@ -160,6 +165,17 @@ export const GalleryGrid = memo(function GalleryGrid({
           : { paddingTop: "calc(var(--topbar-h, 76px) + 12px)" }
       }
     >
+      {showDotGrid && (
+        <div
+          aria-hidden="true"
+          data-testid="gallery-dot-grid"
+          className="pointer-events-none fixed inset-0 -z-10 text-foreground opacity-[0.18]"
+          style={{
+            backgroundImage: "radial-gradient(circle, currentColor 1.15px, transparent 1.45px)",
+            backgroundSize: "18px 18px",
+          }}
+        />
+      )}
       {/* Showcase Model Filter Strip (exact match to 05) */}
       {IS_SHOWCASE_MODE && (
         <div className="mb-5 flex flex-wrap items-center gap-3 px-1">
@@ -231,7 +247,10 @@ export const GalleryGrid = memo(function GalleryGrid({
         <div
           className={cn(
             "flex min-h-[54vh] flex-col items-center justify-center px-6 text-center",
-            showEmptyWordmark && "min-h-[58vh] select-none px-0",
+            showEmptyWordmark &&
+              (IS_SHOWCASE_MODE
+                ? "min-h-[58vh] select-none px-0"
+                : "min-h-[calc(100dvh-var(--topbar-h,76px)-12.75rem)] select-none px-0 pb-3 sm:min-h-[calc(100dvh-var(--topbar-h,76px)-13.75rem)]"),
           )}
           onMouseDown={(e) => {
             // Multi-clicking the empty canvas otherwise escalates into a text
@@ -306,7 +325,11 @@ export const GalleryGrid = memo(function GalleryGrid({
                   ? `${String(task.params?.resolution || "1080P").toUpperCase()} · ${
                       Number(task.params?.duration) > 0 ? `${task.params.duration}S` : "AUTO"
                     }`
-                  : String(task.params?.size || task.params?.resolution || "2K").toUpperCase();
+                  : task.params?.size === "custom" &&
+                      task.params?.custom_width &&
+                      task.params?.custom_height
+                    ? `${task.params.custom_width}X${task.params.custom_height}`
+                    : String(task.params?.size || task.params?.resolution || "2K").toUpperCase();
               const progress = Math.round(task.progress);
               const taskAspectRatio = getTaskAspectRatio(task);
 
@@ -422,37 +445,23 @@ export const GalleryGrid = memo(function GalleryGrid({
           });
 
           return (
-            <>
-              {showSparseDotGrid && (
-                <div
-                  aria-hidden="true"
-                  data-testid="gallery-dot-grid"
-                  className="pointer-events-none fixed inset-0 -z-10 text-foreground opacity-[0.08]"
-                  style={{
-                    backgroundImage:
-                      "radial-gradient(circle, currentColor 1px, transparent 1.3px)",
-                    backgroundSize: "18px 18px",
-                  }}
-                />
+            <div
+              className={cn(
+                "grid items-start",
+                gridDensity === "s"
+                  ? "gap-2.5"
+                  : gridDensity === "m"
+                    ? "gap-3 sm:gap-3.5"
+                    : "gap-3 sm:gap-4",
               )}
-              <div
-                className={cn(
-                  "grid items-start",
-                  gridDensity === "s"
-                    ? "gap-2.5"
-                    : gridDensity === "m"
-                      ? "gap-3 sm:gap-3.5"
-                      : "gap-3 sm:gap-4",
-                )}
-                style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
-              >
-                {columns.map((col, colIdx) => (
-                  <div key={colIdx} className="min-w-0">
-                    {col}
-                  </div>
-                ))}
-              </div>
-            </>
+              style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
+            >
+              {columns.map((col, colIdx) => (
+                <div key={colIdx} className="min-w-0">
+                  {col}
+                </div>
+              ))}
+            </div>
           );
         })()
       )}

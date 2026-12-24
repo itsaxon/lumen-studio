@@ -1,4 +1,12 @@
-import { Check, ImagePlus, Layers, MinusCircle, SlidersHorizontal, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ImagePlus,
+  Layers,
+  MinusCircle,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ChangeEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -419,8 +427,10 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                     </button>
                   </PopoverTrigger>
                   <PopoverContent
+                    side="top"
+                    sideOffset={26}
                     align="end"
-                    className="max-h-[min(420px,70dvh)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain p-3"
+                    className="max-h-[min(420px,62dvh)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain p-3"
                   >
                     {groupedModels.length === 0 ? (
                       <div className="flex flex-col items-center gap-2 px-3 py-5 text-center">
@@ -497,8 +507,10 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                     </button>
                   </PopoverTrigger>
                   <PopoverContent
+                    side="top"
+                    sideOffset={26}
                     align="end"
-                    className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3"
+                    className="max-h-[min(68dvh,38rem)] w-[min(20rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto overscroll-contain"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-foreground">生成参数</span>
@@ -552,27 +564,138 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                           }
 
                           if (field.type === "select" && field.options) {
+                            const hasSelectedLabel = field.options.some(
+                              (o) => o.selectedLabel !== undefined,
+                            );
+                            const selectedOption = field.options.find(
+                              (o) => String(o.value) === String(val),
+                            );
                             return (
                               <div key={field.key} className="space-y-1">
                                 <div className="text-[11px] text-muted-foreground">
                                   {field.label}
                                 </div>
-                                <select
-                                  value={String(val)}
-                                  onChange={(e) => {
-                                    const matched = field.options?.find(
-                                      (o) => String(o.value) === e.target.value,
-                                    );
-                                    setParam(field.key, matched ? matched.value : e.target.value);
-                                  }}
-                                  className="h-8 w-full rounded-xl border border-border bg-surface-elevated px-2.5 text-xs text-foreground outline-none"
-                                >
-                                  {field.options.map((opt) => (
-                                    <option key={String(opt.value)} value={String(opt.value)}>
-                                      {opt.label}
-                                    </option>
-                                  ))}
-                                </select>
+                                {hasSelectedLabel ? (
+                                  <div className="relative h-8 w-full rounded-xl border border-border bg-surface-elevated focus-within:border-border-strong">
+                                    <span
+                                      aria-hidden="true"
+                                      data-testid={`param-select-display-${field.key}`}
+                                      className="pointer-events-none flex h-full w-full items-center justify-between px-2.5 text-xs text-foreground"
+                                    >
+                                      <span className="truncate">
+                                        {selectedOption?.selectedLabel ??
+                                          selectedOption?.label ??
+                                          String(val)}
+                                      </span>
+                                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                    </span>
+                                    <select
+                                      aria-label={field.label}
+                                      value={String(val)}
+                                      onChange={(e) => {
+                                        const matched = field.options?.find(
+                                          (o) => String(o.value) === e.target.value,
+                                        );
+                                        const nextVal = matched ? matched.value : e.target.value;
+                                        setParam(field.key, nextVal);
+                                        if (field.key === "size" && nextVal === "custom") {
+                                          if (!params.custom_width) setParam("custom_width", 1024);
+                                          if (!params.custom_height) {
+                                            setParam("custom_height", 1024);
+                                          }
+                                        }
+                                      }}
+                                      className="absolute inset-0 h-full w-full cursor-pointer bg-surface-elevated text-xs text-foreground opacity-0 outline-none"
+                                    >
+                                      {field.options.map((opt) => (
+                                        <option
+                                          key={String(opt.value)}
+                                          value={String(opt.value)}
+                                          className="bg-surface-elevated text-foreground"
+                                        >
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                ) : (
+                                  <select
+                                    aria-label={field.label}
+                                    value={String(val)}
+                                    onChange={(e) => {
+                                      const matched = field.options?.find(
+                                        (o) => String(o.value) === e.target.value,
+                                      );
+                                      const nextVal = matched ? matched.value : e.target.value;
+                                      setParam(field.key, nextVal);
+                                      if (field.key === "size" && nextVal === "custom") {
+                                        if (!params.custom_width) setParam("custom_width", 1024);
+                                        if (!params.custom_height) setParam("custom_height", 1024);
+                                      }
+                                    }}
+                                    className="h-8 w-full rounded-xl border border-border bg-surface-elevated px-2.5 text-xs text-foreground outline-none"
+                                  >
+                                    {field.options.map((opt) => (
+                                      <option key={String(opt.value)} value={String(opt.value)}>
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                                {field.key === "size" && String(val) === "custom" && (
+                                  <div className="grid grid-cols-2 gap-2 pt-1">
+                                    <input
+                                      type="number"
+                                      aria-label="自定义宽度"
+                                      min={256}
+                                      max={3840}
+                                      step={16}
+                                      placeholder="宽 (px)"
+                                      value={
+                                        params.custom_width === undefined
+                                          ? "1024"
+                                          : String(params.custom_width)
+                                      }
+                                      onChange={(e) => {
+                                        const n = Number(e.target.value);
+                                        setParam(
+                                          "custom_width",
+                                          e.target.value === ""
+                                            ? ""
+                                            : Number.isFinite(n)
+                                              ? n
+                                              : 1024,
+                                        );
+                                      }}
+                                      className="h-8 w-full rounded-xl border border-border bg-surface-elevated px-2.5 font-mono text-xs text-foreground outline-none"
+                                    />
+                                    <input
+                                      type="number"
+                                      aria-label="自定义高度"
+                                      min={256}
+                                      max={3840}
+                                      step={16}
+                                      placeholder="高 (px)"
+                                      value={
+                                        params.custom_height === undefined
+                                          ? "1024"
+                                          : String(params.custom_height)
+                                      }
+                                      onChange={(e) => {
+                                        const n = Number(e.target.value);
+                                        setParam(
+                                          "custom_height",
+                                          e.target.value === ""
+                                            ? ""
+                                            : Number.isFinite(n)
+                                              ? n
+                                              : 1024,
+                                        );
+                                      }}
+                                      className="h-8 w-full rounded-xl border border-border bg-surface-elevated px-2.5 font-mono text-xs text-foreground outline-none"
+                                    />
+                                  </div>
+                                )}
                               </div>
                             );
                           }
@@ -628,6 +751,8 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                     </button>
                   </PopoverTrigger>
                   <PopoverContent
+                    side="top"
+                    sideOffset={26}
                     align="end"
                     className="max-h-80 w-[min(20rem,calc(100vw-1.5rem))] space-y-2.5 overflow-y-auto overscroll-contain"
                     data-lenis-prevent

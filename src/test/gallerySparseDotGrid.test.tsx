@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { GalleryGrid } from "@/components/gallery/GalleryGrid";
 import { useStudioStore } from "@/store/useStudioStore";
 import { useTaskStore } from "@/store/useTaskStore";
-import type { GalleryItem } from "@/types";
+import type { GalleryItem, GenerationTask } from "@/types";
 
 function item(id: string): GalleryItem {
   return {
@@ -27,6 +27,22 @@ function item(id: string): GalleryItem {
   };
 }
 
+function activeTask(id: string): GenerationTask {
+  return {
+    id,
+    provider: "openai",
+    model: "gpt-image-2.6-sunburst",
+    mediaType: "image",
+    mode: "text-to-image",
+    prompt: "generating",
+    params: { size: "864x1536" },
+    status: "submitting",
+    progress: 12,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+}
+
 beforeEach(() => {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
   useTaskStore.setState({ tasks: [], hydrated: true });
@@ -42,9 +58,45 @@ beforeEach(() => {
   });
 });
 
-describe("GalleryGrid sparse backdrop", () => {
-  it("shows the full-screen dot grid while the grid holds fewer than a full row", () => {
+describe("GalleryGrid dot-grid backdrop", () => {
+  it("hides the dot grid when no cards exist, and keeps it visible across generating, sparse and full gallery states", () => {
     const { rerender } = render(
+      <GalleryGrid
+        items={[]}
+        modelOptions={[]}
+        isLoading={false}
+        isLibraryEmpty
+        onOpenItem={() => {}}
+        onToggleFavorite={() => {}}
+      />,
+    );
+
+    const assertDotGrid = () => {
+      const dotGrid = screen.getByTestId("gallery-dot-grid");
+      expect(dotGrid).toHaveClass("fixed", "inset-0", "-z-10", "opacity-[0.18]");
+      expect(dotGrid.style.backgroundSize).toBe("18px 18px");
+      expect(dotGrid.textContent).toBe("");
+    };
+
+    // Empty state (LUMEN wordmark only, no overlapping background dot grid)
+    expect(screen.queryByTestId("gallery-dot-grid")).toBeNull();
+
+    // Active generation with zero finished items
+    useTaskStore.setState({ tasks: [activeTask("t-1")], hydrated: true });
+    rerender(
+      <GalleryGrid
+        items={[]}
+        modelOptions={[]}
+        isLoading={false}
+        onOpenItem={() => {}}
+        onToggleFavorite={() => {}}
+      />,
+    );
+    assertDotGrid();
+
+    // Sparse finished gallery
+    useTaskStore.setState({ tasks: [], hydrated: true });
+    rerender(
       <GalleryGrid
         items={[item("a")]}
         modelOptions={[]}
@@ -53,13 +105,9 @@ describe("GalleryGrid sparse backdrop", () => {
         onToggleFavorite={() => {}}
       />,
     );
+    assertDotGrid();
 
-    const dotGrid = screen.getByTestId("gallery-dot-grid");
-    expect(dotGrid).toHaveClass("fixed", "inset-0", "-z-10");
-    expect(dotGrid).toHaveClass("opacity-[0.08]");
-    expect(dotGrid.style.backgroundSize).toBe("18px 18px");
-    expect(dotGrid.textContent).toBe("");
-
+    // Full multi-row gallery
     rerender(
       <GalleryGrid
         items={Array.from({ length: 8 }, (_, idx) => item(`n-${idx}`))}
@@ -69,6 +117,6 @@ describe("GalleryGrid sparse backdrop", () => {
         onToggleFavorite={() => {}}
       />,
     );
-    expect(screen.queryByTestId("gallery-dot-grid")).toBeNull();
+    assertDotGrid();
   });
 });

@@ -81,6 +81,7 @@ function validateParamField(
         value,
         label: typeof opt.label === "string" ? opt.label : String(value),
         ...(typeof opt.labelEn === "string" ? { labelEn: opt.labelEn } : {}),
+        ...(typeof opt.selectedLabel === "string" ? { selectedLabel: opt.selectedLabel } : {}),
       });
     }
     field.options = options;

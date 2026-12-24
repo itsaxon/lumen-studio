@@ -127,6 +127,44 @@ async function proxyFetchJson(
   }
 
   const text = await resp.text();
+  const contentType = resp.headers.get("content-type") || "";
+  if (resp.ok && contentType.includes("text/event-stream")) {
+    const completed: Array<Record<string, unknown>> = [];
+    let lastPartial: Record<string, unknown> | null = null;
+    let outputFormat: string | undefined;
+    let usage: Record<string, unknown> | undefined;
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        const evt = JSON.parse(payload) as Record<string, unknown>;
+        if (evt.error) {
+          throw new Error(extractApiError(evt, resp.status));
+        }
+        const type = typeof evt.type === "string" ? evt.type : "";
+        if (typeof evt.output_format === "string") outputFormat = evt.output_format;
+        if (evt.usage && typeof evt.usage === "object") {
+          usage = evt.usage as Record<string, unknown>;
+        }
+        if (type.endsWith(".completed") && typeof evt.b64_json === "string") {
+          completed.push({ b64_json: evt.b64_json });
+        } else if (typeof evt.b64_json === "string") {
+          lastPartial = { b64_json: evt.b64_json };
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message !== "Unexpected end of JSON input") {
+          if (err.message.startsWith(`${resp.status}:`)) throw err;
+        }
+      }
+    }
+    return {
+      data: completed.length > 0 ? completed : lastPartial ? [lastPartial] : [],
+      ...(outputFormat ? { output_format: outputFormat } : {}),
+      ...(usage ? { usage } : {}),
+    };
+  }
+
   let json: Record<string, unknown> = {};
   try {
     json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
@@ -161,20 +199,36 @@ export async function buildProviderRequest(
   // 1. OpenAI (Images: /images/generations & JSON /images/edits)
   if (task.provider === "openai") {
     const isEdit = task.mode === "image-to-image" && resolvedRefs.length > 0;
+    const rawSize = String(params.size || "864x1536");
+    const customW = Number(params.custom_width);
+    const customH = Number(params.custom_height);
+    const size =
+      rawSize === "custom"
+        ? `${Number.isFinite(customW) && customW > 0 ? Math.round(customW) : 1024}x${
+            Number.isFinite(customH) && customH > 0 ? Math.round(customH) : 1024
+          }`
+        : rawSize;
     const outputFormat = String(params.output_format || "jpeg");
+    const partialImages = Number(params.partial_images) || 0;
     const body: Record<string, unknown> = {
       model: task.model,
       prompt: task.prompt,
-      size: params.size || "864x1536",
-      quality: params.quality || "high",
+      size,
+      quality: params.quality || "max",
       background: params.background || "auto",
       output_format: outputFormat,
       moderation: params.moderation || "low",
       n: Number(params.n) || 1,
     };
-    if (params.complexity) body.complexity = params.complexity;
+    if (params.complexity && params.complexity !== "default") {
+      body.complexity = params.complexity;
+    }
     if ((outputFormat === "webp" || outputFormat === "jpeg") && params.output_compression) {
       body.output_compression = Number(params.output_compression);
+    }
+    if (partialImages > 0 && outputFormat !== "gif") {
+      body.stream = true;
+      body.partial_images = Math.min(3, Math.max(1, Math.round(partialImages)));
     }
 
     if (isEdit) {
@@ -520,7 +574,7 @@ export async function submitGeneration(
 
   if (task.provider === "openai") {
     const format = String(rawResponse.output_format || task.params.output_format || "png");
-    const mime = `image/${format === "jpg" ? "jpeg" : format}`;
+    const mime = format === "svg" ? "image/svg+xml" : `image/${format === "jpg" ? "jpeg" : format}`;
     const list = (rawResponse.data as Array<Record<string, unknown>>) || [];
     for (const entry of list) {
       if (typeof entry.b64_json === "string") {

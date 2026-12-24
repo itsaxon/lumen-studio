@@ -34,12 +34,13 @@ const MIME_MAP: Record<string, string> = {
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".gif": "image/gif",
+  ".svg": "image/svg+xml",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".mov": "video/quicktime",
 };
 
-/** Extensions servable from the gallery (media + thumbnails only; no JSON/SVG). */
+/** Extensions servable from the gallery (media + thumbnails only; no JSON). */
 const GALLERY_MEDIA_EXT = new Set(Object.keys(MIME_MAP));
 const REF_IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 
@@ -151,6 +152,9 @@ function streamFile(
   res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("Cache-Control", "public, max-age=3600");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  if (ext === ".svg") {
+    res.setHeader("Content-Security-Policy", "sandbox");
+  }
 
   const range = req.headers.range;
   if (range) {

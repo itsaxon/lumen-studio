@@ -48,6 +48,9 @@ describe("GalleryGrid empty state", () => {
     expect(wordmark.parentElement).toHaveClass("items-center");
     expect(wordmark.parentElement).toHaveClass("justify-center");
     expect(wordmark.parentElement).toHaveClass("select-none");
+    expect(wordmark.parentElement?.className).toContain(
+      "min-h-[calc(100dvh-var(--topbar-h,76px)-12.75rem)]",
+    );
     const multiClick = createEvent.mouseDown(wordmark.parentElement!, { detail: 2 });
     fireEvent(wordmark.parentElement!, multiClick);
     expect(multiClick.defaultPrevented).toBe(true);

@@ -160,15 +160,22 @@ export function DotMatrixWordmark({ text, className }: DotMatrixWordmarkProps) {
       }
       if (points.length === 0) return false;
 
-      // Glyph side bearings can leave the ink off-center even when the text
-      // advance fills the row. Centre the sampled dot bounds explicitly.
+      // Glyph side bearings and font metrics can leave the ink slightly off-center.
+      // Centre the sampled dot bounds explicitly on both axes.
       let minPointX = nextWidth;
       let maxPointX = 0;
+      let minPointY = nextHeight;
+      let maxPointY = 0;
       for (let i = 0; i < points.length; i += 2) {
-        minPointX = Math.min(minPointX, points[i]!);
-        maxPointX = Math.max(maxPointX, points[i]!);
+        const px = points[i]!;
+        const py = points[i + 1]!;
+        minPointX = Math.min(minPointX, px);
+        maxPointX = Math.max(maxPointX, px);
+        minPointY = Math.min(minPointY, py);
+        maxPointY = Math.max(maxPointY, py);
       }
-      const centerShift = (minPointX + maxPointX) / 2 - nextWidth / 2;
+      const centerShiftX = (minPointX + maxPointX) / 2 - nextWidth / 2;
+      const centerShiftY = (minPointY + maxPointY) / 2 - nextHeight / 2;
 
       const nextCount = points.length / 2;
       const nextX = new Float32Array(nextCount);
@@ -178,8 +185,8 @@ export function DotMatrixWordmark({ text, className }: DotMatrixWordmarkProps) {
       const nextScale = new Float32Array(nextCount).fill(1);
       const nextSeed = new Float32Array(nextCount);
       for (let i = 0; i < nextCount; i++) {
-        nextX[i] = points[i * 2]! - centerShift;
-        nextY[i] = points[i * 2 + 1]!;
+        nextX[i] = points[i * 2]! - centerShiftX;
+        nextY[i] = points[i * 2 + 1]! - centerShiftY;
         nextSeed[i] = Math.random();
       }
 

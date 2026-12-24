@@ -11,6 +11,8 @@ export interface ParamFieldOption {
   value: string | number;
   label: string;
   labelEn?: string;
+  /** Optional concise label shown in the closed select trigger while the menu keeps `label`. */
+  selectedLabel?: string;
 }
 
 export interface ParamFieldSchema {

@@ -262,6 +262,7 @@ export async function scanGallery(
 
 function guessExtension(mimeOrUrl: string, mediaType: MediaType): string {
   const lower = mimeOrUrl.toLowerCase();
+  if (lower.includes("svg")) return "svg";
   if (lower.includes("webp")) return "webp";
   if (lower.includes("jpeg") || lower.includes("jpg")) return "jpg";
   if (lower.includes("png")) return "png";

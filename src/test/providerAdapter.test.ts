@@ -43,6 +43,62 @@ describe("providerAdapter request builders", () => {
     );
     expect(i2i.endpoint).toBe("/images/edits");
     expect(i2i.body.images).toEqual([{ image_url: "data:image/png;base64,AAAA" }]);
+
+    // Custom size, default complexity omission, partial_images streaming, and GIF exclusion
+    const customStream = await buildProviderRequest(
+      {
+        provider: "openai",
+        model: model.id,
+        mode: "text-to-image",
+        prompt: "Minimalist architectural poster",
+        params: {
+          size: "custom",
+          custom_width: 1440,
+          custom_height: 2560,
+          quality: "xhigh",
+          complexity: "default",
+          output_format: "svg",
+          partial_images: 2,
+        },
+      },
+      model,
+    );
+    expect(customStream.body.size).toBe("1440x2560");
+    expect(customStream.body.quality).toBe("xhigh");
+    expect("complexity" in customStream.body).toBe(false);
+    expect(customStream.body.output_format).toBe("svg");
+    expect(customStream.body.stream).toBe(true);
+    expect(customStream.body.partial_images).toBe(2);
+
+    const gifReq = await buildProviderRequest(
+      {
+        provider: "openai",
+        model: model.id,
+        mode: "text-to-image",
+        prompt: "Looping neon rain",
+        params: { output_format: "gif", partial_images: 2 },
+      },
+      model,
+    );
+    expect(gifReq.body.output_format).toBe("gif");
+    expect("stream" in gifReq.body).toBe(false);
+    expect("partial_images" in gifReq.body).toBe(false);
+
+    // 9:16 1K / 2K / 4K presets map directly to OpenAI WIDTHxHEIGHT strings
+    for (const preset of ["864x1536", "1440x2560", "2160x3840"]) {
+      const req = await buildProviderRequest(
+        {
+          provider: "openai",
+          model: model.id,
+          mode: "text-to-image",
+          prompt: "Vertical editorial portrait",
+          params: { size: preset },
+        },
+        model,
+      );
+      expect(req.body.size).toBe(preset);
+      expect(req.body.quality).toBe("max");
+    }
   });
 
   it("builds Volcengine Ark Seedream & Seedance first+last frame requests with adaptive ratio", async () => {
