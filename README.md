@@ -1,45 +1,131 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./public/logo-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="./public/logo-light.png" />
+  <img src="./public/logo-dark.png" alt="Lumen Studio" width="72" height="72" />
+</picture>
+
 # Lumen Studio
 
-**极简高质感 · 本地优先的 AI 图片 & 视频创作工作室**
+**极简高质感 · 本地优先的 AI 图片 & 视频创作工具（BYOK）**
 
-支持 **OpenAI** · **火山方舟（Seedream / Seedance）** · **阿里云百炼按量** · **阿里云百炼 TokenPlan**  
-本地运行零跨域、原画落盘可恢复、一键推送发布为 **GitHub Pages 只读原画展厅**
+自带 API Key，在本地统一调用 **OpenAI** · **火山方舟** · **阿里云百炼** · **百炼 TokenPlan**  
+零中转订阅 · 本地代理零跨域 · 界面内可视化配置密钥 · 原画无损落盘与异步任务恢复
 
-[English README](./README.en.md)
+<p>
+  <a href="https://github.com/itsaxon/lumen-studio/stargazers">
+    <img src="https://img.shields.io/github/stars/itsaxon/lumen-studio?style=flat-square&logo=github&color=47C86D&labelColor=18181B" alt="GitHub Stars" />
+  </a>
+  <a href="https://github.com/itsaxon/lumen-studio/network/members">
+    <img src="https://img.shields.io/github/forks/itsaxon/lumen-studio?style=flat-square&logo=git&color=38BDF8&labelColor=18181B" alt="GitHub Forks" />
+  </a>
+  <a href="https://github.com/itsaxon/lumen-studio/issues">
+    <img src="https://img.shields.io/github/issues/itsaxon/lumen-studio?style=flat-square&logo=github&color=F59E0B&labelColor=18181B" alt="GitHub Issues" />
+  </a>
+  <a href="https://github.com/itsaxon/lumen-studio/commits/main">
+    <img src="https://img.shields.io/github/last-commit/itsaxon/lumen-studio?style=flat-square&logo=github&color=A78BFA&labelColor=18181B" alt="Last Commit" />
+  </a>
+  <a href="https://github.com/itsaxon/lumen-studio/pulls">
+    <img src="https://img.shields.io/badge/PRs-welcome-47C86D?style=flat-square&labelColor=18181B" alt="PRs Welcome" />
+  </a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white&labelColor=18181B" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white&labelColor=18181B" alt="TypeScript Strict" />
+  <img src="https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white&labelColor=18181B" alt="Vite 7" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white&labelColor=18181B" alt="Tailwind CSS v4" />
+  <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white&labelColor=18181B" alt="Node.js 20+" />
+  <img src="https://img.shields.io/badge/Local--First-BYOK-47C86D?style=flat-square&labelColor=18181B" alt="Local-First BYOK" />
+  <img src="https://img.shields.io/badge/Models-31_Built--in-DADADB?style=flat-square&labelColor=18181B" alt="31 Built-in Models" />
+</p>
+
+<p>
+  <a href="./README.md">
+    <img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-47C86D?style=for-the-badge&logo=readme&logoColor=white" alt="简体中文文档" />
+  </a>
+  &nbsp;
+  <a href="./README.en.md">
+    <img src="https://img.shields.io/badge/English-27272A?style=for-the-badge&logo=readme&logoColor=white" alt="English README" />
+  </a>
+</p>
+
+<p>
+  <a href="#界面预览">界面预览</a> ·
+  <a href="#核心特性">核心特性</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#技术栈与项目结构">项目结构</a> ·
+  <a href="#常用脚本">常用脚本</a>
+</p>
 
 </div>
+
+<p align="center">
+  <img src="./docs/screenshots/studio-workspace.png" alt="Lumen Studio 主工作台（暗色画廊与悬浮创作坞）" width="100%" />
+</p>
+
+---
+
+## 界面预览
+
+### 多厂商模型选择 & 交互式点阵画布
+
+首次启动即可看到极简的交互式 `LUMEN` 点阵画布；底部悬浮创作坞自动按已配置密钥的厂商分组展示可用模型，支持文生图、图生图、文生视频与图生视频四模式切换、Schema 动态参数、1–4× 批量生成与多模型并行对比。
+
+<p align="center">
+  <img src="./docs/screenshots/studio-composer.png" alt="多厂商模型选择与点阵画布" width="100%" />
+</p>
+
+### 自带 Key 可视化配置（即配即用）
+
+点击右上角「设置」即可在弹窗内直接填写、修改或清除各厂商 API 密钥（阿里云百炼同步支持配置业务空间 ID 与地域），保存后以增量方式写入本地 gitignored 的 `.env.local` 并**立即生效，无需重启服务**。
+
+<p align="center">
+  <img src="./docs/screenshots/studio-settings.png" alt="工作室配置弹窗：多厂商自带 API Key 可视化管理" width="100%" />
+</p>
+
+### 100% 无损原画灯箱 & 一键再创作
+
+画廊瀑布流加载轻快的 WebP 缩略图，点击作品进入暗室原画灯箱始终渲染 **100% 原始无损画质**；支持点击全屏查看、100% / 适应缩放、键盘左右切换，以及一键「再创作」（还原提示词、模型、参数与参考图）、「图生视频」（设为首帧）、收藏、下载原文件与二次确认永久删除。
+
+<p align="center">
+  <img src="./docs/screenshots/studio-lightbox.png" alt="100% 无损原画灯箱与右侧悬浮信息面板" width="100%" />
+</p>
 
 ---
 
 ## 核心特性
 
-- **多厂商统一创作工作台**
-  - **OpenAI**：`gpt-image-2.6-sunburst`、`gpt-image-2.6-flare`（文生图、多图参考编辑）
-  - **火山方舟按量付费**：`Seedream 5.5 / 5.0 Pro / 5.0 Flash / 4.0` 生图，`Seedance 2.6 / 2.6 Flash / 2.5` 文生视频 & 首帧/首尾帧/参考图生视频
-  - **阿里云百炼按量付费**：`千问图像 3.0 Pro`、`通义万相 2.7 / 2.7 Pro`、`Z-Image Turbo`，以及 `HappyWan` / `HappyWan Prime (4K HDR)` / `通义万相 3.0` / `HappyHorse 1.1` / `万相 2.7 I2V`
-  - **阿里云百炼 TokenPlan**：独立 `sk-sp-` 密钥与固定北京端点（无需 WorkspaceId），完整支持 TokenPlan 图像与视频模型
-- **全能创作能力**：文生图、图生图 / 多图编辑、文生视频、图生视频（首帧 / 首尾帧）、从画廊作品一键「再创作」或「设为视频首帧」、批量生成（1–4 张）与跨厂商多模型并行对比
-- **安全零泄漏架构**：API Key 仅保存在 gitignored 的 `.env.local`，由本地 Vite 中间件代理转发时在服务端注入鉴权头，彻底规避 CORS 跨域问题，且 Key 永远不会进入浏览器或 GitHub Pages 打包产物
-- **本地磁盘存储与恢复**
-  - **本地工具与线上展厅分离**：每次生成后，由服务端直接下载原图/原视频落盘至 gitignored 的 `./gallery/private`，自动生成同名 `.json` 元数据（提示词、参数、seed、耗时、参考图、usage、原始请求/响应）及 WebP 缩略图 / 视频封面帧。Studio 只读取本地库，不会读取或展示 `./gallery/public` 里的 GitHub Pages 展厅；clone 后直接启动就是一个空工具，生成的作品会一直保留在本机
-  - `main` 分支的 `./gallery/public` 保持为空（只有 `.gitkeep`）。展厅数据在独立 `showcase` 分支的 `gallery/public/`（由 Git LFS 追踪），普通用户 clone `main` 不会下载到展厅素材，本地也不需要安装 Git LFS
-  - 要发布本地作品时，对 AI 说「本地同步展厅」：AI 把要展出的本地作品同步并推送到 `showcase` 分支，Pages 自动更新
-  - 异步视频任务队列持久化在 `./gallery/.tasks.json`，刷新浏览器或重启开发服务器自动恢复轮询
-  - 支持导出选中作品为 ZIP
-- **GitHub Pages 原画展厅**
-  - 媒体文件在 `showcase` 分支通过 **Git LFS** 追踪；push `main` 或 `showcase` 都会触发 GitHub Actions：取 `main` 的代码 + `showcase` 的 `gallery/public`，执行 `pnpm build:pages` 并发布同一套 UI 的只读展示版
-  - 画廊瀑布流加载轻快 WebP 缩略图，**本地及线上 Pages 点击详情均展示 100% 原始无损画质**
-- **极简美学与高阶动效**
-  - 暗色为主（Linear / Vercel 风格），支持亮 / 暗主题切换（View Transitions API 平滑过渡）；界面文案目前为简体中文
-  - WebGL 流体噪点 Shader（生成中占位卡片与 Pages 首屏动态背景）、共享元素画廊 ↔ 详情过渡、卡片 3D 悬停倾角与光泽、视频悬停自动播放、磁吸按钮、Lenis 平滑滚动，并完整尊重 `prefers-reduced-motion`
+### 1. 多厂商统一工作台（31 款内置模型）
 
----
+所有请求直接从你本机发往官方或自定义 API 端点，无需第三方中转；模型选择器会自动隐藏未配置密钥的厂商，仅呈现当前可用模型：
 
-## 技术栈
+| 厂商                       | 图像模型                                                                                                                                                                                                         | 视频模型                                                                                                                   | 备注                                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **OpenAI**                 | `GPT Image 2.6 Sunburst`、`GPT Image 2.6 Flare`                                                                                                                                                                  | —                                                                                                                          | 支持文生图与最多 16 张多图编辑，含画质（`low`–`max`）、规划复杂度、透明背景与格式配置             |
+| **火山方舟（按量付费）**   | `Seedream 5.5`、`Seedream 5.0 Pro`、`Seedream 5.0 Flash`、`Seedream 4.0 (4K)`                                                                                                                                    | `Seedance 2.6`（最高 4K 10-bit · 30s）、`Seedance 2.6 Flash`、`Seedance 2.5`（支持 480p 样片预览）                         | 图像支持多图参考与透明 RGBA；视频支持文生、首帧/首尾帧、多参考图与同步音频                        |
+| **阿里云百炼（按量付费）** | **可灵系列**（异步）：`可灵 4.0`（2K/4K/8K · 单图/关联组图）、`可灵 3.0 Omni`（1K/2K/4K · 分镜组图）、`可灵 3.0`；<br>**通义系列**：`千问图像 3.0 Pro`、`通义万相 2.7 Pro (4K)`、`通义万相 2.7`、`Z-Image Turbo` | `HappyWan`、`HappyWan Prime (4K 10-bit HDR)`、`通义万相 3.0 Video (30fps)`、`HappyHorse 1.1 T2V / I2V`、`通义万相 2.7 I2V` | 调用**可灵图像**与 **HappyWan / HappyWan Prime** 需配置 `DASHSCOPE_WORKSPACE_ID` 业务空间专属域名 |
+| **阿里云百炼 TokenPlan**   | `千问图像 3.0 Pro`、`通义万相 2.7 Pro (4K)`、`通义万相 2.7`、`千问图像 2.0 Pro (团队版)`                                                                                                                         | `HappyWan`、`通义万相 3.0 Video`、`HappyHorse 1.1 T2V / I2V / R2V`（1–9 张多参考图）                                       | 使用独立 `sk-sp-` 密钥直连北京固定端点，无需配置 `WorkspaceId`                                    |
 
-`React 19` · `Vite 7` · `TypeScript (strict)` · `Tailwind CSS v4` · `Radix / shadcn/ui` · `Motion` · `TanStack Query` · `Zustand` · `Lenis` · `sharp` · `JSZip` · `Biome` · `Vitest` · `pnpm` · `Git LFS`
+### 2. 用自己的 Key，安全零泄漏
+
+- **密钥永不出本机**：API Key 仅保存在本机被 `.gitignore` 忽略的 `.env.local` 中，由本地 Vite 中间件在服务端注入 `Authorization` 请求头并代理转发，彻底解决浏览器 CORS 跨域问题，前端接口仅返回脱敏字符串（如 `sk-p••••9a2f`），明文密钥永不暴露给浏览器
+- **在线配置与手动配置双支持**：既可在界面右上角「设置」弹窗直接录入/更新/清除密钥并热生效，也可直接编辑 `.env.local`（各厂商均支持自定义 `*_BASE_URL` 覆盖）
+- **多层本地安全边界**：默认仅绑定 `127.0.0.1`（按需可通过 `LUMEN_HOST=true` 暴露局域网）；`/api/*` 强制校验本地 Host（防御 DNS Rebinding）与同源写请求（防御 CSRF），代理按厂商执行路径与方法白名单，远端结果下载实施 SSRF 校验与 300 MB 上限保护
+
+### 3. 完整本地创作工作流
+
+- **悬浮创作坞（PromptComposer）**：支持文生图、图生图、文生视频、图生视频（首帧 / 首尾帧 / 多参考图），切换模式自动清理残留参考图；支持反向提示词、批量生成（1–4×）、同提示词最多 4 模型并行对比与 `⌘ / Ctrl + Enter` 快捷提交
+- **原画落盘与元数据归档**：生成结果由服务端直接下载原图/原视频保存至本地 `./gallery/private/<YYYY-MM>/`，自动生成同名 `.json` 元数据（提示词、反向提示词、模型、参数、seed、耗时、尺寸、文件大小、参考图路径、usage 等），并由 `sharp` 生成 WebP 缩略图（视频自动截取封面帧）；上传的参考图去重归档至 `./gallery/refs/`
+- **可恢复异步任务队列**：异步视频与可灵异步图像任务持久化在 `./gallery/.tasks.json`（串行队列 + 临时文件原子写入，损坏自动备份），内置 2 路并发、瞬态错误指数退避重试与 45 分钟超时兜底；刷新浏览器或重启服务自动恢复轮询并幂等跳过已落盘结果；点击画廊中的生成中占位卡片即可打开「任务队列」抽屉查看进度、重试或直达原画
+- **高效画廊管理**：顶栏支持 **全部 / 图片 / 视频 / 收藏** 切换、实时搜索（桌面内联展开、移动端菜单唤起）与 **S / M / L 三档视图密度**（按行从左到右时序排布）
+
+### 4. 极简暗色毛玻璃美学与交互动效
+
+- 默认深色（`#080808` 基底、暗色半透明毛玻璃、`#47C86D` 翡翠绿点缀），支持亮 / 暗主题平滑切换（View Transitions API + 首屏防闪烁脚本）；界面语言为简体中文
+- 交互式 Canvas 半调点阵字标 `DotMatrixWordmark`（首次空库与筛选空状态，支持打印显现与指针避让）、稀疏画廊点阵背景、按目标画幅自适应的暗室极光生成占位卡片、卡片 3D 悬停倾角、桌面视频悬停静默预览、磁吸 CTA 按钮、滚动自适应收窄顶栏
+- 桌面端启用 Lenis 平滑滚动（弹窗打开自动锁定），触控设备自动切回原生惯性滚动并基于 `visualViewport` 适配移动端虚拟键盘避让；完整尊重 `prefers-reduced-motion`
 
 ---
 
@@ -47,78 +133,109 @@
 
 ### 1. 克隆并安装依赖
 
-> 请确保已安装 [Node.js 20+](https://nodejs.org/) 与 [pnpm](https://pnpm.io/)。普通用户不需要安装 Git LFS。
+> 请确保已安装 [Node.js 20+](https://nodejs.org/) 与 [pnpm](https://pnpm.io/)。
 
 ```bash
-git clone https://github.com/<your-username>/lumen-studio.git
+git clone https://github.com/itsaxon/lumen-studio.git
 cd lumen-studio
 pnpm install
 ```
 
-### 2. 配置本地 API Key
-
-复制模板文件为 `.env.local`（已被 `.gitignore` 忽略，不会提交到 Git）：
-
-```bash
-cp .env.example .env.local
-```
-
-按需填写你拥有的厂商密钥：
-
-```dotenv
-# OpenAI
-OPENAI_API_KEY=sk-...
-
-# 火山方舟（按量付费）
-ARK_API_KEY=...
-
-# 阿里云百炼（按量付费）
-DASHSCOPE_API_KEY=sk-...
-# 调用 HappyWan / HappyWan Prime 必须填写你的百炼业务空间 ID
-DASHSCOPE_WORKSPACE_ID=ws-...
-DASHSCOPE_REGION=cn-beijing
-
-# 阿里云百炼 TokenPlan（独立 sk-sp- 密钥，北京地域无需 WorkspaceId）
-DASHSCOPE_TOKENPLAN_API_KEY=sk-sp-...
-```
-
-### 3. 启动本地创作工作室
+### 2. 启动本地工作室
 
 ```bash
 pnpm dev
 ```
 
-打开浏览器访问 `http://localhost:5173` 即可开始创作。你可以在右上角「设置」面板查看各厂商密钥状态。
+打开浏览器访问 `http://localhost:5173`（默认仅监听 `127.0.0.1`；如需局域网访问可使用 `LUMEN_HOST=true` 启动）。
+
+### 3. 填入你自己的 API Key（任选其一）
+
+- **方式 A（推荐）：直接在界面中配置**  
+  点击右上角 **「设置」** 图标打开「工作室配置」弹窗，填入你拥有的厂商 API 密钥（阿里云百炼如需调用可灵图像或 HappyWan，一并填写业务空间 ID 与地域），点击「保存」后自动写入 `.env.local` 并立即生效。
+
+- **方式 B：手动编辑 `.env.local`**  
+  复制模板文件为 `.env.local`（已被 `.gitignore` 忽略，不会提交到 Git）：
+
+```bash
+cp .env.example .env.local
+```
+
+按需填写你拥有的厂商密钥（每个厂商均支持可选的 `*_BASE_URL` 端点覆盖）：
+
+```dotenv
+# 1. OpenAI（gpt-image-2.6-sunburst / gpt-image-2.6-flare）
+OPENAI_API_KEY=sk-...
+# OPENAI_BASE_URL=https://api.openai.com/v1
+
+# 2. 火山方舟按量付费（Seedream 5.5/5.0/4.0 & Seedance 2.6/2.5）
+ARK_API_KEY=...
+# ARK_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+
+# 3. 阿里云百炼按量付费（可灵图像 / 千问图像 / 通义万相 / HappyWan / HappyHorse）
+DASHSCOPE_API_KEY=sk-...
+# 调用可灵图像与 HappyWan / HappyWan Prime 必须填写百炼业务空间 ID（支持 ws-xxxx 或完整域名）
+DASHSCOPE_WORKSPACE_ID=ws-...
+DASHSCOPE_REGION=cn-beijing
+# DASHSCOPE_BASE_URL=
+
+# 4. 阿里云百炼 TokenPlan（独立 sk-sp- 密钥，北京地域直连，无需 WorkspaceId）
+DASHSCOPE_TOKENPLAN_API_KEY=sk-sp-...
+# DASHSCOPE_TOKENPLAN_BASE_URL=https://token-plan.cn-beijing.maas.aliyuncs.com
+```
 
 ---
 
-## 发布到 GitHub Pages（原画展厅）
+## 技术栈与项目结构
 
-仓库用两个分支分工：
+| 分类               | 技术栈                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **前端与界面**     | ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white&labelColor=18181B) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white&labelColor=18181B) ![Vite 7](https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white&labelColor=18181B) ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white&labelColor=18181B) ![Radix UI](https://img.shields.io/badge/Radix_UI-Primitives-27272A?style=flat-square&logo=radixui&logoColor=white&labelColor=18181B) ![Lucide](https://img.shields.io/badge/Lucide-Icons-F56565?style=flat-square&logo=lucide&logoColor=white&labelColor=18181B) |
+| **状态与动效**     | ![TanStack Query](https://img.shields.io/badge/TanStack_Query-v5-FF4154?style=flat-square&logo=reactquery&logoColor=white&labelColor=18181B) ![Zustand](https://img.shields.io/badge/Zustand-v5-453F39?style=flat-square&labelColor=18181B) ![Motion](https://img.shields.io/badge/Motion-v12-FFF312?style=flat-square&logo=framer&logoColor=white&labelColor=18181B) ![Lenis](https://img.shields.io/badge/Lenis-Smooth_Scroll-27272A?style=flat-square&labelColor=18181B) ![Sonner](https://img.shields.io/badge/Sonner-Toasts-27272A?style=flat-square&labelColor=18181B)                                                                                                                                                                                                                         |
+| **本地服务与媒体** | ![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white&labelColor=18181B) ![sharp](https://img.shields.io/badge/sharp-WebP_Thumbnails-99CC00?style=flat-square&logo=sharp&logoColor=white&labelColor=18181B)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **工程化与质量**   | ![pnpm](https://img.shields.io/badge/pnpm-Package_Manager-F69220?style=flat-square&logo=pnpm&logoColor=white&labelColor=18181B) ![Biome](https://img.shields.io/badge/Biome-Lint_%26_Format-60A5FA?style=flat-square&logo=biome&logoColor=white&labelColor=18181B) ![Vitest](https://img.shields.io/badge/Vitest-v4-6E9F18?style=flat-square&logo=vitest&logoColor=white&labelColor=18181B)                                                                                                                                                                                                                                                                                                                                                                                                          |
 
-- `main`：工具代码；`gallery/public` 为空（只保留 `.gitkeep`）。
-- `showcase`：只放展厅的 `gallery/public`（Git LFS 追踪）和部署 workflow。
-
-1. 在 GitHub 仓库 **Settings → Pages → Build and deployment** 中将 Source 设为 **GitHub Actions**。
-2. 更新展厅：对 AI 说「本地同步展厅」。AI 会把本地作品同步进 `showcase` 分支的 `gallery/public` 并推送，自动触发部署。
-3. 平时改代码推送到 `main` 也会触发同一部署：GitHub Actions 取 `main` 最新代码 + `showcase` 最新展厅数据，执行 `pnpm build:pages` 生成静态展厅及 `gallery/manifest.json` 并部署到 GitHub Pages。
-4. `.github/workflows/deploy-pages.yml` 在 `main` 和 `showcase` 两个分支各有一份（push 事件读取被推分支的 workflow）。改 workflow 时记得同步两处。
-
-> **关于 Git LFS 空间提示**：GitHub 免费账号的 LFS 额度约为 1 GB 存储与每月 1 GB 流量，Pages 站点总上限也是 1 GB。只有进入 `showcase` 分支 `gallery/public` 的作品才占 LFS 空间。
+```text
+lumen-studio/
+├── server/                     # 本地 Vite 服务端中间件
+│   ├── lumenPlugin.ts          # 厂商代理白名单、本地媒体流、画廊/任务/密钥配置 API
+│   ├── envConfig.ts            # .env.local 读取、脱敏状态解析与安全增量写回
+│   ├── galleryStorage.ts       # 原画落盘、sharp WebP 缩略图生成与参考图归档
+│   ├── taskStore.ts            # ./gallery/.tasks.json 串行队列原子持久化
+│   └── security.ts             # 本地 Host/同源校验、路径边界防护、SSRF 防护与字节上限
+├── src/
+│   ├── config/                 # 内置 31 款模型注册表（models.ts）与参数 Schema 校验
+│   ├── services/               # 前端 API 封装、多厂商请求/轮询适配器与可恢复任务引擎
+│   ├── store/                  # Zustand 状态（创作偏好/筛选、轻量任务状态）
+│   ├── components/
+│   │   ├── layout/             # 响应式滚动收窄顶栏（TopBar）
+│   │   ├── composer/           # 底部悬浮创作坞（PromptComposer）
+│   │   ├── gallery/            # 自适应瀑布流（GalleryGrid）、3D 悬停卡片（GalleryCard）、无损原画灯箱（DetailModal）
+│   │   ├── motion/             # DotMatrixWordmark、TiltCard、MagneticButton、SmoothScrollProvider
+│   │   ├── settings/           # 工作室密钥配置弹窗（SettingsModal）
+│   │   └── tasks/              # 任务队列抽屉（TasksDrawer）
+│   └── test/                   # Vitest 单元测试与集成测试（27 个测试文件）
+└── gallery/                    # 本地数据目录（作品与任务队列均被 gitignore）
+    ├── private/                # 生成的原图、原视频、WebP 缩略图与同名 .json 元数据
+    ├── refs/                   # 上传的参考图归档
+    └── .tasks.json             # 持久化异步任务队列
+```
 
 ---
 
 ## 常用脚本
 
-| 命令                 | 说明                                         |
-| -------------------- | -------------------------------------------- |
-| `pnpm dev`           | 启动本地创作工作室（含代理与磁盘存储中间件） |
-| `pnpm build`         | TypeScript 检查 + 生产构建                   |
-| `pnpm build:pages`   | 构建 GitHub Pages 只读原画展厅               |
-| `pnpm preview:pages` | 本地预览 GitHub Pages 展厅效果               |
-| `pnpm test`          | 运行 Vitest 单元测试与存储集成测试           |
-| `pnpm lint`          | 使用 Biome 检查代码规范与格式                |
-| `pnpm typecheck`     | TypeScript 全量类型检查（app + server）      |
+| 命令                      | 说明                                                                      |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `pnpm dev` / `pnpm start` | 启动本地创作工作室（含安全代理、本地磁盘归档与任务队列中间件）            |
+| `pnpm build`              | TypeScript 检查 + 生产构建                                                |
+| `pnpm preview`            | 本地预览生产构建                                                          |
+| `pnpm test`               | 运行 Vitest 全部单元测试与集成测试                                        |
+| `pnpm test:watch`         | 以监听模式运行 Vitest 测试                                                |
+| `pnpm lint`               | 使用 Biome 检查代码规范与格式                                             |
+| `pnpm lint:fix`           | 使用 Biome 自动修复可修复的规范与格式问题                                 |
+| `pnpm format`             | 使用 Biome 格式化代码                                                     |
+| `pnpm typecheck`          | TypeScript 全量严格类型检查（`tsconfig.app.json` + `tsconfig.node.json`） |
 
 ---
 

@@ -1,70 +1,244 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./public/logo-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="./public/logo-light.png" />
+  <img src="./public/logo-dark.png" alt="Lumen Studio" width="72" height="72" />
+</picture>
+
 # Lumen Studio
 
-**Minimalist, Local-First AI Image & Video Creation Studio**
+**Minimalist, Local-First AI Image & Video Creation Tool (BYOK)**
 
-Powered by **OpenAI** · **Volcengine Ark (Seedream / Seedance)** · **Alibaba Bailian** · **Bailian TokenPlan**  
-Zero-CORS local Vite proxy · Lossless disk archive & recovery · One-push **GitHub Pages Original-Quality Showcase**
+Bring Your Own API Keys for **OpenAI** · **Volcengine Ark** · **Alibaba Bailian** · **Bailian TokenPlan**  
+No middleman subscriptions · Zero-CORS local proxy · In-app API key manager · Lossless local disk archive & task recovery
 
-[简体中文 README](./README.md)
+<p>
+  <a href="https://github.com/itsaxon/lumen-studio/stargazers">
+    <img src="https://img.shields.io/github/stars/itsaxon/lumen-studio?style=flat-square&logo=github&color=47C86D&labelColor=18181B" alt="GitHub Stars" />
+  </a>
+  <a href="https://github.com/itsaxon/lumen-studio/network/members">
+    <img src="https://img.shields.io/github/forks/itsaxon/lumen-studio?style=flat-square&logo=git&color=38BDF8&labelColor=18181B" alt="GitHub Forks" />
+  </a>
+  <a href="https://github.com/itsaxon/lumen-studio/issues">
+    <img src="https://img.shields.io/github/issues/itsaxon/lumen-studio?style=flat-square&logo=github&color=F59E0B&labelColor=18181B" alt="GitHub Issues" />
+  </a>
+  <a href="https://github.com/itsaxon/lumen-studio/commits/main">
+    <img src="https://img.shields.io/github/last-commit/itsaxon/lumen-studio?style=flat-square&logo=github&color=A78BFA&labelColor=18181B" alt="Last Commit" />
+  </a>
+  <a href="https://github.com/itsaxon/lumen-studio/pulls">
+    <img src="https://img.shields.io/badge/PRs-welcome-47C86D?style=flat-square&labelColor=18181B" alt="PRs Welcome" />
+  </a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white&labelColor=18181B" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white&labelColor=18181B" alt="TypeScript Strict" />
+  <img src="https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white&labelColor=18181B" alt="Vite 7" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white&labelColor=18181B" alt="Tailwind CSS v4" />
+  <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white&labelColor=18181B" alt="Node.js 20+" />
+  <img src="https://img.shields.io/badge/Local--First-BYOK-47C86D?style=flat-square&labelColor=18181B" alt="Local-First BYOK" />
+  <img src="https://img.shields.io/badge/Models-31_Built--in-DADADB?style=flat-square&labelColor=18181B" alt="31 Built-in Models" />
+</p>
+
+<p>
+  <a href="./README.md">
+    <img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-27272A?style=for-the-badge&logo=readme&logoColor=white" alt="简体中文" />
+  </a>
+  &nbsp;
+  <a href="./README.en.md">
+    <img src="https://img.shields.io/badge/English-47C86D?style=for-the-badge&logo=readme&logoColor=white" alt="English README" />
+  </a>
+</p>
+
+<p>
+  <a href="#interface-preview">Preview</a> ·
+  <a href="#highlights">Highlights</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#tech-stack--project-structure">Structure</a> ·
+  <a href="#scripts">Scripts</a>
+</p>
 
 </div>
+
+<p align="center">
+  <img src="./docs/screenshots/studio-workspace.png" alt="Lumen Studio Main Workspace (Dark Glass Gallery and Floating Composer)" width="100%" />
+</p>
+
+---
+
+## Interface Preview
+
+### Multi-Provider Model Picker & Interactive Dot-Matrix Canvas
+
+A fresh local workspace greets you with the interactive `LUMEN` halftone dot-matrix canvas. The floating composer groups available models automatically by configured provider and supports Text-to-Image, Image-to-Image, Text-to-Video, and Image-to-Video with schema-driven parameters, 1–4× batch generation, and multi-model side-by-side comparison.
+
+<p align="center">
+  <img src="./docs/screenshots/studio-composer.png" alt="Multi-Provider Model Picker and Halftone Dot-Matrix Canvas" width="100%" />
+</p>
+
+### In-App BYOK API Key Configuration
+
+Open **Settings** in the top-right bar to enter, update, or clear provider API keys directly in the UI (including Alibaba Bailian `WorkspaceId` and `Region`). Changes write incrementally to your gitignored local `.env.local` file and take effect **immediately with no restart**.
+
+<p align="center">
+  <img src="./docs/screenshots/studio-settings.png" alt="Studio Settings Modal for Managing Provider API Keys" width="100%" />
+</p>
+
+### 100% Original-Quality Darkroom Lightbox & One-Click Remix
+
+The masonry gallery loads lightweight WebP thumbnails, while clicking any work opens the **Detail Lightbox** rendering the **100% lossless original file** — complete with fullscreen view, 100% / fit zoom toggle, keyboard arrow navigation, one-click **Remix** (restores prompt, model, params & references), **Animate as First Frame**, favorite, download, and confirmed permanent deletion.
+
+<p align="center">
+  <img src="./docs/screenshots/studio-lightbox.png" alt="100% Original-Quality Detail Lightbox and Inspector Panel" width="100%" />
+</p>
 
 ---
 
 ## Highlights
 
-- **Multi-Provider Studio**
-  - **OpenAI**: `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` (text-to-image & multi-image JSON editing)
-  - **Volcengine Ark (Pay-as-you-go)**: `Seedream 5.5 / 5.0 Pro / 5.0 Flash / 4.0` images, `Seedance 2.6 / 2.6 Flash / 2.5` T2V & first/last-frame/reference I2V
-  - **Alibaba Bailian (Pay-as-you-go)**: `Qwen-Image 3.0 Pro`, `Wan 2.7 / 2.7 Pro`, `Z-Image Turbo`, plus `HappyWan` / `HappyWan Prime (4K HDR)` / `Wan 3.0 Video` / `HappyHorse 1.1` / `Wan 2.7 I2V`
-  - **Alibaba Bailian TokenPlan**: Dedicated `sk-sp-` key with fixed Beijing endpoint (no WorkspaceId needed) for TokenPlan image & video models
-- **Complete Creation Workflow**: Text-to-image, image-to-image/editing, text-to-video, image-to-video (first/last frame), one-click Remix & "Animate as First Frame", batch count (1–4×), and side-by-side multi-model comparison
-- **Zero Key Leakage**: API keys stay exclusively in gitignored `.env.local` and are injected server-side by the Vite proxy — solving CORS cleanly while guaranteeing keys never enter browser bundles or GitHub Pages
-- **Local Archive & Recovery**
-  - **The local tool is separate from the online showcase**: new originals are downloaded server-side to gitignored `./gallery/private` alongside `.json` metadata (prompt, params, seed, elapsed time, references, usage, raw request/response) and WebP thumbnails / video cover frames. The Studio only reads the local library and never loads or shows the GitHub Pages showcase in `./gallery/public`; a fresh clone starts as an empty tool and generated works stay on this machine
-  - On `main`, `./gallery/public` stays empty (only `.gitkeep`). Showcase data lives on the separate `showcase` branch at `gallery/public/` (tracked with Git LFS), so a normal clone of `main` never downloads it and no local Git LFS install is needed
-  - To publish local works, ask the AI to "sync the showcase": it syncs and pushes them to the `showcase` branch, and Pages updates automatically
-  - Async video tasks persist in `./gallery/.tasks.json` and automatically resume polling after page reloads or server restarts
-  - Selective ZIP export
-- **GitHub Pages Full-Fidelity Showcase**
-  - Media files are tracked with **Git LFS** on the `showcase` branch; pushing either `main` or `showcase` triggers GitHub Actions to build `main` code with the `showcase` gallery, run `pnpm build:pages`, and deploy Pages
-  - Masonry grid loads fast WebP thumbnails, while **Detail Lightbox renders 100% original full-resolution assets** both locally and on GitHub Pages
-- **High-Craft Minimalist Motion**
-  - Dark-first Linear/Vercel aesthetic with Light/Dark View Transitions, Chinese/English i18n, WebGL fluid noise shader placeholders & hero backdrop, shared-element gallery-to-lightbox transitions, 3D tilt hover cards, hover video autoplay, magnetic CTA buttons, Lenis smooth scrolling, and full `prefers-reduced-motion` support
+### 1. Unified Multi-Provider Studio (31 Built-in Models)
+
+Requests go straight from your machine to official (or custom) provider endpoints with no SaaS middleman. The model picker automatically hides unconfigured providers so you only see ready-to-use models:
+
+| Provider                            | Image Models                                                                                                                                                                                                    | Video Models                                                                                                     | Notes                                                                                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **OpenAI**                          | `GPT Image 2.6 Sunburst`, `GPT Image 2.6 Flare`                                                                                                                                                                 | —                                                                                                                | Text-to-image & multi-image editing (up to 16 references) with quality (`low`–`max`), complexity, transparent background & format controls |
+| **Volcengine Ark (Pay-as-you-go)**  | `Seedream 5.5`, `Seedream 5.0 Pro`, `Seedream 5.0 Flash`, `Seedream 4.0 (4K)`                                                                                                                                   | `Seedance 2.6` (up to 4K 10-bit · 30s), `Seedance 2.6 Flash`, `Seedance 2.5` (480p draft preview)                | Multi-ref & native RGBA for images; T2V, first/last-frame, multi-ref & synced audio for video                                              |
+| **Alibaba Bailian (Pay-as-you-go)** | **Kling (async)**: `Kling v4` (2K/4K/8K · single & series), `Kling v3 Omni` (1K/2K/4K · storyboard series), `Kling v3`;<br>**Qwen / Wan**: `Qwen-Image 3.0 Pro`, `Wan 2.7 Pro (4K)`, `Wan 2.7`, `Z-Image Turbo` | `HappyWan`, `HappyWan Prime (4K 10-bit HDR)`, `Wan 3.0 Video (30fps)`, `HappyHorse 1.1 T2V / I2V`, `Wan 2.7 I2V` | **Kling** image models and **HappyWan / HappyWan Prime** require `DASHSCOPE_WORKSPACE_ID` for a dedicated workspace endpoint               |
+| **Alibaba Bailian TokenPlan**       | `Qwen-Image 3.0 Pro`, `Wan 2.7 Pro (4K)`, `Wan 2.7`, `Qwen-Image 2.0 Pro (Team)`                                                                                                                                | `HappyWan`, `Wan 3.0 Video`, `HappyHorse 1.1 T2V / I2V / R2V` (1–9 reference images)                             | Dedicated `sk-sp-` key on the fixed Beijing endpoint — no `WorkspaceId` required                                                           |
+
+### 2. Bring Your Own Keys, Zero Leakage
+
+- **Keys Never Leave Your Machine**: API keys stay strictly inside your local gitignored `.env.local` file and are injected server-side by the local Vite proxy — solving browser CORS cleanly while returning only masked strings (e.g. `sk-p••••9a2f`) to the browser
+- **UI Editor or `.env.local`**: Configure, update, or clear credentials live in the top-right **Settings** modal without restarting, or edit `.env.local` directly (every provider also supports custom `*_BASE_URL` overrides)
+- **Defense-in-Depth Local Guards**: Binds to `127.0.0.1` by default (opt-in LAN access via `LUMEN_HOST=true`); `/api/*` enforces local Host checks (blocking DNS rebinding), same-origin checks on writes/proxy (blocking CSRF), per-provider upstream method/path allowlists, and SSRF + 300 MB size-cap checks on server-side media downloads
+
+### 3. Complete Local Creation Workflow
+
+- **Floating Prompt Composer**: Four generation modes (Text-to-Image, Image-to-Image, Text-to-Video, Image-to-Video with first/last frame & reference images; switching modes clears leftover references automatically), negative prompts, batch count (1–4×), up to 4-model parallel comparison, and `⌘ / Ctrl + Enter` quick submit
+- **Lossless Local Disk Archive**: Originals are downloaded server-side into `./gallery/private/<YYYY-MM>/` alongside `.json` metadata (prompt, negative prompt, model, params, seed, elapsed time, dimensions, file size, reference paths, usage) and `sharp`-generated WebP thumbnails / browser-captured video poster frames; uploaded references are deduplicated in `./gallery/refs/`
+- **Recoverable Async Task Queue**: Async videos and async Kling images persist atomically in `./gallery/.tasks.json` (serialized queue + temp-file rename + corrupt backup), with 2-way concurrency, exponential backoff on transient poll errors, and a 45-minute hard poll deadline; reloading or restarting resumes polling and idempotently skips already-saved outputs via `resultIds`; click any generating card to open the **Tasks Drawer**
+- **Fast Gallery Browsing**: Top bar provides **All / Images / Videos / Favorites** views, instant search (inline on desktop, menu-triggered on mobile), and **S / M / L grid density switching** (left-to-right row-ordered chronology)
+
+### 4. Minimalist Dark-Glass Aesthetic & Fluid Motion
+
+- Dark-first design (`#080808` canvas, translucent dark glass, `#47C86D` emerald accent) with Light/Dark theme switching (View Transitions API crossfade + pre-paint anti-flash script). The UI is currently Simplified Chinese (`zh-CN`).
+- Interactive Canvas halftone `DotMatrixWordmark` (first-run empty canvas & empty filter states with print-in animation and pointer repulsion), subtle full-screen dot grid for sparse galleries, aspect-ratio-matched darkroom aura generating cards, 3D tilt hover cards, muted hover video preview on fine pointers, magnetic CTA button, and scroll-condensing floating top bar
+- Desktop smooth scrolling via Lenis (auto-paused when modals open), native momentum scrolling + `visualViewport` virtual-keyboard awareness on touch devices, and full `prefers-reduced-motion` support
 
 ---
 
 ## Quick Start
 
+### 1. Clone & Install
+
+> Requires [Node.js 20+](https://nodejs.org/) and [pnpm](https://pnpm.io/).
+
 ```bash
-git clone https://github.com/<your-username>/lumen-studio.git
+git clone https://github.com/itsaxon/lumen-studio.git
 cd lumen-studio
 pnpm install
-cp .env.example .env.local
-# Fill in the API keys you want in .env.local
+```
+
+### 2. Start the Local Studio
+
+```bash
 pnpm dev
 ```
 
-Open `http://localhost:5173`. Use **Settings** in the top-right bar to check provider status.
+Open `http://localhost:5173` in your browser (bound to `127.0.0.1` by default; set `LUMEN_HOST=true` to expose on your LAN).
 
-## Deploy to GitHub Pages
+### 3. Add Your Own API Keys (Choose Either Option)
 
-The repository uses two branches:
+- **Option A (Recommended): Configure in Studio Settings**  
+  Click the **Settings** icon in the top-right bar to enter your API keys (plus `WorkspaceId` and `Region` for Alibaba Bailian Kling / HappyWan). Clicking **Save** writes directly to `.env.local` and takes effect immediately.
 
-- `main`: tool source code; `gallery/public` is empty (only `.gitkeep`).
-- `showcase`: only the exhibition's `gallery/public` (tracked with Git LFS) and the deploy workflow.
+- **Option B: Edit `.env.local` Manually**  
+  Copy the template to `.env.local` (gitignored):
 
-1. In GitHub **Settings → Pages**, set Source to **GitHub Actions**.
-2. To update the showcase, ask the AI to "sync the showcase". It syncs local works into `gallery/public` on the `showcase` branch and pushes; the deployment is triggered automatically.
-3. Pushing code to `main` also triggers the same deployment: GitHub Actions uses the latest `main` code + the latest `showcase` gallery, runs `pnpm build:pages`, and deploys the static showcase and `gallery/manifest.json` to GitHub Pages.
-4. `.github/workflows/deploy-pages.yml` exists on both branches (push events use the workflow file from the pushed branch), so keep both copies in sync.
+```bash
+cp .env.example .env.local
+```
+
+Fill in the providers you have (each provider also supports an optional `*_BASE_URL` override):
+
+```dotenv
+# 1. OpenAI (gpt-image-2.6-sunburst / gpt-image-2.6-flare)
+OPENAI_API_KEY=sk-...
+# OPENAI_BASE_URL=https://api.openai.com/v1
+
+# 2. Volcengine Ark (Seedream 5.5/5.0/4.0 & Seedance 2.6/2.5)
+ARK_API_KEY=...
+# ARK_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+
+# 3. Alibaba Bailian Pay-as-you-go (Kling / Qwen / Wan / HappyWan / HappyHorse)
+DASHSCOPE_API_KEY=sk-...
+# Required for Kling image models and HappyWan / HappyWan Prime (accepts ws-xxxx or full host)
+DASHSCOPE_WORKSPACE_ID=ws-...
+DASHSCOPE_REGION=cn-beijing
+# DASHSCOPE_BASE_URL=
+
+# 4. Alibaba Bailian TokenPlan (Dedicated sk-sp- key, Beijing endpoint, no WorkspaceId needed)
+DASHSCOPE_TOKENPLAN_API_KEY=sk-sp-...
+# DASHSCOPE_TOKENPLAN_BASE_URL=https://token-plan.cn-beijing.maas.aliyuncs.com
+```
+
+---
+
+## Tech Stack & Project Structure
+
+| Layer                    | Stack                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Frontend & UI**        | ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white&labelColor=18181B) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white&labelColor=18181B) ![Vite 7](https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white&labelColor=18181B) ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white&labelColor=18181B) ![Radix UI](https://img.shields.io/badge/Radix_UI-Primitives-27272A?style=flat-square&logo=radixui&logoColor=white&labelColor=18181B) ![Lucide](https://img.shields.io/badge/Lucide-Icons-F56565?style=flat-square&logo=lucide&logoColor=white&labelColor=18181B) |
+| **State & Motion**       | ![TanStack Query](https://img.shields.io/badge/TanStack_Query-v5-FF4154?style=flat-square&logo=reactquery&logoColor=white&labelColor=18181B) ![Zustand](https://img.shields.io/badge/Zustand-v5-453F39?style=flat-square&labelColor=18181B) ![Motion](https://img.shields.io/badge/Motion-v12-FFF312?style=flat-square&logo=framer&logoColor=white&labelColor=18181B) ![Lenis](https://img.shields.io/badge/Lenis-Smooth_Scroll-27272A?style=flat-square&labelColor=18181B) ![Sonner](https://img.shields.io/badge/Sonner-Toasts-27272A?style=flat-square&labelColor=18181B)                                                                                                                                                                                                                         |
+| **Local Server & Media** | ![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white&labelColor=18181B) ![sharp](https://img.shields.io/badge/sharp-WebP_Thumbnails-99CC00?style=flat-square&logo=sharp&logoColor=white&labelColor=18181B)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **Tooling & Quality**    | ![pnpm](https://img.shields.io/badge/pnpm-Package_Manager-F69220?style=flat-square&logo=pnpm&logoColor=white&labelColor=18181B) ![Biome](https://img.shields.io/badge/Biome-Lint_%26_Format-60A5FA?style=flat-square&logo=biome&logoColor=white&labelColor=18181B) ![Vitest](https://img.shields.io/badge/Vitest-v4-6E9F18?style=flat-square&logo=vitest&logoColor=white&labelColor=18181B)                                                                                                                                                                                                                                                                                                                                                                                                          |
+
+```text
+lumen-studio/
+├── server/                     # Local Vite server middleware
+│   ├── lumenPlugin.ts          # Allowlisted provider proxy, local media streaming, gallery/task/config APIs
+│   ├── envConfig.ts            # .env.local loading, masked provider status & incremental writes
+│   ├── galleryStorage.ts       # Disk persistence, sharp WebP thumbnails & reference image storage
+│   ├── taskStore.ts            # Serialized atomic persistence for ./gallery/.tasks.json
+│   └── security.ts             # Local host/same-origin checks, path containment, SSRF & capped downloads
+├── src/
+│   ├── config/                 # 31 built-in model definitions (models.ts) & schema validator
+│   ├── services/               # Client APIs, multi-provider request/poll adapter & recoverable task runner
+│   ├── store/                  # Zustand stores (studio preferences/filters & lightweight task state)
+│   ├── components/
+│   │   ├── layout/             # Scroll-condensing responsive TopBar
+│   │   ├── composer/           # Floating PromptComposer dock
+│   │   ├── gallery/            # Masonry GalleryGrid, 3D Tilt GalleryCard & lossless DetailModal
+│   │   ├── motion/             # DotMatrixWordmark, TiltCard, MagneticButton, SmoothScrollProvider
+│   │   ├── settings/           # In-app API key configuration SettingsModal
+│   │   └── tasks/              # Recoverable queue TasksDrawer
+│   └── test/                   # Vitest unit & integration test suite (27 test files)
+└── gallery/                    # Local data directory (gitignored)
+    ├── private/                # Generated originals, WebP thumbnails & companion .json metadata
+    ├── refs/                   # Uploaded reference image archive
+    └── .tasks.json             # Persistent async task queue
+```
+
+---
 
 ## Scripts
 
-- `pnpm dev` — Run local studio with Vite proxy & disk middleware
-- `pnpm build` — Typecheck & standard production build
-- `pnpm build:pages` — Build read-only GitHub Pages showcase (`dist/gallery/manifest.json` + originals)
-- `pnpm test` — Run Vitest test suite
-- `pnpm lint` — Lint & format check with Biome
+| Command                   | Description                                                                |
+| ------------------------- | -------------------------------------------------------------------------- |
+| `pnpm dev` / `pnpm start` | Start local Studio with secure proxy, disk storage & task queue middleware |
+| `pnpm build`              | TypeScript check + production build                                        |
+| `pnpm preview`            | Preview the production build locally                                       |
+| `pnpm test`               | Run the full Vitest unit & integration test suite                          |
+| `pnpm test:watch`         | Run Vitest in watch mode                                                   |
+| `pnpm lint`               | Check lint & formatting with Biome                                         |
+| `pnpm lint:fix`           | Auto-fix lint & formatting issues with Biome                               |
+| `pnpm format`             | Format files with Biome                                                    |
+| `pnpm typecheck`          | Full strict TypeScript check (`tsconfig.app.json` + `tsconfig.node.json`)  |
+
+---
+
+## Commit Convention
+
+This project follows [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`, etc.).
