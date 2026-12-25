@@ -3,7 +3,33 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Local-first AI image & video generation studio with GitHub Pages showcase",
+  "license": "MIT",
+  "description": "Lumen Studio — Minimalist local-first BYOK AI image & video creation studio for OpenAI, Seedream, Kling, Qwen, Wan & ModelGo",
+  "homepage": "https://itsaxon.github.io/lumen-studio/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/itsaxon/lumen-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/itsaxon/lumen-studio/issues"
+  },
+  "keywords": [
+    "lumen-studio",
+    "ai-image-generator",
+    "ai-video-generator",
+    "byok",
+    "local-first",
+    "openai",
+    "gpt-image",
+    "seedream",
+    "modelgo",
+    "kling",
+    "qwen-image",
+    "wan",
+    "volcengine-ark",
+    "dashscope",
+    "self-hosted"
+  ],
   "scripts": {
     "start": "vite",
     "dev": "vite",

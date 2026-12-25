@@ -10,10 +10,13 @@
 
 **极简高质感 · 本地优先的 AI 图片 & 视频创作工具（BYOK）**
 
-自带 API Key，在本地统一调用 **OpenAI** · **火山方舟** · **阿里云百炼** · **百炼 TokenPlan**  
+自带 API Key，在本地统一调用 **OpenAI** · **火山方舟** · **阿里云百炼** · **百炼 TokenPlan** · **ModelGo**  
 零中转订阅 · 本地代理零跨域 · 界面内可视化配置密钥 · 原画无损落盘与异步任务恢复
 
 <p>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-47C86D?style=flat-square&labelColor=18181B" alt="MIT License" />
+  </a>
   <a href="https://github.com/itsaxon/lumen-studio/stargazers">
     <img src="https://img.shields.io/github/stars/itsaxon/lumen-studio?style=flat-square&logo=github&color=47C86D&labelColor=18181B" alt="GitHub Stars" />
   </a>
@@ -38,7 +41,7 @@
   <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white&labelColor=18181B" alt="Tailwind CSS v4" />
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white&labelColor=18181B" alt="Node.js 20+" />
   <img src="https://img.shields.io/badge/Local--First-BYOK-47C86D?style=flat-square&labelColor=18181B" alt="Local-First BYOK" />
-  <img src="https://img.shields.io/badge/Models-31_Built--in-DADADB?style=flat-square&labelColor=18181B" alt="31 Built-in Models" />
+  <img src="https://img.shields.io/badge/Models-32_Built--in-DADADB?style=flat-square&labelColor=18181B" alt="32 Built-in Models" />
 </p>
 
 <p>
@@ -54,9 +57,10 @@
 <p>
   <a href="#界面预览">界面预览</a> ·
   <a href="#核心特性">核心特性</a> ·
+  <a href="#为什么选择-lumen-studio">方案对比</a> ·
   <a href="#快速开始">快速开始</a> ·
-  <a href="#技术栈与项目结构">项目结构</a> ·
-  <a href="#常用脚本">常用脚本</a>
+  <a href="#常见问题">常见问题</a> ·
+  <a href="./llms.txt">llms.txt</a>
 </p>
 
 </div>
@@ -97,16 +101,17 @@
 
 ## 核心特性
 
-### 1. 多厂商统一工作台（31 款内置模型）
+### 1. 多厂商统一工作台（5 大厂商 · 32 款内置模型）
 
 所有请求直接从你本机发往官方或自定义 API 端点，无需第三方中转；模型选择器会自动隐藏未配置密钥的厂商，仅呈现当前可用模型：
 
 | 厂商                       | 图像模型                                                                                                                                                                                                         | 视频模型                                                                                                                   | 备注                                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **OpenAI**                 | `GPT Image 2.6 Sunburst`、`GPT Image 2.6 Flare`                                                                                                                                                                  | —                                                                                                                          | 支持文生图与最多 16 张多图编辑，含画质（`low`–`max`）、规划复杂度、透明背景与格式配置             |
+| **OpenAI**                 | `GPT Image 2.6 Sunburst`、`GPT Image 2.6 Flare`                                                                                                                                                                  | —                                                                                                                          | 支持文生图与最多 16 张多图编辑，含画质（`low`–`max`）、复杂度、透明背景、`9:16` 1K/2K/4K 与自定义尺寸 |
 | **火山方舟（按量付费）**   | `Seedream 5.5`、`Seedream 5.0 Pro`、`Seedream 5.0 Flash`、`Seedream 4.0 (4K)`                                                                                                                                    | `Seedance 2.6`（最高 4K 10-bit · 30s）、`Seedance 2.6 Flash`、`Seedance 2.5`（支持 480p 样片预览）                         | 图像支持多图参考与透明 RGBA；视频支持文生、首帧/首尾帧、多参考图与同步音频                        |
 | **阿里云百炼（按量付费）** | **可灵系列**（异步）：`可灵 4.0`（2K/4K/8K · 单图/关联组图）、`可灵 3.0 Omni`（1K/2K/4K · 分镜组图）、`可灵 3.0`；<br>**通义系列**：`千问图像 3.0 Pro`、`通义万相 2.7 Pro (4K)`、`通义万相 2.7`、`Z-Image Turbo` | `HappyWan`、`HappyWan Prime (4K 10-bit HDR)`、`通义万相 3.0 Video (30fps)`、`HappyHorse 1.1 T2V / I2V`、`通义万相 2.7 I2V` | 调用**可灵图像**与 **HappyWan / HappyWan Prime** 需配置 `DASHSCOPE_WORKSPACE_ID` 业务空间专属域名 |
 | **阿里云百炼 TokenPlan**   | `千问图像 3.0 Pro`、`通义万相 2.7 Pro (4K)`、`通义万相 2.7`、`千问图像 2.0 Pro (团队版)`                                                                                                                         | `HappyWan`、`通义万相 3.0 Video`、`HappyHorse 1.1 T2V / I2V / R2V`（1–9 张多参考图）                                       | 使用独立 `sk-sp-` 密钥直连北京固定端点，无需配置 `WorkspaceId`                                    |
+| **ModelGo**                | `Seedream 5.0 Pro`（`doubao-seedream-5.0-pro`）                                                                                                                                                                  | —                                                                                                                          | 走 OpenAI 兼容 `/v1/images/generations`，支持文生图与最多 14 张图参考编辑、透明背景与提示词优化    |
 
 ### 2. 用自己的 Key，安全零泄漏
 
@@ -119,13 +124,25 @@
 - **悬浮创作坞（PromptComposer）**：支持文生图、图生图、文生视频、图生视频（首帧 / 首尾帧 / 多参考图），切换模式自动清理残留参考图；支持反向提示词、批量生成（1–4×）、同提示词最多 4 模型并行对比与 `⌘ / Ctrl + Enter` 快捷提交
 - **原画落盘与元数据归档**：生成结果由服务端直接下载原图/原视频保存至本地 `./gallery/private/<YYYY-MM>/`，自动生成同名 `.json` 元数据（提示词、反向提示词、模型、参数、seed、耗时、尺寸、文件大小、参考图路径、usage 等），并由 `sharp` 生成 WebP 缩略图（视频自动截取封面帧）；上传的参考图去重归档至 `./gallery/refs/`
 - **可恢复异步任务队列**：异步视频与可灵异步图像任务持久化在 `./gallery/.tasks.json`（串行队列 + 临时文件原子写入，损坏自动备份），内置 2 路并发、瞬态错误指数退避重试与 45 分钟超时兜底；刷新浏览器或重启服务自动恢复轮询并幂等跳过已落盘结果；点击画廊中的生成中占位卡片即可打开「任务队列」抽屉查看进度、重试或直达原画
-- **高效画廊管理**：顶栏支持 **全部 / 图片 / 视频 / 收藏** 切换、实时搜索（桌面内联展开、移动端菜单唤起）与 **S / M / L 三档视图密度**（按行从左到右时序排布）
+- **高效画廊管理**：顶栏支持 **全部 / 图片 / 视频 / 收藏** 切换、实时搜索（桌面内联展开、移动端菜单唤起）与 **S / M / L 三档视图密度**（默认 `M`，按行从左到右时序排布）；支持**长按拖拽排序**（实时重算编号并持久化至 `./gallery/.order.json`）以及**拖至右下角无图标废纸篓快速删除**
 
 ### 4. 极简暗色毛玻璃美学与交互动效
 
 - 默认深色（`#080808` 基底、暗色半透明毛玻璃、`#47C86D` 翡翠绿点缀），支持亮 / 暗主题平滑切换（View Transitions API + 首屏防闪烁脚本）；界面语言为简体中文
-- 交互式 Canvas 半调点阵字标 `DotMatrixWordmark`（首次空库与筛选空状态，支持打印显现与指针避让）、稀疏画廊点阵背景、按目标画幅自适应的暗室极光生成占位卡片、卡片 3D 悬停倾角、桌面视频悬停静默预览、磁吸 CTA 按钮、滚动自适应收窄顶栏
+- 交互式 Canvas 半调点阵字标 `DotMatrixWordmark`（首次空库与筛选空状态，支持打印显现与指针避让）、全屏点阵画布背景、WebGL2 OKLab `Grainient` 绿色呼吸生成中占位卡片与实时耗时计时器、卡片 3D 悬停倾角、桌面视频悬停静默预览、磁吸 CTA 按钮、滚动自适应收窄顶栏
 - 桌面端启用 Lenis 平滑滚动（弹窗打开自动锁定），触控设备自动切回原生惯性滚动并基于 `visualViewport` 适配移动端虚拟键盘避让；完整尊重 `prefers-reduced-motion`
+
+---
+
+## 为什么选择 Lumen Studio
+
+| 对比维度       | Lumen Studio（本地 BYOK）                                  | 各厂商官方 Playground      | 商业聚合中转站 SaaS        |
+| -------------- | ---------------------------------------------------------- | -------------------------- | -------------------------- |
+| **使用成本**   | 开源免费（MIT），仅按官方原价消耗自己的 API Key            | 按厂商计费                 | 额外月费订阅或接口加价     |
+| **多模型效率** | 5 大厂商 32 款图文/视频模型统一工作台，支持 4 模型并行对比 | 需在多个平台间来回切换     | 取决于平台收录与延迟       |
+| **密钥与隐私** | 密钥仅存本机 `.env.local`，服务端代理直连上游，永不经第三方 | 需逐个平台登录             | 密钥/提示词经过第三方服务器 |
+| **作品归档**   | 原图/原视频 + 完整提示词/参数 JSON 自动落盘，永久本地保存   | 链接通常 24 小时过期       | 受云端容量与保留期限制     |
+| **工作流体验** | 一键再创作（Remix）、图生视频首帧衔接、长按拖拽排序与删除   | 参数复现与历史管理较为基础 | 样式偏重或广告/会员限制多  |
 
 ---
 
@@ -182,6 +199,10 @@ DASHSCOPE_REGION=cn-beijing
 # 4. 阿里云百炼 TokenPlan（独立 sk-sp- 密钥，北京地域直连，无需 WorkspaceId）
 DASHSCOPE_TOKENPLAN_API_KEY=sk-sp-...
 # DASHSCOPE_TOKENPLAN_BASE_URL=https://token-plan.cn-beijing.maas.aliyuncs.com
+
+# 5. ModelGo（Seedream 5.0 Pro 生图与多图编辑）
+MODELGO_API_KEY=...
+# MODELGO_BASE_URL=https://api.modelgo.ai/v1
 ```
 
 ---
@@ -204,20 +225,21 @@ lumen-studio/
 │   ├── taskStore.ts            # ./gallery/.tasks.json 串行队列原子持久化
 │   └── security.ts             # 本地 Host/同源校验、路径边界防护、SSRF 防护与字节上限
 ├── src/
-│   ├── config/                 # 内置 31 款模型注册表（models.ts）与参数 Schema 校验
+│   ├── config/                 # 内置 32 款模型注册表（models.ts）与参数 Schema 校验
 │   ├── services/               # 前端 API 封装、多厂商请求/轮询适配器与可恢复任务引擎
 │   ├── store/                  # Zustand 状态（创作偏好/筛选、轻量任务状态）
 │   ├── components/
 │   │   ├── layout/             # 响应式滚动收窄顶栏（TopBar）
 │   │   ├── composer/           # 底部悬浮创作坞（PromptComposer）
 │   │   ├── gallery/            # 自适应瀑布流（GalleryGrid）、3D 悬停卡片（GalleryCard）、无损原画灯箱（DetailModal）
-│   │   ├── motion/             # DotMatrixWordmark、TiltCard、MagneticButton、SmoothScrollProvider
+│   │   ├── motion/             # DotMatrixWordmark、Grainient、TiltCard、MagneticButton、SmoothScrollProvider
 │   │   ├── settings/           # 工作室密钥配置弹窗（SettingsModal）
 │   │   └── tasks/              # 任务队列抽屉（TasksDrawer）
-│   └── test/                   # Vitest 单元测试与集成测试（27 个测试文件）
+│   └── test/                   # Vitest 单元测试与集成测试（28 个测试文件）
 └── gallery/                    # 本地数据目录（作品与任务队列均被 gitignore）
     ├── private/                # 生成的原图、原视频、WebP 缩略图与同名 .json 元数据
     ├── refs/                   # 上传的参考图归档
+    ├── .order.json             # 拖拽排序后的持久化画廊顺序
     └── .tasks.json             # 持久化异步任务队列
 ```
 
@@ -239,6 +261,23 @@ lumen-studio/
 
 ---
 
-## 提交规范
+## 常见问题
 
-本项目遵循 [Conventional Commits](https://www.conventionalcommits.org/)（如 `feat:`、`fix:`、`docs:`、`chore:`）。
+**Q：Lumen Studio 免费吗？需要配置什么？**  
+A：软件本身采用 [MIT 开源协议](./LICENSE) 完全免费，你只需要拥有任一支持厂商（OpenAI、火山方舟、阿里云百炼、百炼 TokenPlan 或 ModelGo）的 API Key 即可在本地启动使用，所有费用直接按官方原价向对应厂商结算。
+
+**Q：API Key 会上传到云端或暴露在浏览器里吗？**  
+A：不会。密钥只保存在本机被 `.gitignore` 忽略的 `.env.local` 中，前端接口只拿到脱敏展示（如 `sk-p••••9a2f`），所有上游请求都由本地 Node/Vite 代理在服务端注入鉴权头并直连目标 API。
+
+**Q：支持自定义中转地址（Base URL）吗？**  
+A：支持。所有 5 个厂商均支持在 `.env.local` 中通过对应的 `*_BASE_URL` 环境变量覆盖默认官方地址。
+
+**Q：生成的图片和视频保存在哪里？换设备怎么迁移？**  
+A：所有原画、WebP 缩略图与完整参数 `.json` 元数据都保存在项目目录下的 `./gallery/private/<YYYY-MM>/` 中，直接备份或拷贝 `./gallery/` 目录即可完整迁移作品与提示词记录。
+
+---
+
+## 提交规范与开源协议
+
+- 提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org/)（如 `feat:`、`fix:`、`docs:`、`chore:`）。
+- 本项目基于 [MIT License](./LICENSE) 开源；面向 AI 智能体的结构化说明文档见 [llms.txt](./llms.txt)。

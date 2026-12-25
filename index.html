@@ -9,12 +9,95 @@
     <meta name="theme-color" content="#080808" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>Lumen — AI 视觉创作工作室</title>
+    <title>Lumen Studio — Local-First BYOK AI Image &amp; Video Studio | 本地 AI 生图与视频创作工具</title>
     <meta
       name="description"
-      content="Lumen — 本地优先的 AI 图片与视频创作工作室，无损原画归档与 GitHub Pages 展厅。"
+      content="Lumen Studio 是一款开源、本地优先、自带 API Key（BYOK）的 AI 图片与视频创作工具，统一支持 OpenAI GPT Image、火山方舟与 ModelGo Seedream 5.0 Pro、阿里云百炼可灵 Kling、千问与通义万相，提供本地安全代理、原画无损落盘与一键再创作。"
+    />
+    <meta
+      name="keywords"
+      content="Lumen Studio, AI image generator, AI video generator, BYOK, local-first, OpenAI GPT Image, Seedream 5.0 Pro, ModelGo, Kling, Qwen Image, Wan Video, Volcengine Ark, Alibaba Bailian, 本地 AI 生图工具, 自带 API Key"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://itsaxon.github.io/lumen-studio/" />
+    <link
+      rel="alternate"
+      type="text/plain"
+      title="Lumen Studio LLM Context"
+      href="https://itsaxon.github.io/lumen-studio/llms.txt"
     />
     <link rel="icon" type="image/png" href="./logo-dark.png" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Lumen Studio" />
+    <meta
+      property="og:title"
+      content="Lumen Studio — Local-First BYOK AI Image & Video Studio"
+    />
+    <meta
+      property="og:description"
+      content="Open-source, local-first BYOK AI image & video creation tool for OpenAI GPT Image, Seedream 5.0 Pro (Ark & ModelGo), Kling, Qwen & Wan. Zero middleman subscriptions, lossless local archive."
+    />
+    <meta property="og:url" content="https://itsaxon.github.io/lumen-studio/" />
+    <meta property="og:image" content="https://itsaxon.github.io/lumen-studio/og-cover.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="Lumen Studio — Minimalist Local-First BYOK AI Image and Video Studio"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Lumen Studio — Local-First BYOK AI Image & Video Studio"
+    />
+    <meta
+      name="twitter:description"
+      content="Bring your own API keys for OpenAI, Seedream 5.0 Pro, ModelGo, Kling, Qwen & Wan in one minimalist local studio."
+    />
+    <meta name="twitter:image" content="https://itsaxon.github.io/lumen-studio/og-cover.png" />
+
+    <!-- Structured Data for Search Engines & AI Agents -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Lumen Studio",
+        "alternateName": ["Lumen", "Lumen AI Studio"],
+        "description": "Minimalist, open-source, local-first BYOK (Bring Your Own Key) AI image and video creation studio supporting OpenAI GPT Image, Volcengine Ark Seedream & Seedance, Alibaba Bailian Kling / Qwen / Wan / HappyWan / HappyHorse, Bailian TokenPlan, and ModelGo Seedream 5.0 Pro.",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Windows, macOS, Linux",
+        "softwareVersion": "0.1.0",
+        "url": "https://itsaxon.github.io/lumen-studio/",
+        "codeRepository": "https://github.com/itsaxon/lumen-studio",
+        "license": "https://opensource.org/licenses/MIT",
+        "screenshot": "https://itsaxon.github.io/lumen-studio/og-cover.png",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "itsaxon",
+          "url": "https://github.com/itsaxon"
+        },
+        "featureList": [
+          "Bring Your Own API Keys (BYOK) with zero third-party subscriptions",
+          "32 built-in AI image and video models across 5 providers (OpenAI, Volcengine Ark, Alibaba Bailian, Bailian TokenPlan, ModelGo)",
+          "Local zero-CORS Vite proxy with server-side API key injection",
+          "In-app API key configuration saved to local gitignored .env.local",
+          "Lossless original image and video archiving with JSON metadata and WebP thumbnails",
+          "Recoverable local async task queue and multi-model side-by-side comparison",
+          "Drag-and-drop gallery reordering with persistent numbering and drag-to-delete"
+        ]
+      }
+    </script>
+
     <script>
       // Apply the persisted theme before first paint to avoid a dark flash
       // for light-theme users (store key: lumen-studio-prefs-v2).
@@ -43,6 +126,27 @@
   </head>
   <body class="bg-background text-foreground antialiased">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:760px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;line-height:1.7;color:#e4e4e7;">
+        <h1>Lumen Studio — Local-First BYOK AI Image &amp; Video Creation Studio</h1>
+        <p>
+          Lumen Studio is an open-source (MIT), minimalist, local-first AI image and video creation
+          tool built with React 19, TypeScript, Vite 7, and Tailwind CSS v4. Bring your own API keys
+          (BYOK) to run 32 built-in models across OpenAI, Volcengine Ark, Alibaba Bailian, Bailian
+          TokenPlan, and ModelGo (Seedream 5.0 Pro) directly from your local machine with zero
+          third-party subscriptions and lossless local disk archiving.
+        </p>
+        <h2>Quick Start</h2>
+        <pre><code>git clone https://github.com/itsaxon/lumen-studio.git
+cd lumen-studio
+pnpm install
+pnpm dev</code></pre>
+        <p>
+          <a href="https://github.com/itsaxon/lumen-studio">GitHub Repository</a> ·
+          <a href="https://itsaxon.github.io/lumen-studio/llms.txt">llms.txt (AI Agent Guide)</a>
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

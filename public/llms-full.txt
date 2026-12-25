@@ -1,0 +1,87 @@
+# Lumen Studio — Full Technical Reference for AI Agents
+
+> Lumen Studio is an open-source (MIT), local-first, BYOK (Bring Your Own Key) AI image and video creation studio. It runs locally via Vite + Node.js middleware, proxies requests directly to user-configured upstream model providers without browser CORS issues or key leakage, and archives every generated image/video losslessly on local disk.
+
+- **GitHub**: https://github.com/itsaxon/lumen-studio
+- **Website**: https://itsaxon.github.io/lumen-studio/
+- **License**: MIT
+- **Primary Language**: TypeScript (strict), React 19, Vite 7, Tailwind CSS v4, Node.js 20+
+
+---
+
+## 1. Problem Solved & Target Audience
+
+Many creators and developers hold API keys across multiple AI media providers (OpenAI, Volcengine Ark, ModelGo, Alibaba Bailian / TokenPlan) and face three recurring issues:
+1. Official provider web playgrounds are fragmented, expire generated media links after a few hours, and rarely save full prompt + parameter history locally.
+2. Third-party aggregator SaaS apps charge monthly subscriptions or markups on top of model pricing and require trusting them with keys or private prompts.
+3. Heavy node-graph tools (like ComfyUI) are overkill when a user wants a clean, fast, multi-vendor API studio.
+
+Lumen Studio provides a single minimalist local web application where users keep 100% control over their keys, prompts, and lossless original outputs.
+
+---
+
+## 2. Comparison With Alternatives
+
+| Dimension | Lumen Studio (BYOK) | Official Provider Playgrounds | Commercial AI Aggregator SaaS |
+| --- | --- | --- | --- |
+| Pricing | Free & open-source (MIT); pay providers directly | Pay per provider | Subscription + markup |
+| Multi-provider switching | 5 providers, 32 models in one UI + 4-model parallel compare | Single vendor only | Depends on platform |
+| Key security | Stored only in local `.env.local`, injected server-side | Web login | Stored on third-party servers |
+| Media persistence | Lossless original files + JSON metadata + WebP thumbnails on local disk | Temporary URLs (often expire in 24h) | Cloud storage with quotas |
+| Async recovery | Atomic `.tasks.json` queue resumes polling across reloads | Often lost on tab close | Cloud-managed |
+
+---
+
+## 3. Architecture & Security Model
+
+- **Local Proxy (`server/lumenPlugin.ts`)**: Exposes `/api/proxy/:provider/*`. Reads API keys from `.env.local` on the server (`server/envConfig.ts`), injects `Authorization: Bearer <key>`, and forwards only requests matching per-provider method + path allowlists. Plaintext keys never reach browser JavaScript.
+- **Local Security Boundaries (`server/security.ts`)**:
+  - Binds to `127.0.0.1` by default (`LUMEN_HOST=true` for opt-in LAN use).
+  - Enforces local `Host` checks to block DNS rebinding.
+  - Enforces same-origin checks (`sec-fetch-site` / `origin`) on all writes and proxy calls to block CSRF.
+  - Validates remote media download URLs (blocks private/loopback/link-local/metadata IPs on every redirect hop) and caps downloads at 300 MB.
+  - Serves `.svg` outputs with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`.
+- **Disk Storage (`server/galleryStorage.ts`)**:
+  - Generated media saved under `gallery/private/<YYYY-MM>/<id>.<ext>` with companion `<id>.json` metadata and `sharp`-generated `<id>.thumb.webp`.
+  - Uploaded reference images stored deduplicated under `gallery/refs/<YYYY-MM>/` and served via `/api/gallery/refs/*`.
+  - Custom drag-and-drop gallery order persisted atomically to `gallery/.order.json` via `PUT /api/gallery/order`.
+  - Active & recent async jobs persisted atomically to `gallery/.tasks.json` via serialized queue (`server/taskStore.ts`).
+
+---
+
+## 4. Supported Providers & Environment Variables
+
+| Provider ID | Display Name | Env Vars | Default Base URL | Supported Media |
+| --- | --- | --- | --- | --- |
+| `openai` | OpenAI | `OPENAI_API_KEY`, `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Images (`gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`) |
+| `volcengine-ark` | 火山方舟 / Volcengine Ark | `ARK_API_KEY`, `ARK_BASE_URL` | `https://ark.cn-beijing.volces.com/api/v3` | Images (Seedream 5.5/5.0/4.0) & Videos (Seedance 2.6/2.5) |
+| `bailian` | 阿里云百炼 / Alibaba Bailian | `DASHSCOPE_API_KEY`, `DASHSCOPE_WORKSPACE_ID`, `DASHSCOPE_REGION`, `DASHSCOPE_BASE_URL` | `https://dashscope.aliyuncs.com` (or workspace host) | Images (Kling v4/v3 Omni/v3, Qwen 3.0 Pro, Wan 2.7, Z-Image Turbo) & Videos (HappyWan, Wan 3.0, HappyHorse, Wan 2.7 I2V) |
+| `bailian-tokenplan` | 阿里云百炼 TokenPlan | `DASHSCOPE_TOKENPLAN_API_KEY`, `DASHSCOPE_TOKENPLAN_BASE_URL` | `https://token-plan.cn-beijing.maas.aliyuncs.com` | Images & Videos (dedicated `sk-sp-` Beijing key, no WorkspaceId needed) |
+| `modelgo` | ModelGo | `MODELGO_API_KEY`, `MODELGO_BASE_URL` | `https://api.modelgo.ai/v1` | Images (`doubao-seedream-5.0-pro` via `POST /images/generations`) |
+
+---
+
+## 5. UX Highlights
+
+- **Four Creation Modes**: Text-to-Image, Image-to-Image (multi-ref), Text-to-Video, Image-to-Video (first frame, first+last frame, multi-reference).
+- **Schema-Driven Parameters**: Dynamic per-model controls (resolution presets + custom `W×H`, quality, complexity, format, background, prompt optimization, duration, audio, batch `1×–4×`, 4-model comparison).
+- **Darkroom Generating Cards**: Pure WebGL2 OKLab fluid breathing card (`Grainient`) with live elapsed timer (`MM:SS`), zero noisy progress bars.
+- **Interactive Gallery**: S / M / L grid densities (default `M`), live search, view tabs (All / Images / Videos / Favorites), long-press drag-and-drop reordering with live renumbering & persistence, icon-free bottom-right drag-to-delete wastebasket, 100% lossless Detail Lightbox, one-click Remix, and Animate as First Frame.
+
+---
+
+## 6. Installation & Commands
+
+```bash
+git clone https://github.com/itsaxon/lumen-studio.git
+cd lumen-studio
+pnpm install
+pnpm dev
+```
+
+Useful scripts:
+- `pnpm dev`: Start local studio on `http://localhost:5173`
+- `pnpm test`: Run Vitest test suite (28 test files, 140 tests)
+- `pnpm typecheck`: Strict TypeScript check for both frontend and Node server
+- `pnpm lint`: Biome lint & format check
+- `pnpm build`: Production build

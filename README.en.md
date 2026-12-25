@@ -10,10 +10,13 @@
 
 **Minimalist, Local-First AI Image & Video Creation Tool (BYOK)**
 
-Bring Your Own API Keys for **OpenAI** · **Volcengine Ark** · **Alibaba Bailian** · **Bailian TokenPlan**  
+Bring Your Own API Keys for **OpenAI** · **Volcengine Ark** · **Alibaba Bailian** · **Bailian TokenPlan** · **ModelGo**  
 No middleman subscriptions · Zero-CORS local proxy · In-app API key manager · Lossless local disk archive & task recovery
 
 <p>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-47C86D?style=flat-square&labelColor=18181B" alt="MIT License" />
+  </a>
   <a href="https://github.com/itsaxon/lumen-studio/stargazers">
     <img src="https://img.shields.io/github/stars/itsaxon/lumen-studio?style=flat-square&logo=github&color=47C86D&labelColor=18181B" alt="GitHub Stars" />
   </a>
@@ -38,7 +41,7 @@ No middleman subscriptions · Zero-CORS local proxy · In-app API key manager ·
   <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white&labelColor=18181B" alt="Tailwind CSS v4" />
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white&labelColor=18181B" alt="Node.js 20+" />
   <img src="https://img.shields.io/badge/Local--First-BYOK-47C86D?style=flat-square&labelColor=18181B" alt="Local-First BYOK" />
-  <img src="https://img.shields.io/badge/Models-31_Built--in-DADADB?style=flat-square&labelColor=18181B" alt="31 Built-in Models" />
+  <img src="https://img.shields.io/badge/Models-32_Built--in-DADADB?style=flat-square&labelColor=18181B" alt="32 Built-in Models" />
 </p>
 
 <p>
@@ -54,9 +57,10 @@ No middleman subscriptions · Zero-CORS local proxy · In-app API key manager ·
 <p>
   <a href="#interface-preview">Preview</a> ·
   <a href="#highlights">Highlights</a> ·
+  <a href="#why-lumen-studio">Comparison</a> ·
   <a href="#quick-start">Quick Start</a> ·
-  <a href="#tech-stack--project-structure">Structure</a> ·
-  <a href="#scripts">Scripts</a>
+  <a href="#faq">FAQ</a> ·
+  <a href="./llms.txt">llms.txt</a>
 </p>
 
 </div>
@@ -97,16 +101,17 @@ The masonry gallery loads lightweight WebP thumbnails, while clicking any work o
 
 ## Highlights
 
-### 1. Unified Multi-Provider Studio (31 Built-in Models)
+### 1. Unified Multi-Provider Studio (5 Providers · 32 Built-in Models)
 
 Requests go straight from your machine to official (or custom) provider endpoints with no SaaS middleman. The model picker automatically hides unconfigured providers so you only see ready-to-use models:
 
 | Provider                            | Image Models                                                                                                                                                                                                    | Video Models                                                                                                     | Notes                                                                                                                                      |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **OpenAI**                          | `GPT Image 2.6 Sunburst`, `GPT Image 2.6 Flare`                                                                                                                                                                 | —                                                                                                                | Text-to-image & multi-image editing (up to 16 references) with quality (`low`–`max`), complexity, transparent background & format controls |
+| **OpenAI**                          | `GPT Image 2.6 Sunburst`, `GPT Image 2.6 Flare`                                                                                                                                                                 | —                                                                                                                | Text-to-image & multi-image editing (up to 16 references) with quality (`low`–`max`), complexity, `9:16` 1K/2K/4K, custom `W×H` & formats  |
 | **Volcengine Ark (Pay-as-you-go)**  | `Seedream 5.5`, `Seedream 5.0 Pro`, `Seedream 5.0 Flash`, `Seedream 4.0 (4K)`                                                                                                                                   | `Seedance 2.6` (up to 4K 10-bit · 30s), `Seedance 2.6 Flash`, `Seedance 2.5` (480p draft preview)                | Multi-ref & native RGBA for images; T2V, first/last-frame, multi-ref & synced audio for video                                              |
 | **Alibaba Bailian (Pay-as-you-go)** | **Kling (async)**: `Kling v4` (2K/4K/8K · single & series), `Kling v3 Omni` (1K/2K/4K · storyboard series), `Kling v3`;<br>**Qwen / Wan**: `Qwen-Image 3.0 Pro`, `Wan 2.7 Pro (4K)`, `Wan 2.7`, `Z-Image Turbo` | `HappyWan`, `HappyWan Prime (4K 10-bit HDR)`, `Wan 3.0 Video (30fps)`, `HappyHorse 1.1 T2V / I2V`, `Wan 2.7 I2V` | **Kling** image models and **HappyWan / HappyWan Prime** require `DASHSCOPE_WORKSPACE_ID` for a dedicated workspace endpoint               |
 | **Alibaba Bailian TokenPlan**       | `Qwen-Image 3.0 Pro`, `Wan 2.7 Pro (4K)`, `Wan 2.7`, `Qwen-Image 2.0 Pro (Team)`                                                                                                                                | `HappyWan`, `Wan 3.0 Video`, `HappyHorse 1.1 T2V / I2V / R2V` (1–9 reference images)                             | Dedicated `sk-sp-` key on the fixed Beijing endpoint — no `WorkspaceId` required                                                           |
+| **ModelGo**                         | `Seedream 5.0 Pro` (`doubao-seedream-5.0-pro`)                                                                                                                                                                  | —                                                                                                                | OpenAI-compatible `/v1/images/generations` for T2I & multi-ref editing (up to 14 images), transparent RGBA & prompt optimization           |
 
 ### 2. Bring Your Own Keys, Zero Leakage
 
@@ -119,13 +124,25 @@ Requests go straight from your machine to official (or custom) provider endpoint
 - **Floating Prompt Composer**: Four generation modes (Text-to-Image, Image-to-Image, Text-to-Video, Image-to-Video with first/last frame & reference images; switching modes clears leftover references automatically), negative prompts, batch count (1–4×), up to 4-model parallel comparison, and `⌘ / Ctrl + Enter` quick submit
 - **Lossless Local Disk Archive**: Originals are downloaded server-side into `./gallery/private/<YYYY-MM>/` alongside `.json` metadata (prompt, negative prompt, model, params, seed, elapsed time, dimensions, file size, reference paths, usage) and `sharp`-generated WebP thumbnails / browser-captured video poster frames; uploaded references are deduplicated in `./gallery/refs/`
 - **Recoverable Async Task Queue**: Async videos and async Kling images persist atomically in `./gallery/.tasks.json` (serialized queue + temp-file rename + corrupt backup), with 2-way concurrency, exponential backoff on transient poll errors, and a 45-minute hard poll deadline; reloading or restarting resumes polling and idempotently skips already-saved outputs via `resultIds`; click any generating card to open the **Tasks Drawer**
-- **Fast Gallery Browsing**: Top bar provides **All / Images / Videos / Favorites** views, instant search (inline on desktop, menu-triggered on mobile), and **S / M / L grid density switching** (left-to-right row-ordered chronology)
+- **Fast Gallery Browsing**: Top bar provides **All / Images / Videos / Favorites** views, instant search (inline on desktop, menu-triggered on mobile), and **S / M / L grid density switching** (defaults to `M`, left-to-right row-ordered chronology), plus **long-press drag-and-drop reordering** (live renumbering persisted in `./gallery/.order.json`) and an **icon-free bottom-right drag-to-delete wastebasket**
 
 ### 4. Minimalist Dark-Glass Aesthetic & Fluid Motion
 
 - Dark-first design (`#080808` canvas, translucent dark glass, `#47C86D` emerald accent) with Light/Dark theme switching (View Transitions API crossfade + pre-paint anti-flash script). The UI is currently Simplified Chinese (`zh-CN`).
-- Interactive Canvas halftone `DotMatrixWordmark` (first-run empty canvas & empty filter states with print-in animation and pointer repulsion), subtle full-screen dot grid for sparse galleries, aspect-ratio-matched darkroom aura generating cards, 3D tilt hover cards, muted hover video preview on fine pointers, magnetic CTA button, and scroll-condensing floating top bar
+- Interactive Canvas halftone `DotMatrixWordmark` (first-run empty canvas & empty filter states with print-in animation and pointer repulsion), full-screen dot-grid gallery backdrop, WebGL2 OKLab `Grainient` emerald breathing generating cards with live elapsed timer, 3D tilt hover cards, muted hover video preview on fine pointers, magnetic CTA button, and scroll-condensing floating top bar
 - Desktop smooth scrolling via Lenis (auto-paused when modals open), native momentum scrolling + `visualViewport` virtual-keyboard awareness on touch devices, and full `prefers-reduced-motion` support
+
+---
+
+## Why Lumen Studio
+
+| Dimension        | Lumen Studio (Local BYOK)                                                  | Official Provider Playgrounds       | Commercial AI Aggregator SaaS        |
+| ---------------- | -------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------ |
+| **Pricing**      | Free & open-source (MIT); pay providers directly at native rates           | Pay per provider                    | Monthly subscription + API markup    |
+| **Multi-Model**  | 32 models across 5 providers in one UI + 4-model side-by-side comparison   | Single vendor per tab               | Limited to aggregator catalog        |
+| **Key Privacy**  | Stored strictly in local `.env.local`, injected server-side by local proxy | Separate web logins                 | Keys & prompts pass third-party SaaS |
+| **Archiving**    | Lossless originals + full prompt/param `.json` saved permanently on disk   | Signed URLs often expire in 24h     | Cloud storage quotas & retention     |
+| **Workflow UX**  | One-click Remix, image-to-video first frame, drag reorder & drag-to-delete | Basic prompt history                | Cluttered UI or paywalled features   |
 
 ---
 
@@ -182,6 +199,10 @@ DASHSCOPE_REGION=cn-beijing
 # 4. Alibaba Bailian TokenPlan (Dedicated sk-sp- key, Beijing endpoint, no WorkspaceId needed)
 DASHSCOPE_TOKENPLAN_API_KEY=sk-sp-...
 # DASHSCOPE_TOKENPLAN_BASE_URL=https://token-plan.cn-beijing.maas.aliyuncs.com
+
+# 5. ModelGo (Seedream 5.0 Pro image generation & multi-ref editing)
+MODELGO_API_KEY=...
+# MODELGO_BASE_URL=https://api.modelgo.ai/v1
 ```
 
 ---
@@ -204,20 +225,21 @@ lumen-studio/
 │   ├── taskStore.ts            # Serialized atomic persistence for ./gallery/.tasks.json
 │   └── security.ts             # Local host/same-origin checks, path containment, SSRF & capped downloads
 ├── src/
-│   ├── config/                 # 31 built-in model definitions (models.ts) & schema validator
+│   ├── config/                 # 32 built-in model definitions (models.ts) & schema validator
 │   ├── services/               # Client APIs, multi-provider request/poll adapter & recoverable task runner
 │   ├── store/                  # Zustand stores (studio preferences/filters & lightweight task state)
 │   ├── components/
 │   │   ├── layout/             # Scroll-condensing responsive TopBar
 │   │   ├── composer/           # Floating PromptComposer dock
 │   │   ├── gallery/            # Masonry GalleryGrid, 3D Tilt GalleryCard & lossless DetailModal
-│   │   ├── motion/             # DotMatrixWordmark, TiltCard, MagneticButton, SmoothScrollProvider
+│   │   ├── motion/             # DotMatrixWordmark, Grainient, TiltCard, MagneticButton, SmoothScrollProvider
 │   │   ├── settings/           # In-app API key configuration SettingsModal
 │   │   └── tasks/              # Recoverable queue TasksDrawer
-│   └── test/                   # Vitest unit & integration test suite (27 test files)
+│   └── test/                   # Vitest unit & integration test suite (28 test files)
 └── gallery/                    # Local data directory (gitignored)
     ├── private/                # Generated originals, WebP thumbnails & companion .json metadata
     ├── refs/                   # Uploaded reference image archive
+    ├── .order.json             # Persisted drag-and-drop gallery order
     └── .tasks.json             # Persistent async task queue
 ```
 
@@ -239,6 +261,23 @@ lumen-studio/
 
 ---
 
-## Commit Convention
+## FAQ
 
-This project follows [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`, etc.).
+**Q: Is Lumen Studio free? What do I need to run it?**  
+A: Lumen Studio is 100% free and open-source under the [MIT License](./LICENSE). You only need Node.js 20+, pnpm, and your own API key from any supported provider (OpenAI, Volcengine Ark, Alibaba Bailian, Bailian TokenPlan, or ModelGo).
+
+**Q: Are my API keys exposed to the browser or sent to any third party?**  
+A: No. Keys are stored only in your local gitignored `.env.local` file. The browser receives masked labels only (e.g. `sk-p••••9a2f`), and the local Vite server middleware injects authentication headers server-side when proxying directly to upstream endpoints.
+
+**Q: Can I use custom proxy endpoints (`*_BASE_URL`)?**  
+A: Yes. Every provider supports an optional `*_BASE_URL` override in `.env.local`.
+
+**Q: Where are generated images and videos stored?**  
+A: Every lossless original, WebP thumbnail, and companion metadata `.json` file is written to `./gallery/private/<YYYY-MM>/`. Back up or copy `./gallery/` to move your full library and prompt history between machines.
+
+---
+
+## Commit Convention & License
+
+- This project follows [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`).
+- Licensed under the [MIT License](./LICENSE). Machine-readable context for AI agents is available in [llms.txt](./llms.txt).
