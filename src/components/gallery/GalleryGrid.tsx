@@ -638,6 +638,7 @@ export const GalleryGrid = memo(function GalleryGrid({
           style={{
             backgroundImage: "radial-gradient(circle, currentColor 1.15px, transparent 1.45px)",
             backgroundSize: "18px 18px",
+            backgroundPosition: "0 0",
           }}
         />
       )}
