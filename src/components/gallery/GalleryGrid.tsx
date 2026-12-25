@@ -600,13 +600,18 @@ export const GalleryGrid = memo(function GalleryGrid({
   // card (generating or finished) is displayed; keep the empty LUMEN wordmark clean.
   const showDotGrid =
     !IS_SHOWCASE_MODE && !error && !isLoading && (items.length > 0 || showActiveCards);
+  // In Showcase mode, scope the identical dot-grid backdrop strictly to the
+  // full-width gallery section (seamlessly bridged upward into the hero marquee).
+  const showShowcaseDotGrid =
+    IS_SHOWCASE_MODE && !error && !isLoading && (items.length > 0 || !showEmptyWordmark);
 
   return (
     <section
       id="lumen-gallery"
       className={cn(
-        "mx-auto w-full max-w-[1680px] px-3 sm:px-6",
-        IS_SHOWCASE_MODE ? "pt-6 pb-20" : "pb-48 sm:pb-52",
+        IS_SHOWCASE_MODE
+          ? "relative isolate min-h-[60vh] w-full pb-20"
+          : "mx-auto w-full max-w-[1680px] px-3 pb-48 sm:px-6 sm:pb-52",
       )}
       style={
         IS_SHOWCASE_MODE
@@ -625,9 +630,25 @@ export const GalleryGrid = memo(function GalleryGrid({
           }}
         />
       )}
-      {/* Showcase Model Filter Strip (exact match to 05) */}
+      {showShowcaseDotGrid && (
+        <div
+          aria-hidden="true"
+          data-testid="showcase-gallery-dot-grid"
+          className="pointer-events-none absolute inset-0 -z-10 text-foreground opacity-[0.18]"
+          style={{
+            backgroundImage: "radial-gradient(circle, currentColor 1.15px, transparent 1.45px)",
+            backgroundSize: "18px 18px",
+            backgroundPosition: "0 0",
+          }}
+        />
+      )}
+      <div className={IS_SHOWCASE_MODE ? "mx-auto w-full max-w-[1680px] px-3 sm:px-6" : "contents"}>
+      {/* Showcase Model Filter Strip (symmetrically centered between marquee & gallery) */}
       {IS_SHOWCASE_MODE && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 px-1">
+        <div
+          data-testid="showcase-model-filter"
+          className="flex flex-wrap items-center gap-3 px-1 py-7"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -992,6 +1013,7 @@ export const GalleryGrid = memo(function GalleryGrid({
           </>,
           document.body,
         )}
+      </div>
     </section>
   );
 });

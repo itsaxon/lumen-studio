@@ -87,7 +87,6 @@ export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
   });
   const yTitle = useTransform(scrollYProgress, [0, 1], [0, reduced ? 0 : 48]);
   const opacityHero = useTransform(scrollYProgress, [0, 0.9], [1, 0.25]);
-  const stripY = useTransform(scrollYProgress, [0, 1], [0, reduced ? 0 : -28]);
 
   // Random pick from the usable pool: images only (videos would show broken
   // posters). Memoized so re-renders never reshuffle mid-session.
@@ -122,11 +121,31 @@ export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
     return () => io.disconnect();
   }, []);
 
+  const heroDotFadeMask =
+    "linear-gradient(to top, black 0%, rgba(0, 0, 0, 0.72) 26%, rgba(0, 0, 0, 0.24) 56%, rgba(0, 0, 0, 0.05) 82%, transparent 100%)";
+
   return (
     <section
       ref={containerRef}
-      className="relative isolate flex w-full flex-col justify-between overflow-hidden border-b border-border pt-24"
+      className="relative isolate flex w-full flex-col justify-between overflow-hidden pt-24"
     >
+      {/* Seamless upward dot-grid continuation from #lumen-gallery: stays
+          strictly within the scrolling marquee height and fades softly to 0 at
+          the top edge of the marquee plates without reaching the LUMEN wordmark. */}
+      {plates.length > 0 && (
+        <div
+          aria-hidden="true"
+          data-testid="showcase-hero-dot-grid"
+          className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[180px] text-foreground opacity-[0.18] sm:h-[260px] lg:h-[300px]"
+          style={{
+            backgroundImage: "radial-gradient(circle, currentColor 1.15px, transparent 1.45px)",
+            backgroundSize: "18px 18px",
+            backgroundPosition: "0 100%",
+            maskImage: heroDotFadeMask,
+            WebkitMaskImage: heroDotFadeMask,
+          }}
+        />
+      )}
       <motion.div
         style={{ y: yTitle, opacity: opacityHero }}
         className="mx-auto w-full max-w-[1680px] px-3 pt-4 sm:px-6"
@@ -139,14 +158,16 @@ export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
       </motion.div>
 
       {/* Rightward auto-scrolling filmstrip: duplicated track for a seamless
-          loop; the duplicate copy is aria-hidden and removed from tab order. */}
+          loop; the duplicate copy is aria-hidden and removed from tab order.
+          Flush to the section bottom (no pb-*, no upward scroll drift) so the
+          model filter bar below sits symmetrically centered between the marquee
+          and the masonry gallery. */}
       {plates.length > 0 && (
         <motion.div
-          style={{ y: stripY }}
           initial={reduced ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.7, delay: 0.2 }}
-          className="mt-12 w-full pb-10"
+          className="mt-12 w-full"
         >
           <section
             ref={viewportRef}

@@ -127,8 +127,34 @@ describe("ShowcaseHero — random, neutral, rightward marquee (owner acceptance)
     expect(onOpenItem).toHaveBeenCalledWith(plate.getAttribute("data-item-id"));
   });
 
-  it("renders no marquee when the usable pool is empty", () => {
+  it("renders no marquee or hero dot-grid bridge when the usable pool is empty", () => {
     render(<ShowcaseHero items={[item("v", { mediaType: "video" })]} onOpenItem={() => {}} />);
     expect(screen.queryByTestId("hero-marquee")).toBeNull();
+    expect(screen.queryByTestId("showcase-hero-dot-grid")).toBeNull();
+  });
+
+  it("removes the divider line, sits flush at the bottom, and fades the dot grid strictly across the marquee height", () => {
+    const { container } = render(<ShowcaseHero items={pool} onOpenItem={() => {}} />);
+    const heroSection = container.firstElementChild;
+    expect(heroSection).not.toHaveClass("border-b");
+
+    const marqueeWrapper = screen.getByTestId("hero-marquee").parentElement;
+    expect(marqueeWrapper).not.toHaveClass("pb-10");
+
+    const dotGrid = screen.getByTestId("showcase-hero-dot-grid");
+    expect(dotGrid).toHaveClass(
+      "absolute",
+      "inset-x-0",
+      "bottom-0",
+      "-z-10",
+      "h-[180px]",
+      "sm:h-[260px]",
+      "lg:h-[300px]",
+      "opacity-[0.18]",
+    );
+    expect(dotGrid.style.backgroundSize).toBe("18px 18px");
+    expect(dotGrid.style.backgroundPosition).toBe("0px 100%");
+    expect(dotGrid.style.maskImage).toContain("to top");
+    expect(dotGrid.style.maskImage).toContain("transparent 100%");
   });
 });
