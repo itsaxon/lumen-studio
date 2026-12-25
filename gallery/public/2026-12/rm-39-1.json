@@ -24,5 +24,39 @@
   "tags": [
     "Portrait"
   ],
-  "batchId": "rm-work-39"
+  "batchId": "rm-work-39",
+  "variants": [
+    {
+      "id": "rm-39-1",
+      "mediaType": "image",
+      "provider": "volcengine-ark",
+      "model": "doubao-seedream-5-0-pro-260628",
+      "modelName": "Seedream 5.0 Pro",
+      "params": {
+        "Model": "SEEDREAM 5.0 PRO"
+      },
+      "createdAt": "2026-12-07T10:39:30.000Z",
+      "filePath": "public/2026-12/rm-39-1.png",
+      "thumbPath": "public/2026-12/rm-39-1.thumb.webp",
+      "fileSize": 6453722,
+      "width": 1584,
+      "height": 2816
+    },
+    {
+      "id": "rm-39-2",
+      "mediaType": "image",
+      "provider": "volcengine-ark",
+      "model": "doubao-seedream-5-0-pro-260628",
+      "modelName": "Seedream 5.0 Pro",
+      "params": {
+        "Model": "SEEDREAM 5.0 PRO"
+      },
+      "createdAt": "2026-12-07T10:39:20.000Z",
+      "filePath": "public/2026-12/rm-39-2.png",
+      "thumbPath": "public/2026-12/rm-39-2.thumb.webp",
+      "fileSize": 6909284,
+      "width": 1584,
+      "height": 2816
+    }
+  ]
 }

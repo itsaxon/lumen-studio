@@ -1,0 +1,49 @@
+{
+  "id": "my35iurz_b4ed086d",
+  "mediaType": "image",
+  "mode": "text-to-image",
+  "provider": "openai",
+  "model": "gpt-image-2.6-sunburst",
+  "modelName": "GPT Image 2.6 Sunburst",
+  "prompt": "一名明确成年的二十多岁年轻亚洲女性，韩系偶像感长相，流畅V型鹅蛋脸，下半身穿着牛仔热裤，正在成都的地铁上看着她的手机，一张抓拍照片，画面只有一个主体人物，要有偷拍感。",
+  "params": {
+    "size": "864x1536",
+    "quality": "high",
+    "complexity": "high",
+    "output_format": "jpeg",
+    "background": "auto",
+    "moderation": "low",
+    "partial_images": 0,
+    "n": 2
+  },
+  "durationMs": 29883,
+  "createdAt": "2026-12-25T15:34:45.839Z",
+  "filePath": "public/2026-12/my35iurz_b4ed086d.jpg",
+  "thumbPath": "public/2026-12/my35iurz_b4ed086d.thumb.webp",
+  "fileSize": 134243,
+  "width": 864,
+  "height": 1536,
+  "favorite": false,
+  "isPrivate": false,
+  "albums": [],
+  "tags": [],
+  "usage": {
+    "inputTokens": 150,
+    "outputTokens": 2156,
+    "totalTokens": 2306,
+    "raw": {
+      "input_tokens": 150,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 150
+      },
+      "output_tokens": 2156,
+      "output_tokens_details": {
+        "image_tokens": 2156,
+        "text_tokens": 0
+      },
+      "total_tokens": 2306
+    }
+  },
+  "batchId": "batch_my35i7l6"
+}
