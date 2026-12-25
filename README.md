@@ -66,7 +66,11 @@
 </div>
 
 <p align="center">
-  <img src="./docs/screenshots/studio-workspace.png" alt="Lumen Studio 主工作台（暗色画廊与悬浮创作坞）" width="100%" />
+  <img src="./docs/screenshots/studio-workspace-dark.png" alt="Lumen Studio 主工作台（深色主题）" width="100%" />
+</p>
+
+<p align="center">
+  <img src="./docs/screenshots/studio-workspace-light.png" alt="Lumen Studio 主工作台（浅色主题）" width="100%" />
 </p>
 
 ---

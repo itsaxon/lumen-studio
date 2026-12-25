@@ -66,7 +66,11 @@ Bring Your Own API Keys directly from your machine to **OpenAI** · **Volcengine
 </div>
 
 <p align="center">
-  <img src="./docs/screenshots/studio-workspace.png" alt="Lumen Studio Main Workspace (Dark Glass Gallery and Floating Composer)" width="100%" />
+  <img src="./docs/screenshots/studio-workspace-dark.png" alt="Lumen Studio Main Workspace (Dark Theme)" width="100%" />
+</p>
+
+<p align="center">
+  <img src="./docs/screenshots/studio-workspace-light.png" alt="Lumen Studio Main Workspace (Light Theme)" width="100%" />
 </p>
 
 ---
