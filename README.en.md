@@ -8,10 +8,10 @@
 
 # Lumen Studio
 
-**Minimalist, Local-First AI Image & Video Creation Tool (BYOK)**
+**Minimalist, Zero-Backend, Local-First AI Image & Video Studio (BYOK)**
 
-Bring Your Own API Keys for **OpenAI** · **Volcengine Ark** · **Alibaba Bailian** · **Bailian TokenPlan** · **ModelGo**  
-No middleman subscriptions · Zero-CORS local proxy · In-app API key manager · Lossless local disk archive & task recovery
+Bring Your Own API Keys directly from your machine to **OpenAI** · **Volcengine Ark** · **Alibaba Bailian** · **Bailian TokenPlan** · **ModelGo**  
+**No cloud backend or accounts** · Keys stay in your local `.env.local` · Zero subscriptions & zero telemetry · Lossless local disk archive
 
 <p>
   <a href="./LICENSE">
@@ -56,11 +56,11 @@ No middleman subscriptions · Zero-CORS local proxy · In-app API key manager ·
 
 <p>
   <a href="#interface-preview">Preview</a> ·
+  <a href="#security--privacy-zero-cloud-backend">Security &amp; Privacy</a> ·
   <a href="#highlights">Highlights</a> ·
   <a href="#why-lumen-studio">Comparison</a> ·
   <a href="#quick-start">Quick Start</a> ·
-  <a href="#faq">FAQ</a> ·
-  <a href="./llms.txt">llms.txt</a>
+  <a href="#faq">FAQ</a>
 </p>
 
 </div>
@@ -99,6 +99,34 @@ The masonry gallery loads lightweight WebP thumbnails, while clicking any work o
 
 ---
 
+## Security & Privacy (Zero Cloud Backend)
+
+> [!IMPORTANT]
+> **Lumen Studio has no cloud backend server, no user accounts, and no analytics or telemetry.**  
+> Everything runs strictly on your own machine — your API keys, prompts, reference images, and generated works **never** pass through any server operated by the author or any third party.
+
+### Direct Request Flow
+
+```text
+Your Browser (http://127.0.0.1:5173)
+  │  Never stores plaintext keys; UI receives masked status only (e.g. sk-p••••9a2f)
+  ▼
+Local Vite Process on Your Machine (reads your local .env.local)
+  │  Injects Authorization headers locally to avoid browser CORS and writes originals to ./gallery/
+  ▼
+Direct to Official or Custom Provider APIs (OpenAI / Volcengine Ark / Alibaba Bailian / ModelGo)
+```
+
+### Five Layers of Key & Local Security
+
+- **Zero Cloud Backend & Zero Telemetry**: There is no remote server, sign-up wall, cloud sync, or tracking. Stop the local terminal and nothing runs anywhere.
+- **Keys Stay in Local `.env.local` — Never Exposed to Browser**: Whether edited via **Settings** or manually, keys live exclusively in your gitignored `.env.local` file. Plaintext keys are never written to `localStorage`, cookies, browser bundles, or client logs.
+- **Loopback-Only by Default**: Binds exclusively to `127.0.0.1` so other devices on your network cannot reach it (opt-in LAN binding requires explicitly setting `LUMEN_HOST=true`).
+- **Defense-in-Depth Local Guards**: `/api/*` enforces local `Host` checks (blocking DNS rebinding), same-origin checks on writes/proxy calls (blocking CSRF), strict per-provider method & path allowlists (preventing open-relay abuse), and SSRF + 300 MB size-cap validation on downloaded outputs.
+- **100% Open-Source & Auditable**: All proxy, credential, and guard code lives in [`server/envConfig.ts`](./server/envConfig.ts), [`server/lumenPlugin.ts`](./server/lumenPlugin.ts), and [`server/security.ts`](./server/security.ts) — small, readable, and easy to audit line by line.
+
+---
+
 ## Highlights
 
 ### 1. Unified Multi-Provider Studio (5 Providers · 32 Built-in Models)
@@ -113,16 +141,15 @@ Requests go straight from your machine to official (or custom) provider endpoint
 | **Alibaba Bailian TokenPlan**       | `Qwen-Image 3.0 Pro`, `Wan 2.7 Pro (4K)`, `Wan 2.7`, `Qwen-Image 2.0 Pro (Team)`                                                                                                                                | `HappyWan`, `Wan 3.0 Video`, `HappyHorse 1.1 T2V / I2V / R2V` (1–9 reference images)                             | Dedicated `sk-sp-` key on the fixed Beijing endpoint — no `WorkspaceId` required                                                          |
 | **ModelGo**                         | `Seedream 5.0 Pro` (`doubao-seedream-5.0-pro`)                                                                                                                                                                  | —                                                                                                                | OpenAI-compatible `/v1/images/generations` for T2I & multi-ref editing (up to 14 images), transparent RGBA & prompt optimization          |
 
-### 2. Bring Your Own Keys, Zero Leakage
+### 2. Effortless BYOK Configuration
 
-- **Keys Never Leave Your Machine**: API keys stay strictly inside your local gitignored `.env.local` file and are injected server-side by the local Vite proxy — solving browser CORS cleanly while returning only masked strings (e.g. `sk-p••••9a2f`) to the browser
-- **UI Editor or `.env.local`**: Configure, update, or clear credentials live in the top-right **Settings** modal without restarting, or edit `.env.local` directly (every provider also supports custom `*_BASE_URL` overrides)
-- **Defense-in-Depth Local Guards**: Binds to `127.0.0.1` by default (opt-in LAN access via `LUMEN_HOST=true`); `/api/*` enforces local Host checks (blocking DNS rebinding), same-origin checks on writes/proxy (blocking CSRF), per-provider upstream method/path allowlists, and SSRF + 300 MB size-cap checks on server-side media downloads
+- **In-App Key Manager, Live Reload**: Enter, update, or clear credentials for any provider directly in top-right **Settings** (including Alibaba Bailian `WorkspaceId` and `Region`). Changes write safely and incrementally to `.env.local` and take effect **immediately with no restart**
+- **Custom Base URL Overrides**: Every provider supports an optional `*_BASE_URL` override in `.env.local` for private gateways or enterprise endpoints
 
 ### 3. Complete Local Creation Workflow
 
 - **Floating Prompt Composer**: Four generation modes (Text-to-Image, Image-to-Image, Text-to-Video, Image-to-Video with first/last frame & reference images; switching modes clears leftover references automatically), negative prompts, batch count (1–4×), up to 4-model parallel comparison, and `⌘ / Ctrl + Enter` quick submit
-- **Lossless Local Disk Archive**: Originals are downloaded server-side into `./gallery/private/<YYYY-MM>/` alongside `.json` metadata (prompt, negative prompt, model, params, seed, elapsed time, dimensions, file size, reference paths, usage) and `sharp`-generated WebP thumbnails / browser-captured video poster frames; uploaded references are deduplicated in `./gallery/refs/`
+- **Lossless Local Disk Archive**: Originals are downloaded directly by your local process into `./gallery/private/<YYYY-MM>/` alongside `.json` metadata (prompt, negative prompt, model, params, seed, elapsed time, dimensions, file size, reference paths, usage) and `sharp`-generated WebP thumbnails / browser-captured video poster frames; uploaded references are deduplicated in `./gallery/refs/`
 - **Recoverable Async Task Queue**: Async videos and async Kling images persist atomically in `./gallery/.tasks.json` (serialized queue + temp-file rename + corrupt backup), with 2-way concurrency, exponential backoff on transient poll errors, and a 45-minute hard poll deadline; reloading or restarting resumes polling and idempotently skips already-saved outputs via `resultIds`; click any generating card to open the **Tasks Drawer**
 - **Fast Gallery Browsing**: Top bar provides **All / Images / Videos / Favorites** views, instant search (inline on desktop, menu-triggered on mobile), and **S / M / L grid density switching** (defaults to `M`, left-to-right row-ordered chronology), plus **long-press drag-and-drop reordering** (live renumbering persisted in `./gallery/.order.json`) and an **icon-free bottom-right drag-to-delete wastebasket**
 
@@ -140,7 +167,7 @@ Requests go straight from your machine to official (or custom) provider endpoint
 | --------------- | -------------------------------------------------------------------------- | ------------------------------- | ------------------------------------ |
 | **Pricing**     | Free & open-source (MIT); pay providers directly at native rates           | Pay per provider                | Monthly subscription + API markup    |
 | **Multi-Model** | 32 models across 5 providers in one UI + 4-model side-by-side comparison   | Single vendor per tab           | Limited to aggregator catalog        |
-| **Key Privacy** | Stored strictly in local `.env.local`, injected server-side by local proxy | Separate web logins             | Keys & prompts pass third-party SaaS |
+| **Key Privacy** | Zero cloud backend; keys stay in local `.env.local` direct to providers    | Separate web logins             | Keys & prompts pass third-party SaaS |
 | **Archiving**   | Lossless originals + full prompt/param `.json` saved permanently on disk   | Signed URLs often expire in 24h | Cloud storage quotas & retention     |
 | **Workflow UX** | One-click Remix, image-to-video first frame, drag reorder & drag-to-delete | Basic prompt history            | Cluttered UI or paywalled features   |
 
@@ -263,13 +290,16 @@ lumen-studio/
 
 ## FAQ
 
+**Q: If there is no cloud backend, why is there a `server/` folder and `pnpm dev`?**  
+A: `server/` is **not** a remote backend — it is a tiny local Vite middleware running strictly on your own computer (`127.0.0.1`). It does only two things locally: (1) reads `.env.local` and attaches your `Authorization` header when forwarding directly to official provider APIs (solving browser CORS while keeping plaintext keys out of browser DevTools/storage), and (2) writes lossless originals, thumbnails, and task records to your local `./gallery/` folder. Zero remote servers are involved.
+
 **Q: Is Lumen Studio free? What do I need to run it?**  
 A: Lumen Studio is 100% free and open-source under the [MIT License](./LICENSE). You only need Node.js 20+, pnpm, and your own API key from any supported provider (OpenAI, Volcengine Ark, Alibaba Bailian, Bailian TokenPlan, or ModelGo).
 
-**Q: Are my API keys exposed to the browser or sent to any third party?**  
-A: No. Keys are stored only in your local gitignored `.env.local` file. The browser receives masked labels only (e.g. `sk-p••••9a2f`), and the local Vite server middleware injects authentication headers server-side when proxying directly to upstream endpoints.
+**Q: Can my API keys ever leak to the browser, a third party, or Git?**  
+A: No. Keys are stored only in your local gitignored `.env.local` file — never in browser `localStorage`, cookies, or frontend bundles. The browser receives masked labels only (e.g. `sk-p••••9a2f`), and there is no remote backend operated by the author.
 
-**Q: Can I use custom proxy endpoints (`*_BASE_URL`)?**  
+**Q: Can I use custom API endpoints (`*_BASE_URL`)?**  
 A: Yes. Every provider supports an optional `*_BASE_URL` override in `.env.local`.
 
 **Q: Where are generated images and videos stored?**  
@@ -280,4 +310,4 @@ A: Every lossless original, WebP thumbnail, and companion metadata `.json` file 
 ## Commit Convention & License
 
 - This project follows [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`).
-- Licensed under the [MIT License](./LICENSE). Machine-readable context for AI agents is available in [llms.txt](./llms.txt).
+- Licensed under the [MIT License](./LICENSE).
