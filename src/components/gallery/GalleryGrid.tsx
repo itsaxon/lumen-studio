@@ -570,11 +570,14 @@ export const GalleryGrid = memo(function GalleryGrid({
   const isCompact = gridDensity === "s";
   const isShowcaseView = IS_SHOWCASE_MODE || activeView === "showcase";
 
-  const showActiveCards =
-    !IS_SHOWCASE_MODE &&
-    activeView !== "favorites" &&
-    activeView !== "showcase" &&
-    activeTasks.length > 0;
+  const visibleActiveTasks = useMemo(() => {
+    if (IS_SHOWCASE_MODE || activeView === "favorites" || activeView === "showcase") return [];
+    if (activeView === "images") return activeTasks.filter((tk) => tk.mediaType === "image");
+    if (activeView === "videos") return activeTasks.filter((tk) => tk.mediaType === "video");
+    return activeTasks;
+  }, [activeTasks, activeView]);
+
+  const showActiveCards = visibleActiveTasks.length > 0;
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -583,22 +586,32 @@ export const GalleryGrid = memo(function GalleryGrid({
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [showActiveCards]);
-  // The pointer-reactive wordmark fills the first-run empty canvas and
-  // filtered-empty results; the showcase empty state stays neutral.
+  // The pointer-reactive wordmark fills the first-run empty canvas, filtered-empty
+  // results, and empty Studio category tabs (images / videos / favorites); the
+  // showcase empty state stays neutral.
   const showEmptyWordmark =
-    activeView !== "showcase" && (isLibraryEmpty || hasActiveFilters);
+    activeView !== "showcase" &&
+    (isLibraryEmpty ||
+      hasActiveFilters ||
+      (!IS_SHOWCASE_MODE &&
+        (activeView === "images" || activeView === "videos" || activeView === "favorites")));
   const isShowcaseTitleOnly = IS_SHOWCASE_MODE && !hasActiveFilters;
   // Show the full-screen dot-grid canvas behind Studio whenever at least one
   // card (generating or finished) is displayed; keep the empty LUMEN wordmark clean.
   const showDotGrid =
     !IS_SHOWCASE_MODE && !error && !isLoading && (items.length > 0 || showActiveCards);
+  // In Showcase mode, scope the identical dot-grid backdrop strictly to the
+  // full-width gallery section so it never bleeds into the hero banner above.
+  const showShowcaseDotGrid =
+    IS_SHOWCASE_MODE && !error && !isLoading && (items.length > 0 || !showEmptyWordmark);
 
   return (
     <section
       id="lumen-gallery"
       className={cn(
-        "mx-auto w-full max-w-[1680px] px-3 sm:px-6",
-        IS_SHOWCASE_MODE ? "pt-6 pb-20" : "pb-48 sm:pb-52",
+        IS_SHOWCASE_MODE
+          ? "relative isolate min-h-[60vh] w-full pt-6 pb-20"
+          : "mx-auto w-full max-w-[1680px] px-3 pb-48 sm:px-6 sm:pb-52",
       )}
       style={
         IS_SHOWCASE_MODE
@@ -617,6 +630,18 @@ export const GalleryGrid = memo(function GalleryGrid({
           }}
         />
       )}
+      {showShowcaseDotGrid && (
+        <div
+          aria-hidden="true"
+          data-testid="showcase-gallery-dot-grid"
+          className="pointer-events-none absolute inset-0 -z-10 text-foreground opacity-[0.18]"
+          style={{
+            backgroundImage: "radial-gradient(circle, currentColor 1.15px, transparent 1.45px)",
+            backgroundSize: "18px 18px",
+          }}
+        />
+      )}
+      <div className={IS_SHOWCASE_MODE ? "mx-auto w-full max-w-[1680px] px-3 sm:px-6" : "contents"}>
       {/* Showcase Model Filter Strip (exact match to 05) */}
       {IS_SHOWCASE_MODE && (
         <div className="mb-5 flex flex-wrap items-center gap-3 px-1">
@@ -751,7 +776,7 @@ export const GalleryGrid = memo(function GalleryGrid({
           const cards: ReactNode[] = [];
 
           if (showActiveCards) {
-            activeTasks.forEach((task, taskIdx) => {
+            visibleActiveTasks.forEach((task, taskIdx) => {
               const specTag =
                 task.mediaType === "video"
                   ? `${String(task.params?.resolution || "1080P").toUpperCase()} · ${
@@ -984,6 +1009,7 @@ export const GalleryGrid = memo(function GalleryGrid({
           </>,
           document.body,
         )}
+      </div>
     </section>
   );
 });

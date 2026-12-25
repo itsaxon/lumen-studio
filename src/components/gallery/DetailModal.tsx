@@ -4,12 +4,9 @@ import {
   ChevronRight,
   Copy,
   Download,
-  Film,
   Globe,
   Heart,
   ImageOff,
-  Sparkles,
-  Trash2,
   X,
   ZoomIn,
   ZoomOut,
@@ -34,9 +31,6 @@ interface DetailModalProps {
   onNext: () => void;
   onToggleFavorite: (item: GalleryItem) => void;
   onToggleShowcase?: (item: GalleryItem) => void;
-  onRemix: (item: GalleryItem) => void;
-  onAnimateAsFirstFrame: (item: GalleryItem) => void;
-  onDelete: (item: GalleryItem) => void;
 }
 
 /**
@@ -56,9 +50,6 @@ export function DetailModal({
   onNext,
   onToggleFavorite,
   onToggleShowcase,
-  onRemix,
-  onAnimateAsFirstFrame,
-  onDelete,
 }: DetailModalProps) {
   const [zoomed, setZoomed] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -282,13 +273,13 @@ export function DetailModal({
               >
                 <div className="frost-panel flex h-full max-h-[36dvh] flex-col overflow-hidden rounded-[20px] sm:max-h-[44dvh] lg:max-h-full">
                   {/* HUD Header */}
-                  <div className="flex items-center justify-between border-b border-border px-5 py-4">
+                  <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
                     <div className="min-w-0">
                       <div className="truncate font-mono text-[15px] font-semibold tracking-[0.04em] text-foreground">
                         {formatModelDisplayName(item.model)}
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="-my-2 flex shrink-0 items-center gap-2">
                       {/* Compact counter for mobile */}
                       <span className="font-mono text-[11px] text-muted-foreground sm:hidden">
                         {currentIndex + 1} / {totalCount}
@@ -334,64 +325,24 @@ export function DetailModal({
                   <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5" data-lenis-prevent>
                     {/* Action Row */}
                     <div className="flex flex-wrap items-center gap-2">
-                      {!IS_SHOWCASE_MODE ? (
-                        <>
-                          <Button variant="default" size="sm" className="flex-1" onClick={() => onRemix(item)}>
-                            <Sparkles className="h-3.5 w-3.5" />
-                            再创作
-                          </Button>
-                          {item.mediaType === "image" && (
-                            <Button
-                              variant="frost"
-                              size="sm"
-                              className="flex-1"
-                              onClick={() => onAnimateAsFirstFrame(item)}
-                            >
-                              <Film className="h-3.5 w-3.5" />
-                              图生视频
-                            </Button>
-                          )}
-                          <Button variant="frost" size="icon-sm" asChild title="下载原文件">
-                            <a
-                              href={resolveGalleryAssetUrl(item.filePath)}
-                              download={item.filePath.split("/").pop()}
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </a>
-                          </Button>
-                          <Button
-                            variant="frost"
-                            size="icon-sm"
-                            aria-label="删除作品"
-                            title="删除作品"
-                            onClick={() => onDelete(item)}
-                            className="hover:text-rose-300"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          <Button
-                            variant="default"
-                            size="sm"
-                            className="flex-1"
-                            onClick={() => void copyText(item.prompt)}
-                          >
-                            <Copy className="h-3.5 w-3.5" />
-                            复制提示词
-                          </Button>
-                          <Button variant="frost" size="sm" asChild>
-                            <a
-                              href={resolveGalleryAssetUrl(item.filePath)}
-                              download={item.filePath.split("/").pop()}
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                              下载
-                            </a>
-                          </Button>
-                        </>
-                      )}
+                      <Button
+                        variant="default"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => void copyText(item.prompt)}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        复制提示词
+                      </Button>
+                      <Button variant="frost" size="sm" asChild>
+                        <a
+                          href={resolveGalleryAssetUrl(item.filePath)}
+                          download={item.filePath.split("/").pop()}
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          下载
+                        </a>
+                      </Button>
                     </div>
 
                     {/* Prompt Section */}

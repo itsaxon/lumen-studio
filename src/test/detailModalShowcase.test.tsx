@@ -44,9 +44,6 @@ function renderDetail() {
       onPrev={() => {}}
       onNext={() => {}}
       onToggleFavorite={() => {}}
-      onRemix={() => {}}
-      onAnimateAsFirstFrame={() => {}}
-      onDelete={() => {}}
     />,
   );
 }

@@ -6,11 +6,10 @@ import { DetailModal } from "@/components/gallery/DetailModal";
 import { GalleryGrid } from "@/components/gallery/GalleryGrid";
 import { TopBar } from "@/components/layout/TopBar";
 import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { BUILTIN_MODELS, getDefaultParams } from "@/config/models";
+import { BUILTIN_MODELS } from "@/config/models";
 import { resolveDetailSelection } from "@/lib/detailSelection";
-import { formatBytes, formatModelDisplayName } from "@/lib/utils";
+import { formatModelDisplayName } from "@/lib/utils";
 import {
   deleteGalleryItem,
   fetchGallery,
@@ -32,8 +31,6 @@ const ShowcaseHero = lazy(() =>
 const StudioLayer = lazy(() => import("@/components/StudioLayer"));
 
 const EMPTY_ITEMS: GalleryItem[] = [];
-
-type ConfirmState = { item: GalleryItem } | null;
 
 function mergeReorderedItems(all: GalleryItem[], orderedVisibleIds: string[]): GalleryItem[] {
   const byId = new Map(all.map((item) => [item.id, item]));
@@ -61,10 +58,7 @@ export function App() {
   const sortOrder = useStudioStore((s) => s.sortOrder);
   const selectedItemId = useStudioStore((s) => s.selectedItemId);
   const setSelectedItemId = useStudioStore((s) => s.setSelectedItemId);
-  const loadRemix = useStudioStore((s) => s.loadRemix);
 
-  const [confirmState, setConfirmState] = useState<ConfirmState>(null);
-  const [confirmBusy, setConfirmBusy] = useState(false);
   const [draggingCard, setDraggingCard] = useState(false);
 
   useEffect(() => {
@@ -245,11 +239,6 @@ export function App() {
     [allItems, invalidateGallery, runGuarded],
   );
 
-  // Deleting from the detail modal goes through a confirmation dialog.
-  const handleDelete = useCallback((item: GalleryItem) => {
-    setConfirmState({ item });
-  }, []);
-
   // Dragging a card into the bottom-right wastebasket deletes it directly.
   const handleDropDelete = useCallback(
     (item: GalleryItem) => {
@@ -311,67 +300,6 @@ export function App() {
     [allItems, queryClient, sortOrder],
   );
 
-  const runConfirm = useCallback(async () => {
-    if (!confirmState) return;
-    setConfirmBusy(true);
-    try {
-      await deleteGalleryItem(confirmState.item.id);
-      if (selectedItemId === confirmState.item.id) setSelectedItemId(null);
-      await invalidateGallery();
-      setConfirmState(null);
-      toast.success("已永久删除");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除作品失败");
-    } finally {
-      setConfirmBusy(false);
-    }
-  }, [confirmState, invalidateGallery, selectedItemId, setSelectedItemId]);
-
-  const handleRemix = useCallback(
-    (item: GalleryItem) => {
-      loadRemix({
-        mode: item.mode,
-        provider: item.provider,
-        modelId: item.model,
-        prompt: item.prompt,
-        negativePrompt: item.negativePrompt,
-        params: item.params,
-        references: item.references,
-      });
-      toast.success("已载入提示词与参数至创作坞");
-    },
-    [loadRemix],
-  );
-
-  const handleAnimateAsFirstFrame = useCallback(
-    (item: GalleryItem) => {
-      const providerList = providersQuery.data?.providers ?? [];
-      const configuredSet = new Set(providerList.filter((p) => p.configured).map((p) => p.id));
-      const i2vModels = models.filter((m) => m.modes.includes("image-to-video"));
-      const preferred = i2vModels.find((m) => configuredSet.has(m.provider)) || i2vModels[0];
-
-      if (!preferred) return;
-      loadRemix({
-        mode: "image-to-video",
-        provider: preferred.provider,
-        modelId: preferred.id,
-        prompt: item.prompt,
-        params: getDefaultParams(preferred),
-        references: [
-          {
-            role: "first_frame",
-            name: item.filePath.split("/").pop() || "first_frame.png",
-            mimeType: "image/png",
-            url: item.filePath,
-            savedPath: item.filePath,
-          },
-        ],
-      });
-      toast.success("已设为图生视频首帧，补充运镜即可生成");
-    },
-    [loadRemix, models, providersQuery.data],
-  );
-
   const handleCloseDetail = useCallback(() => setSelectedItemId(null), [setSelectedItemId]);
 
   const handlePrev = useCallback(() => {
@@ -393,7 +321,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider delayDuration={200}>
-        <SmoothScrollProvider extraLocked={confirmState !== null || draggingCard}>
+        <SmoothScrollProvider extraLocked={draggingCard}>
           {/* isolate: negative-z mist and dot-grid layers must paint above this shell's background. */}
           <div className="relative isolate min-h-dvh bg-background text-foreground">
             <a
@@ -453,36 +381,6 @@ export function App() {
               onPrev={handlePrev}
               onNext={handleNext}
               onToggleFavorite={handleToggleFavorite}
-              onRemix={handleRemix}
-              onAnimateAsFirstFrame={handleAnimateAsFirstFrame}
-              onDelete={handleDelete}
-            />
-
-            <ConfirmDialog
-              open={confirmState !== null}
-              danger
-              busy={confirmBusy}
-              title="删除这件作品？"
-              description={
-                confirmState ? (
-                  <>
-                    <p>
-                      <strong className="text-foreground">此操作无法撤销，删除后无法恢复。</strong>{" "}
-                      文件将从本地磁盘永久移除：
-                    </p>
-                    <p className="frost-track rounded-lg p-2.5 text-foreground/90">
-                      {confirmState.item.prompt.slice(0, 80) || "（无提示词）"}
-                      {confirmState.item.fileSize > 0 &&
-                        ` · ${formatBytes(confirmState.item.fileSize)}`}
-                    </p>
-                  </>
-                ) : null
-              }
-              confirmLabel="永久删除"
-              onCancel={() => {
-                if (!confirmBusy) setConfirmState(null);
-              }}
-              onConfirm={() => void runConfirm()}
             />
 
             <Toaster

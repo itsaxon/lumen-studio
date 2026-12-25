@@ -64,6 +64,17 @@ describe("GalleryGrid empty state", () => {
     unmount();
   });
 
+  it("shows the LUMEN dot wordmark when studio videos, favorites, or images tab is empty", () => {
+    for (const view of ["videos", "favorites", "images"] as const) {
+      useStudioStore.setState({ activeView: view });
+      const { unmount } = renderEmptyGrid(false);
+      expect(screen.getByTestId("dot-matrix-wordmark")).toHaveTextContent("LUMEN");
+      expect(screen.getByRole("heading", { name: "画布静候光影" })).toHaveClass("sr-only");
+      expect(screen.queryByTestId("gallery-dot-grid")).toBeNull();
+      unmount();
+    }
+  });
+
   it("shows only the dot wordmark when filters leave no matches", () => {
     useStudioStore.setState({ searchQuery: "missing" });
     renderEmptyGrid(true);
