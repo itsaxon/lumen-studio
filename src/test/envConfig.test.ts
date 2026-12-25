@@ -100,6 +100,33 @@ describe("updateEnvLocal — safe incremental .env.local updates", () => {
     expect(status?.maskedKey).toBe("mg-s••••9999");
   });
 
+  it("masks Bailian workspace ID in provider status", async () => {
+    const dir = await makeTempDir();
+    await updateEnvLocal(
+      {
+        DASHSCOPE_API_KEY: "sk-bailian-12345678",
+        DASHSCOPE_WORKSPACE_ID: "ws-lro0xm1dja34ap7y",
+      },
+      dir,
+    );
+    const { statuses } = resolveProvidersFromEnv(dir);
+    const bailian = statuses.find((s) => s.id === "bailian");
+    expect(bailian?.maskedKey).toBe("sk-b••••5678");
+    expect(bailian?.maskedWorkspaceId).toBe("ws-l••••ap7y");
+  });
+
+  it("disables Vite env watching so .env.local writes do not trigger full-page reloads", async () => {
+    const { default: viteConfigFactory } = await import("../../vite.config");
+    const resolved =
+      typeof viteConfigFactory === "function"
+        ? await viteConfigFactory({ command: "serve", mode: "development" })
+        : viteConfigFactory;
+    expect(resolved.envDir).toBe(false);
+    expect(resolved.server?.watch?.ignored).toEqual(
+      expect.arrayContaining(["**/.env", "**/.env.*"]),
+    );
+  });
+
   it("rejects non-whitelisted keys and newline injection", async () => {
     const dir = await makeTempDir();
     await expect(updateEnvLocal({ LUMEN_AUTHOR_MODE: "true" }, dir)).rejects.toThrow(

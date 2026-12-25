@@ -1,10 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsModal } from "@/components/settings/SettingsModal";
 import { PROVIDER_META } from "@/config/models";
+import { saveProviderConfig } from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { ProviderId, ProviderStatus } from "@/types";
+
+vi.mock("@/services/api", () => ({
+  saveProviderConfig: vi.fn(async () => ({})),
+}));
 
 const PROVIDER_IDS: ProviderId[] = [
   "openai",
@@ -36,6 +41,10 @@ function renderSettings(providers: ProviderStatus[]) {
 }
 
 describe("SettingsModal", () => {
+  beforeEach(() => {
+    vi.mocked(saveProviderConfig).mockClear();
+  });
+
   it("renders only provider configuration without the removed archive and notification controls", () => {
     useStudioStore.setState({ settingsOpen: true });
     renderSettings(PROVIDER_IDS.map((id) => providerStatus(id, false)));
@@ -81,6 +90,107 @@ describe("SettingsModal", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "收起" }));
     }
+  });
+
+  it("renders Bailian workspace ID hidden by default, full-width, and omits region on save", async () => {
+    useStudioStore.setState({ settingsOpen: true });
+    renderSettings(PROVIDER_IDS.map((id) => providerStatus(id, false)));
+
+    const bailianIndex = PROVIDER_IDS.indexOf("bailian");
+    fireEvent.click(screen.getAllByRole("button", { name: "配置" })[bailianIndex]!);
+
+    const apiKeyInput = screen.getByLabelText("API 密钥");
+    const workspaceInput = screen.getByLabelText("业务空间 ID");
+
+    expect(screen.queryByText(/可灵|HappyWan/)).toBeNull();
+    expect(screen.queryByLabelText("地域")).toBeNull();
+    expect(screen.queryByText("地域")).toBeNull();
+    expect(workspaceInput).toHaveAttribute("type", "password");
+    expect(workspaceInput).toHaveAttribute("placeholder", "粘贴业务空间 ID...");
+    expect(workspaceInput).toHaveClass(
+      "h-8.5",
+      "w-full",
+      "rounded-xl",
+      "pl-3",
+      "pr-9",
+      "font-mono",
+      "text-xs",
+    );
+    expect(apiKeyInput).toHaveClass(
+      "h-8.5",
+      "w-full",
+      "rounded-xl",
+      "pl-3",
+      "pr-9",
+      "font-mono",
+      "text-xs",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "显示业务空间 ID" }));
+    expect(workspaceInput).toHaveAttribute("type", "text");
+    fireEvent.click(screen.getByRole("button", { name: "隐藏业务空间 ID" }));
+    expect(workspaceInput).toHaveAttribute("type", "password");
+
+    fireEvent.change(apiKeyInput, { target: { value: "sk-bailian-test" } });
+    fireEvent.change(workspaceInput, { target: { value: "ws-demo" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() =>
+      expect(saveProviderConfig).toHaveBeenCalledWith({
+        DASHSCOPE_API_KEY: "sk-bailian-test",
+        DASHSCOPE_WORKSPACE_ID: "ws-demo",
+      }),
+    );
+  });
+
+  it("shows masked placeholder for configured Bailian workspace ID, keeps it when blank, and clears both on clear", async () => {
+    useStudioStore.setState({ settingsOpen: true });
+    renderSettings(
+      PROVIDER_IDS.map((id) =>
+        id === "bailian"
+          ? {
+              ...providerStatus(id, true),
+              maskedKey: "••••",
+              maskedWorkspaceId: "••••",
+            }
+          : providerStatus(id, false),
+      ),
+    );
+
+    const bailianIndex = PROVIDER_IDS.indexOf("bailian");
+    expect(screen.queryByText("••••")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: /配置|修改/ })[bailianIndex]!);
+
+    const apiKeyInput = screen.getByLabelText("API 密钥");
+    const workspaceInput = screen.getByLabelText("业务空间 ID");
+
+    expect(workspaceInput).toHaveValue("");
+    expect(workspaceInput).toHaveAttribute("type", "password");
+    expect(workspaceInput).toHaveAttribute("placeholder", "已配置（••••），留空保持不变");
+
+    // Updating only API key leaves workspace ID untouched
+    fireEvent.change(apiKeyInput, { target: { value: "sk-updated" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() =>
+      expect(saveProviderConfig).toHaveBeenCalledWith({
+        DASHSCOPE_API_KEY: "sk-updated",
+      }),
+    );
+    expect(useStudioStore.getState().settingsOpen).toBe(true);
+
+    // Reopen and click clear: clears both API key and workspace ID
+    vi.mocked(saveProviderConfig).mockClear();
+    fireEvent.click(screen.getAllByRole("button", { name: /配置|修改/ })[bailianIndex]!);
+    fireEvent.click(screen.getByRole("button", { name: "清除密钥" }));
+
+    await waitFor(() =>
+      expect(saveProviderConfig).toHaveBeenCalledWith({
+        DASHSCOPE_API_KEY: "",
+        DASHSCOPE_WORKSPACE_ID: "",
+      }),
+    );
+    expect(useStudioStore.getState().settingsOpen).toBe(true);
   });
 });
 

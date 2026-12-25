@@ -143,8 +143,10 @@
 }
 
 /* Sonner injects its own [data-sonner-toast] styles at runtime; this
-   higher-specificity override keeps toasts on the frosted theme surface. */
+   higher-specificity override keeps toasts on the frosted theme surface
+   and interactive even while a modal dialog disables body pointer events. */
 [data-sonner-toast].frost-panel {
+  pointer-events: auto;
   background: var(--frost-surface);
   color: var(--foreground);
   border: 1px solid var(--frost-border);

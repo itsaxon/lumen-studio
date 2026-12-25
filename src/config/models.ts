@@ -7,7 +7,7 @@ const OPENAI_IMAGE_PARAMS: ParamFieldSchema[] = [
     label: "分辨率",
     labelEn: "Size & orientation",
     type: "select",
-    defaultValue: "864x1536",
+    defaultValue: "1440x2560",
     options: [
       { value: "auto", label: "Auto", labelEn: "Auto", selectedLabel: "Auto" },
       {

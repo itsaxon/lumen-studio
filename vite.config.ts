@@ -11,6 +11,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
+    // Credentials are read server-side from .env.local on every API request.
+    // Disable Vite's env file watcher so saving/clearing keys in Studio Settings
+    // never restarts the dev server or reloads the page back to the home view.
+    envDir: false,
     plugins: [react(), tailwindcss(), lumenStudioPlugin({ showcaseMode: isShowcase })],
     resolve: {
       alias: {
@@ -57,6 +61,9 @@ export default defineConfig(({ mode }) => {
       // Local-only by default: the dev API has no auth and serves local media.
       // Set LUMEN_HOST=true to explicitly expose on the LAN.
       host: process.env.LUMEN_HOST === "true" ? true : "127.0.0.1",
+      watch: {
+        ignored: ["**/.env", "**/.env.*"],
+      },
     },
     preview: {
       host: process.env.LUMEN_HOST === "true" ? true : "127.0.0.1",

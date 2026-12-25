@@ -10,8 +10,8 @@ beforeEach(() => {
 });
 
 describe("TasksDrawer header", () => {
-  it("keeps a single-line header without the removed storage hint", () => {
-    render(
+  it("keeps a single-line header without the removed storage hint and portals to document.body", () => {
+    const { container } = render(
       <TasksDrawer
         onRetry={() => {}}
         onDismiss={() => {}}
@@ -21,6 +21,8 @@ describe("TasksDrawer header", () => {
     );
 
     const title = screen.getByRole("heading", { name: "任务队列" });
+    expect(container.contains(title)).toBe(false);
+    expect(document.body.contains(title)).toBe(true);
     expect(screen.queryByText(/刷新自动续传/)).toBeNull();
     expect(screen.queryByText(/\.tasks\.json/)).toBeNull();
     expect(title.parentElement).toHaveClass("items-center");

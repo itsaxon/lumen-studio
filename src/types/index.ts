@@ -57,7 +57,7 @@ export interface ProviderStatus {
   nameEn: string;
   configured: boolean;
   maskedKey?: string;
-  workspaceId?: string;
+  maskedWorkspaceId?: string;
   region?: string;
   envVars: string[];
   baseUrl?: string;
@@ -85,6 +85,25 @@ export interface UsageInfo {
   videoDurationSec?: number;
   videoRatio?: string;
   raw?: Record<string, unknown>;
+}
+
+export interface GalleryMediaVariant {
+  id: string;
+  mediaType: MediaType;
+  provider?: ProviderId;
+  model?: string;
+  modelName?: string;
+  params?: Record<string, unknown>;
+  createdAt?: string;
+  /** Relative path to original media from gallery root, e.g. "public/2026-12/xxx.jpg" */
+  filePath: string;
+  /** Relative path to WebP thumbnail or video poster */
+  thumbPath?: string;
+  /** Media file size in bytes */
+  fileSize: number;
+  width?: number;
+  height?: number;
+  videoDuration?: number;
 }
 
 export interface GalleryItem {
@@ -116,6 +135,8 @@ export interface GalleryItem {
   references?: ReferenceAsset[];
   usage?: UsageInfo;
   batchId?: string;
+  /** Multiple outputs merged under the same prompt (online showcase only). */
+  variants?: GalleryMediaVariant[];
 }
 
 export type TaskStatus =

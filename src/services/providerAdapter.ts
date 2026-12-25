@@ -199,7 +199,7 @@ export async function buildProviderRequest(
   // 1. OpenAI (Images: /images/generations & JSON /images/edits)
   if (task.provider === "openai") {
     const isEdit = task.mode === "image-to-image" && resolvedRefs.length > 0;
-    const rawSize = String(params.size || "864x1536");
+    const rawSize = String(params.size || "1440x2560");
     const customW = Number(params.custom_width);
     const customH = Number(params.custom_height);
     const size =

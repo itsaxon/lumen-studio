@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, Clock, Loader2, RotateCcw, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -98,7 +99,7 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
     };
   }, [tasksDrawerOpen, setTasksDrawerOpen]);
 
-  return (
+  const drawer = (
     <AnimatePresence>
       {tasksDrawerOpen && (
         <motion.div
@@ -260,4 +261,7 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === "undefined") return drawer;
+  return createPortal(drawer, document.body);
 }

@@ -11,16 +11,12 @@ import { saveProviderConfig } from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { ProviderId, ProviderStatus } from "@/types";
 
-const PROVIDER_FIELD_KEYS: Record<
-  ProviderId,
-  { apiKey: string; workspaceId?: string; region?: string }
-> = {
+const PROVIDER_FIELD_KEYS: Record<ProviderId, { apiKey: string; workspaceId?: string }> = {
   openai: { apiKey: "OPENAI_API_KEY" },
   "volcengine-ark": { apiKey: "ARK_API_KEY" },
   bailian: {
     apiKey: "DASHSCOPE_API_KEY",
     workspaceId: "DASHSCOPE_WORKSPACE_ID",
-    region: "DASHSCOPE_REGION",
   },
   "bailian-tokenplan": {
     apiKey: "DASHSCOPE_TOKENPLAN_API_KEY",
@@ -47,7 +43,7 @@ export function SettingsModal({ providers }: SettingsModalProps) {
   const [keyInput, setKeyInput] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [workspaceInput, setWorkspaceInput] = useState("");
-  const [regionInput, setRegionInput] = useState("cn-beijing");
+  const [showWorkspace, setShowWorkspace] = useState(false);
   const [savingProvider, setSavingProvider] = useState(false);
 
   useEffect(() => {
@@ -55,6 +51,8 @@ export function SettingsModal({ providers }: SettingsModalProps) {
       setEditingProvider(null);
       setKeyInput("");
       setShowKey(false);
+      setWorkspaceInput("");
+      setShowWorkspace(false);
     }
   }, [settingsOpen]);
 
@@ -63,13 +61,15 @@ export function SettingsModal({ providers }: SettingsModalProps) {
       setEditingProvider(null);
       setKeyInput("");
       setShowKey(false);
+      setWorkspaceInput("");
+      setShowWorkspace(false);
       return;
     }
     setEditingProvider(p.id);
     setKeyInput("");
     setShowKey(false);
-    setWorkspaceInput(p.workspaceId || "");
-    setRegionInput(p.region || "cn-beijing");
+    setWorkspaceInput("");
+    setShowWorkspace(false);
   };
 
   const handleSaveProvider = async (p: ProviderStatus) => {
@@ -78,11 +78,8 @@ export function SettingsModal({ providers }: SettingsModalProps) {
     if (keyInput.trim()) {
       updates[map.apiKey] = keyInput.trim();
     }
-    if (map.workspaceId) {
+    if (map.workspaceId && workspaceInput.trim()) {
       updates[map.workspaceId] = workspaceInput.trim();
-    }
-    if (map.region && regionInput.trim()) {
-      updates[map.region] = regionInput.trim();
     }
     if (Object.keys(updates).length === 0) {
       toast.error("请输入要保存的 API 密钥或配置项");
@@ -90,10 +87,15 @@ export function SettingsModal({ providers }: SettingsModalProps) {
     }
     setSavingProvider(true);
     try {
-      await saveProviderConfig(updates);
+      const updated = await saveProviderConfig(updates);
+      if (Array.isArray(updated?.providers)) {
+        queryClient.setQueryData(["providers"], updated);
+      }
       await queryClient.invalidateQueries({ queryKey: ["providers"] });
       setKeyInput("");
       setShowKey(false);
+      setWorkspaceInput("");
+      setShowWorkspace(false);
       setEditingProvider(null);
       toast.success(`${p.name} 配置已保存并立即生效`);
     } catch (err) {
@@ -105,11 +107,21 @@ export function SettingsModal({ providers }: SettingsModalProps) {
 
   const handleClearProviderKey = async (p: ProviderStatus) => {
     const map = PROVIDER_FIELD_KEYS[p.id];
+    const updates: Record<string, string> = { [map.apiKey]: "" };
+    if (map.workspaceId) {
+      updates[map.workspaceId] = "";
+    }
     setSavingProvider(true);
     try {
-      await saveProviderConfig({ [map.apiKey]: "" });
+      const updated = await saveProviderConfig(updates);
+      if (Array.isArray(updated?.providers)) {
+        queryClient.setQueryData(["providers"], updated);
+      }
       await queryClient.invalidateQueries({ queryKey: ["providers"] });
       setKeyInput("");
+      setShowKey(false);
+      setWorkspaceInput("");
+      setShowWorkspace(false);
       setEditingProvider(null);
       toast.success(`已清除 ${p.name} 的本地 API 密钥`);
     } catch (err) {
@@ -143,11 +155,6 @@ export function SettingsModal({ providers }: SettingsModalProps) {
                           )}
                         />
                         <span className="text-sm font-medium text-foreground">{p.name}</span>
-                        {p.configured && p.maskedKey && (
-                          <code className="font-mono text-[10px] text-muted-foreground">
-                            {p.maskedKey}
-                          </code>
-                        )}
                       </div>
                     </div>
 
@@ -213,46 +220,46 @@ export function SettingsModal({ providers }: SettingsModalProps) {
                       </div>
 
                       {p.id === "bailian" && (
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <div className="space-y-1">
-                            <label
-                              htmlFor={`ws-${p.id}`}
-                              className="block font-mono text-[11px] text-muted-foreground"
-                            >
-                              业务空间 ID（可灵 / HappyWan 必填）
-                            </label>
+                        <div className="space-y-1">
+                          <label
+                            htmlFor={`ws-${p.id}`}
+                            className="block font-mono text-[11px] text-muted-foreground"
+                          >
+                            业务空间 ID
+                          </label>
+                          <div className="relative flex items-center">
                             <input
                               id={`ws-${p.id}`}
-                              type="text"
+                              type={showWorkspace ? "text" : "password"}
+                              autoComplete="off"
                               spellCheck={false}
                               value={workspaceInput}
                               onChange={(e) => setWorkspaceInput(e.target.value)}
-                              placeholder="ws-xxxx 或完整业务空间域名"
-                              className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-3 font-mono text-xs text-foreground outline-none focus:border-border-strong"
+                              placeholder={
+                                p.maskedWorkspaceId
+                                  ? `已配置（${p.maskedWorkspaceId}），留空保持不变`
+                                  : "粘贴业务空间 ID..."
+                              }
+                              className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated pl-3 pr-9 font-mono text-xs text-foreground outline-none focus:border-border-strong"
                             />
-                          </div>
-                          <div className="space-y-1">
-                            <label
-                              htmlFor={`region-${p.id}`}
-                              className="block font-mono text-[11px] text-muted-foreground"
+                            <button
+                              type="button"
+                              aria-label={showWorkspace ? "隐藏业务空间 ID" : "显示业务空间 ID"}
+                              onClick={() => setShowWorkspace((s) => !s)}
+                              className="absolute right-2.5 cursor-pointer text-muted-foreground hover:text-foreground"
                             >
-                              地域
-                            </label>
-                            <input
-                              id={`region-${p.id}`}
-                              type="text"
-                              spellCheck={false}
-                              value={regionInput}
-                              onChange={(e) => setRegionInput(e.target.value)}
-                              placeholder="cn-beijing"
-                              className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated px-3 font-mono text-xs text-foreground outline-none focus:border-border-strong"
-                            />
+                              {showWorkspace ? (
+                                <EyeOff className="h-3.5 w-3.5" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" />
+                              )}
+                            </button>
                           </div>
                         </div>
                       )}
 
                       <div className="flex items-center justify-between pt-1">
-                        {p.configured ? (
+                        {p.configured || p.maskedWorkspaceId ? (
                           <Button
                             variant="ghost"
                             size="sm"

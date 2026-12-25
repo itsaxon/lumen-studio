@@ -12,7 +12,6 @@ import { type ChangeEvent, type KeyboardEvent, useEffect, useMemo, useRef, useSt
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { GenerateGlyph, ModelGlyph } from "@/components/composer/ComposerGlyphs";
-import { MagneticButton } from "@/components/motion/MagneticButton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { getDefaultParams, PROVIDER_META } from "@/config/models";
@@ -430,7 +429,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                     side="top"
                     sideOffset={26}
                     align="end"
-                    className="max-h-[min(420px,62dvh)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain p-3"
+                    className="max-h-[min(420px,62dvh,var(--radix-popover-content-available-height,62dvh))] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain p-3"
                   >
                     {groupedModels.length === 0 ? (
                       <div className="flex flex-col items-center gap-2 px-3 py-5 text-center">
@@ -510,7 +509,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                     side="top"
                     sideOffset={26}
                     align="end"
-                    className="max-h-[min(68dvh,38rem)] w-[min(20rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto overscroll-contain"
+                    className="max-h-[min(68dvh,38rem,var(--radix-popover-content-available-height,68dvh))] w-[min(20rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto overscroll-contain"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-foreground">生成参数</span>
@@ -726,7 +725,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                     side="top"
                     sideOffset={26}
                     align="end"
-                    className="max-h-80 w-[min(20rem,calc(100vw-1.5rem))] space-y-2.5 overflow-y-auto overscroll-contain"
+                    className="max-h-[min(20rem,var(--radix-popover-content-available-height,20rem))] w-[min(20rem,calc(100vw-1.5rem))] space-y-2.5 overflow-y-auto overscroll-contain"
                     data-lenis-prevent
                   >
                     <div className="flex items-center justify-between">
@@ -979,7 +978,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
               value={prompt}
               onKeyDown={handleKeyDown}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="描述你想生成的画面..."
+              placeholder="唤醒你的下一副作品..."
               data-lenis-prevent
               style={{
                 // Leave room for the composer padding, top rail and CTA footer
@@ -993,14 +992,15 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
               <span className="hidden text-[11px] tracking-wide text-muted-foreground sm:inline">
                 ⌘ / Ctrl + Enter 生成
               </span>
-              <MagneticButton
+              <button
+                type="button"
                 onClick={() => void handleGenerate()}
                 disabled={submitting || (needsReferences && references.length === 0)}
-                className="ml-auto h-[42px] shrink-0 rounded-full bg-[#47C86D] px-5.5 text-sm font-semibold text-[#080808] shadow-[0_6px_24px_rgba(71,200,109,0.36)] transition-all hover:brightness-105"
+                className="group/generate relative ml-auto inline-flex h-[42px] shrink-0 items-center justify-center gap-2 select-none rounded-full bg-[#47C86D] px-5.5 text-sm font-semibold text-[#080808] shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_6px_24px_rgba(71,200,109,0.36)] transition-[transform,box-shadow,filter] duration-200 ease-out cursor-pointer hover:brightness-[1.04] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.56),0_8px_28px_rgba(71,200,109,0.5)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
               >
-                <GenerateGlyph className="h-4 w-4" />
+                <GenerateGlyph className="h-4 w-4 transition-transform duration-200 ease-out group-hover/generate:scale-105 motion-reduce:transition-none motion-reduce:group-hover/generate:scale-100" />
                 <span>{submitting ? "提交中…" : "立即生成"}</span>
-              </MagneticButton>
+              </button>
             </div>
           </div>
         </div>

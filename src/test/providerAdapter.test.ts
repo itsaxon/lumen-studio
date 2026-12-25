@@ -80,6 +80,7 @@ describe("providerAdapter request builders", () => {
       },
       model,
     );
+    expect(gifReq.body.size).toBe("1440x2560");
     expect(gifReq.body.output_format).toBe("gif");
     expect("stream" in gifReq.body).toBe(false);
     expect("partial_images" in gifReq.body).toBe(false);

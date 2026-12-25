@@ -285,7 +285,7 @@ describe("PromptComposer prompt placeholder", () => {
         onSubmitTasks={async () => {}}
       />,
     );
-    expect(screen.getByPlaceholderText("描述你想生成的画面...")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("唤醒你的下一副作品...")).toBeInTheDocument();
     first.unmount();
 
     useStudioStore.setState({ mode: "text-to-video" });
@@ -296,7 +296,7 @@ describe("PromptComposer prompt placeholder", () => {
         onSubmitTasks={async () => {}}
       />,
     );
-    expect(screen.getByPlaceholderText("描述你想生成的画面...")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("唤醒你的下一副作品...")).toBeInTheDocument();
   });
 });
 
@@ -321,6 +321,10 @@ describe("OpenAI image parameter panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "生成参数" }));
     const dialog = await screen.findByRole("dialog");
 
+    expect(dialog).toHaveClass(
+      "max-h-[min(68dvh,38rem,var(--radix-popover-content-available-height,68dvh))]",
+      "overflow-y-auto",
+    );
     expect(within(dialog).getByText("生成参数")).toBeInTheDocument();
     expect(within(dialog).getByText("单次生成数量")).toBeInTheDocument();
     for (const label of ["分辨率", "画质", "复杂度", "格式", "背景", "审核强度", "过程预览图"]) {
@@ -363,7 +367,7 @@ describe("OpenAI image parameter panel", () => {
     expect(otherOptionTexts.every((text) => text === text.toUpperCase())).toBe(true);
 
     expect(selects.map((select) => (select as HTMLSelectElement).value)).toEqual([
-      "864x1536",
+      "1440x2560",
       "max",
       "high",
       "jpeg",
@@ -372,10 +376,10 @@ describe("OpenAI image parameter panel", () => {
       "0",
     ]);
 
-    expect(within(dialog).getByTestId("param-select-display-size")).toHaveTextContent("9:16");
-
-    fireEvent.change(selects[0]!, { target: { value: "1440x2560" } });
     expect(within(dialog).getByTestId("param-select-display-size")).toHaveTextContent("9:16 2K");
+
+    fireEvent.change(selects[0]!, { target: { value: "864x1536" } });
+    expect(within(dialog).getByTestId("param-select-display-size")).toHaveTextContent("9:16");
 
     fireEvent.change(selects[0]!, { target: { value: "2160x3840" } });
     expect(within(dialog).getByTestId("param-select-display-size")).toHaveTextContent("9:16 4K");
@@ -462,7 +466,7 @@ describe("PromptComposer prompt input height", () => {
       />,
     );
 
-    const textarea = screen.getByPlaceholderText("描述你想生成的画面...");
+    const textarea = screen.getByPlaceholderText("唤醒你的下一副作品...");
     Object.defineProperty(textarea, "scrollHeight", { configurable: true, value: 420 });
     fireEvent.change(textarea, { target: { value: "A detailed prompt" } });
     await waitFor(() => expect(textarea.style.height).toBe("288px"));
@@ -474,5 +478,31 @@ describe("PromptComposer prompt input height", () => {
 
     fireEvent.change(textarea, { target: { value: "A detailed prompt!" } });
     await waitFor(() => expect(textarea.style.height).toBe("288px"));
+  });
+
+  it("keeps the Generate button anchored without magnetic drift or glare sweep", () => {
+    useStudioStore.setState({
+      mode: "text-to-image",
+      provider: "openai",
+      modelId: "gpt-image-2.6-sunburst",
+      prompt: "test",
+      params: {},
+      references: [],
+      compareMode: false,
+    });
+
+    render(
+      <PromptComposer
+        models={BUILTIN_MODELS}
+        providers={[providerStatus("openai", true)]}
+        onSubmitTasks={async () => {}}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: "立即生成" });
+    expect(button.querySelector("[data-glare-sheen]")).toBeNull();
+
+    fireEvent.mouseMove(button, { clientX: 120, clientY: 40 });
+    expect(button.style.transform).toBe("");
   });
 });

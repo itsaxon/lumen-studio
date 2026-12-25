@@ -265,7 +265,7 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
       nameEn: "Alibaba Bailian",
       configured: configs.bailian.configured,
       maskedKey: maskSecret(dashKey),
-      workspaceId: dashWorkspace,
+      maskedWorkspaceId: maskSecret(dashWorkspace),
       region: dashRegion,
       envVars: ["DASHSCOPE_API_KEY", "DASHSCOPE_WORKSPACE_ID", "DASHSCOPE_REGION"],
       baseUrl: dashBase,

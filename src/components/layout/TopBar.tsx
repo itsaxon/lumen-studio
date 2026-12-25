@@ -289,7 +289,7 @@ export function TopBar({ hasItems = true }: TopBarProps) {
           <PopoverContent
             align="end"
             data-lenis-prevent
-            className="max-h-[min(78dvh,40rem)] w-[min(22rem,calc(100vw-1.5rem))] space-y-4 overflow-y-auto overscroll-contain p-4"
+            className="max-h-[min(78dvh,40rem,var(--radix-popover-content-available-height,78dvh))] w-[min(22rem,calc(100vw-1.5rem))] space-y-4 overflow-y-auto overscroll-contain p-4"
           >
             <div className="space-y-2">
               <div className="text-[11px] font-medium text-muted-foreground">浏览</div>
