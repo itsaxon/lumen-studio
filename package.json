@@ -35,6 +35,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:pages": "tsc -b && vite build --mode showcase",
+    "showcase:publish": "node scripts/publish-showcase.mjs",
     "preview": "vite preview",
     "preview:pages": "vite preview --mode showcase",
     "test": "vitest run",

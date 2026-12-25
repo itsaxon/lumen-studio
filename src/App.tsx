@@ -135,6 +135,16 @@ export function App() {
       if (filterProvider === "all" || item.provider === filterProvider) {
         set.add(formatModelDisplayName(item.model));
       }
+      if (item.variants) {
+        for (const variant of item.variants) {
+          if (
+            variant.model &&
+            (filterProvider === "all" || (variant.provider ?? item.provider) === filterProvider)
+          ) {
+            set.add(formatModelDisplayName(variant.model));
+          }
+        }
+      }
     }
     return Array.from(set).sort();
   }, [allItems, activeView, filterProvider]);
@@ -155,8 +165,20 @@ export function App() {
       if (activeView === "favorites" && !item.favorite) return false;
       if (activeView === "showcase" && item.isPrivate) return false;
 
-      if (filterProvider !== "all" && item.provider !== filterProvider) return false;
-      if (filterModel !== "all" && formatModelDisplayName(item.model) !== filterModel) return false;
+      if (filterProvider !== "all") {
+        const matchesProvider =
+          item.provider === filterProvider ||
+          Boolean(item.variants?.some((v) => (v.provider ?? item.provider) === filterProvider));
+        if (!matchesProvider) return false;
+      }
+      if (filterModel !== "all") {
+        const matchesModel =
+          formatModelDisplayName(item.model) === filterModel ||
+          Boolean(
+            item.variants?.some((v) => v.model && formatModelDisplayName(v.model) === filterModel),
+          );
+        if (!matchesModel) return false;
+      }
 
       if (filterDate !== "all") {
         const diffMs = now - new Date(item.createdAt).getTime();
@@ -382,17 +404,21 @@ export function App() {
               onNext={handleNext}
               onToggleFavorite={handleToggleFavorite}
             />
-
-            <Toaster
-              theme={theme}
-              position="top-center"
-              offset="calc(var(--topbar-h, 76px) + 12px)"
-              mobileOffset={{ top: "calc(var(--topbar-h, 116px) + 8px)" }}
-              toastOptions={{
-                className: "frost-panel text-foreground rounded-2xl",
-              }}
-            />
           </div>
+
+          {/* Render Toaster outside the `isolate` shell so Sonner's top z-index
+              always paints above Radix Dialog/Popover/Tooltip portals and TasksDrawer. */}
+          <Toaster
+            theme={theme}
+            position="top-center"
+            duration={3000}
+            offset="calc(var(--topbar-h, 76px) + 12px)"
+            mobileOffset={{ top: "calc(var(--topbar-h, 116px) + 8px)" }}
+            toastOptions={{
+              duration: 3000,
+              className: "frost-panel text-foreground rounded-2xl",
+            }}
+          />
         </SmoothScrollProvider>
       </TooltipProvider>
     </MotionConfig>

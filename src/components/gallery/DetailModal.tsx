@@ -22,7 +22,7 @@ import {
   formatModelDisplayName,
 } from "@/lib/utils";
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
-import type { GalleryItem } from "@/types";
+import type { GalleryItem, GalleryMediaVariant } from "@/types";
 
 interface DetailModalProps {
   item: GalleryItem | null;
@@ -58,6 +58,7 @@ export function DetailModal({
 }: DetailModalProps) {
   const [zoomed, setZoomed] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [activeVariantIndex, setActiveVariantIndex] = useState(0);
   // Radix Dialog's default close-focus targets its <Trigger>, but this lightbox
   // opens programmatically (no Trigger), so the default would drop focus to
   // <body>. Capture the opener element on the open transition and restore it.
@@ -75,10 +76,16 @@ export function DetailModal({
   const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
+    setActiveVariantIndex(0);
     setZoomed(false);
     setMediaFailed(false);
     setFullscreen(false);
   }, [item?.id]);
+
+  useEffect(() => {
+    setZoomed(false);
+    setMediaFailed(false);
+  }, [activeVariantIndex]);
 
   // Esc is handled by Radix; arrows navigate between works.
   useEffect(() => {
@@ -113,16 +120,51 @@ export function DetailModal({
     }
   };
 
-  const fileExt = item?.filePath.split(".").pop()?.toUpperCase() || "";
+  const variants: GalleryMediaVariant[] = item
+    ? item.variants && item.variants.length > 1
+      ? item.variants
+      : [
+          {
+            id: item.id,
+            mediaType: item.mediaType,
+            provider: item.provider,
+            model: item.model,
+            modelName: item.modelName,
+            params: item.params,
+            createdAt: item.createdAt,
+            filePath: item.filePath,
+            thumbPath: item.thumbPath,
+            fileSize: item.fileSize,
+            width: item.width,
+            height: item.height,
+            videoDuration: item.videoDuration,
+          },
+        ]
+    : [];
+  const hasVariants = variants.length > 1;
+  const safeVariantIndex =
+    activeVariantIndex >= 0 && activeVariantIndex < variants.length ? activeVariantIndex : 0;
+  const activeVariant = variants[safeVariantIndex] ?? null;
+
+  const activeMediaType = activeVariant?.mediaType ?? item?.mediaType ?? "image";
+  const activeFilePath = activeVariant?.filePath ?? item?.filePath ?? "";
+  const activeThumbPath = activeVariant?.thumbPath ?? item?.thumbPath;
+  const activeWidth = activeVariant?.width ?? item?.width;
+  const activeHeight = activeVariant?.height ?? item?.height;
+  const activeFileSize = activeVariant?.fileSize ?? item?.fileSize ?? 0;
+  const activeParams = activeVariant?.params ?? item?.params;
+  const activeModel = activeVariant?.model ?? item?.model ?? "";
+
+  const fileExt = activeFilePath.split(".").pop()?.toUpperCase() || "";
   const altText = item ? item.prompt.slice(0, 100) : "";
   const ratioLabel = item
-    ? formatAspectRatioLabel(item.width, item.height, item.params)
+    ? formatAspectRatioLabel(activeWidth, activeHeight, activeParams)
     : null;
   const specParts = item
     ? [
         ratioLabel,
-        item.width && item.height ? `${item.width} × ${item.height}` : null,
-        item.fileSize > 0 ? formatBytes(item.fileSize) : null,
+        activeWidth && activeHeight ? `${activeWidth} × ${activeHeight}` : null,
+        activeFileSize > 0 ? formatBytes(activeFileSize) : null,
         fileExt || null,
       ].filter((part): part is string => Boolean(part))
     : [];
@@ -159,7 +201,10 @@ export function DetailModal({
               <div
                 onClick={(e) => e.stopPropagation()}
                 data-lenis-prevent
-                className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto overscroll-contain p-4 pt-14 sm:p-10"
+                className={cn(
+                  "relative flex min-h-0 flex-1 items-center justify-center overflow-auto overscroll-contain p-4 pt-14 sm:p-10",
+                  hasVariants && "lg:pr-24",
+                )}
               >
                 {/* Top-Left Spec Pill (aspect ratio + dimensions + file size + format) */}
                 {specParts.length > 0 && (
@@ -175,7 +220,7 @@ export function DetailModal({
 
                 {/* Top-Right Stage Controls */}
                 <div className="absolute right-3 top-3 z-10 flex items-center gap-2 sm:right-6 sm:top-5">
-                  {item.mediaType === "image" && !mediaFailed && (
+                  {activeMediaType === "image" && !mediaFailed && (
                     <button
                       type="button"
                       onClick={() => setZoomed((z) => !z)}
@@ -198,7 +243,7 @@ export function DetailModal({
                 {/* Full-Resolution Media */}
                 <div className="flex flex-col items-center">
                   <motion.div
-                    key={item.id}
+                    key={`${item.id}-${activeVariant?.id ?? safeVariantIndex}`}
                     initial={{ opacity: 0, scale: 0.98 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
@@ -207,7 +252,7 @@ export function DetailModal({
                       zoomed ? "min-w-max cursor-zoom-out" : "max-h-full max-w-full",
                     )}
                     onClick={
-                      item.mediaType === "image" && !mediaFailed
+                      activeMediaType === "image" && !mediaFailed
                         ? () => setFullscreen(true)
                         : undefined
                     }
@@ -216,7 +261,7 @@ export function DetailModal({
                     <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#DADADB]/20 bg-[#121214] px-10 py-12 text-[#8A8A92]">
                       <ImageOff className="h-8 w-8" aria-hidden="true" />
                       <span className="text-sm">
-                        {item.mediaType === "video" ? "视频加载失败" : "图片加载失败"}
+                        {activeMediaType === "video" ? "视频加载失败" : "图片加载失败"}
                       </span>
                       <Button
                         variant="frost"
@@ -229,11 +274,11 @@ export function DetailModal({
                         重试
                       </Button>
                     </div>
-                  ) : item.mediaType === "video" ? (
+                  ) : activeMediaType === "video" ? (
                     <video
-                      key={`${item.id}-${retryNonce}`}
-                      src={resolveGalleryAssetUrl(item.filePath)}
-                      poster={item.thumbPath ? resolveGalleryAssetUrl(item.thumbPath) : undefined}
+                      key={`${activeVariant?.id ?? item.id}-${retryNonce}`}
+                      src={resolveGalleryAssetUrl(activeFilePath)}
+                      poster={activeThumbPath ? resolveGalleryAssetUrl(activeThumbPath) : undefined}
                       controls
                       autoPlay
                       muted
@@ -244,11 +289,11 @@ export function DetailModal({
                     />
                   ) : (
                     <img
-                      key={`${item.id}-${retryNonce}`}
-                      src={resolveGalleryAssetUrl(item.filePath)}
+                      key={`${activeVariant?.id ?? item.id}-${retryNonce}`}
+                      src={resolveGalleryAssetUrl(activeFilePath)}
                       alt={altText}
-                      width={item.width}
-                      height={item.height}
+                      width={activeWidth}
+                      height={activeHeight}
                       onError={() => setMediaFailed(true)}
                       className={cn(
                         "rounded-2xl shadow-[0_28px_72px_rgba(0,0,0,0.85)] transition-opacity duration-300",
@@ -259,6 +304,46 @@ export function DetailModal({
                     />
                   )}
                   </motion.div>
+
+                  {/* Variant Thumbnail Switcher (vertical right edge on desktop, horizontal strip on mobile) */}
+                  {hasVariants && (
+                    <div
+                      role="tablist"
+                      aria-label="切换同提示词作品"
+                      data-testid="detail-variant-rail"
+                      data-lenis-prevent
+                      onClick={(e) => e.stopPropagation()}
+                      className="frost-panel mt-3 flex max-w-full items-center gap-1.5 overflow-x-auto overscroll-contain rounded-2xl p-1.5 lg:absolute lg:right-4 lg:top-1/2 lg:z-10 lg:mt-0 lg:max-h-[62vh] lg:-translate-y-1/2 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto"
+                    >
+                      {variants.map((variant, idx) => {
+                        const isActive = idx === safeVariantIndex;
+                        return (
+                          <button
+                            key={variant.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            aria-label={`切换到第 ${idx + 1} 张`}
+                            onClick={() => setActiveVariantIndex(idx)}
+                            className={cn(
+                              "relative h-14 w-11 shrink-0 overflow-hidden rounded-xl transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 lg:h-[68px] lg:w-[50px]",
+                              isActive
+                                ? "opacity-100 ring-2 ring-white/95 shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+                                : "opacity-55 ring-1 ring-white/15 hover:opacity-90 hover:ring-white/45",
+                            )}
+                          >
+                            <img
+                              src={resolveGalleryAssetUrl(variant.thumbPath || variant.filePath)}
+                              alt={`第 ${idx + 1} 张缩略图`}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   <div className="mt-3 flex items-center gap-2">
                     <button
                       type="button"
@@ -292,7 +377,7 @@ export function DetailModal({
                   <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
                     <div className="min-w-0">
                       <div className="truncate font-mono text-[15px] font-semibold tracking-[0.04em] text-foreground">
-                        {formatModelDisplayName(item.model)}
+                        {formatModelDisplayName(activeModel)}
                       </div>
                     </div>
                     <div className="-my-2 flex shrink-0 items-center gap-2">
@@ -352,8 +437,8 @@ export function DetailModal({
                       </Button>
                       <Button variant="frost" size="sm" asChild>
                         <a
-                          href={resolveGalleryAssetUrl(item.filePath)}
-                          download={item.filePath.split("/").pop()}
+                          href={resolveGalleryAssetUrl(activeFilePath)}
+                          download={activeFilePath.split("/").pop()}
                         >
                           <Download className="h-3.5 w-3.5" />
                           下载
@@ -424,10 +509,10 @@ export function DetailModal({
                 <X className="h-4 w-4 sm:h-5 sm:w-5" />
               </button>
               <img
-                src={resolveGalleryAssetUrl(item.filePath)}
+                src={resolveGalleryAssetUrl(activeFilePath)}
                 alt={altText}
-                width={item.width}
-                height={item.height}
+                width={activeWidth}
+                height={activeHeight}
                 className="h-full w-full object-contain p-2 pt-12 sm:p-8"
               />
             </div>

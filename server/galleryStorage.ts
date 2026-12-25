@@ -6,6 +6,7 @@ import sharp from "sharp";
 import type {
   GalleryItem,
   GalleryManifest,
+  GalleryMediaVariant,
   GenerationMode,
   MediaType,
   ProviderId,
@@ -24,6 +25,7 @@ import {
   resolveContained,
   sanitizeStringArray,
 } from "./security.ts";
+import { mergeShowcaseItemsByPrompt } from "./showcaseMerge.ts";
 
 const MB = 1024 * 1024;
 const THUMB_MAX_EDGE = 1280;
@@ -297,14 +299,87 @@ export async function scanGallery(
           }
         }
 
+        // Validate any merged variants on disk and include extra variant assets in storage stats.
+        let validatedVariants: GalleryMediaVariant[] | undefined;
+        let extraVariantBytes = 0;
+        let maxVariantFileSize = size;
+        let maxVariantFilePath = parsed.filePath;
+        if (Array.isArray(parsed.variants) && parsed.variants.length > 0) {
+          const countedPaths = new Set<string>([parsed.filePath]);
+          if (thumbPath) countedPaths.add(thumbPath);
+          const nextVariants: GalleryMediaVariant[] = [];
+          const seenVariantPaths = new Set<string>();
+
+          for (const rawVar of parsed.variants) {
+            if (
+              !rawVar ||
+              typeof rawVar !== "object" ||
+              !isValidItemId(rawVar.id) ||
+              typeof rawVar.filePath !== "string" ||
+              seenVariantPaths.has(rawVar.filePath)
+            ) {
+              continue;
+            }
+            const absVarMedia = resolveContained(root, rawVar.filePath);
+            if (!absVarMedia) continue;
+            let varSize = rawVar.fileSize || 0;
+            try {
+              const st = await fs.stat(absVarMedia);
+              varSize = st.size;
+            } catch {
+              continue;
+            }
+            seenVariantPaths.add(rawVar.filePath);
+
+            let varThumbPath = rawVar.thumbPath;
+            let varThumbBytes = 0;
+            if (varThumbPath) {
+              const absVarThumb = resolveContained(root, varThumbPath);
+              try {
+                if (!absVarThumb) throw new Error("variant thumb path escapes gallery root");
+                const st = await fs.stat(absVarThumb);
+                varThumbBytes = st.size;
+              } catch {
+                varThumbPath = undefined;
+              }
+            }
+
+            if (!countedPaths.has(rawVar.filePath)) {
+              countedPaths.add(rawVar.filePath);
+              extraVariantBytes += varSize;
+              if (varSize > maxVariantFileSize) {
+                maxVariantFileSize = varSize;
+                maxVariantFilePath = rawVar.filePath;
+              }
+            }
+            if (varThumbPath && !countedPaths.has(varThumbPath)) {
+              countedPaths.add(varThumbPath);
+              extraVariantBytes += varThumbBytes;
+            }
+
+            nextVariants.push({
+              ...rawVar,
+              mediaType: rawVar.mediaType === "video" ? "video" : "image",
+              fileSize: varSize,
+              thumbPath: varThumbPath,
+            });
+          }
+
+          if (nextVariants.length > 1) {
+            validatedVariants = nextVariants;
+          }
+        }
+
+        const { variants: _rawVariants, ...parsedRest } = parsed;
         const normalized: GalleryItem = {
-          ...parsed,
+          ...parsedRest,
           fileSize: size,
           thumbPath,
           isPrivate: scope.isPrivate,
           albums: Array.isArray(parsed.albums) ? parsed.albums : [],
           tags: Array.isArray(parsed.tags) ? parsed.tags : [],
           favorite: Boolean(parsed.favorite),
+          ...(validatedVariants ? { variants: validatedVariants } : {}),
         };
 
         items.push(normalized);
@@ -312,12 +387,12 @@ export async function scanGallery(
         for (const t of normalized.tags) tagSet.add(t);
 
         if (scope.isPrivate) {
-          privateBytes += size + thumbBytes;
+          privateBytes += size + thumbBytes + extraVariantBytes;
         } else {
-          publicBytes += size + thumbBytes;
-          if (size > largestFileBytes) {
-            largestFileBytes = size;
-            largestFilePath = normalized.filePath;
+          publicBytes += size + thumbBytes + extraVariantBytes;
+          if (maxVariantFileSize > largestFileBytes) {
+            largestFileBytes = maxVariantFileSize;
+            largestFilePath = maxVariantFilePath;
           }
         }
       } catch {
@@ -1084,8 +1159,8 @@ export async function importArchiveFromZip(
 }
 
 export async function buildPublicManifest(projectRoot = process.cwd()): Promise<GalleryManifest> {
-  const { items, albums, tags } = await scanGallery(projectRoot);
-  const publicItems = items.filter((i) => !i.isPrivate);
+  const { items, albums, tags } = await scanGallery(projectRoot, "showcase");
+  const publicItems = mergeShowcaseItemsByPrompt(items.filter((i) => !i.isPrivate));
   return {
     generatedAt: new Date().toISOString(),
     version: 1,

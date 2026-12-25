@@ -108,5 +108,91 @@ describe("DetailModal showcase trimming", () => {
 
     fireEvent.click(close);
     expect(screen.queryByRole("button", { name: "关闭全屏" })).toBeNull();
+    expect(screen.queryByTestId("detail-variant-rail")).toBeNull();
+  });
+
+  it("renders a thumbnail rail for merged same-prompt variants and updates image, specs, model, download, and fullscreen", () => {
+    const mergedItem: GalleryItem = {
+      ...item,
+      id: "rm-01-1",
+      model: "doubao-seedream-5-0-pro-260628",
+      filePath: "public/2026-12/rm-01-1.jpg",
+      thumbPath: "public/2026-12/rm-01-1.thumb.webp",
+      fileSize: 377 * 1024,
+      width: 1584,
+      height: 2816,
+      variants: [
+        {
+          id: "rm-01-1",
+          mediaType: "image",
+          provider: "volcengine-ark",
+          model: "doubao-seedream-5-0-pro-260628",
+          filePath: "public/2026-12/rm-01-1.jpg",
+          thumbPath: "public/2026-12/rm-01-1.thumb.webp",
+          fileSize: 377 * 1024,
+          width: 1584,
+          height: 2816,
+        },
+        {
+          id: "rm-01-2",
+          mediaType: "image",
+          provider: "openai",
+          model: "gpt-image-2.6-sunburst",
+          filePath: "public/2026-12/rm-01-2.png",
+          thumbPath: "public/2026-12/rm-01-2.thumb.webp",
+          fileSize: 512 * 1024,
+          width: 1440,
+          height: 2560,
+        },
+      ],
+    };
+
+    render(
+      <DetailModal
+        item={mergedItem}
+        currentIndex={0}
+        totalCount={1}
+        hasPrev={false}
+        hasNext={false}
+        onClose={() => {}}
+        onPrev={() => {}}
+        onNext={() => {}}
+        onToggleFavorite={() => {}}
+      />,
+    );
+
+    const rail = screen.getByTestId("detail-variant-rail");
+    const tabs = within(rail).getAllByRole("tab");
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(tabs[1]).toHaveAttribute("aria-selected", "false");
+
+    const specPill = screen.getByTestId("detail-spec-pill");
+    expect(specPill).toHaveTextContent("1584 × 2816");
+    expect(specPill).toHaveTextContent("JPG");
+    expect(screen.getByText("SEEDREAM 5.0 PRO")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "下载" })).toHaveAttribute("download", "rm-01-1.jpg");
+
+    // Switch to the second variant thumbnail
+    fireEvent.click(tabs[1]!);
+
+    expect(tabs[0]).toHaveAttribute("aria-selected", "false");
+    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+    expect(specPill).toHaveTextContent("1440 × 2560");
+    expect(specPill).toHaveTextContent("PNG");
+    expect(screen.getByText("GPT IMAGE 2.6 SUNBURST")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "下载" })).toHaveAttribute("download", "rm-01-2.png");
+    expect(screen.getByAltText(mergedItem.prompt)).toHaveAttribute(
+      "src",
+      expect.stringContaining("rm-01-2.png"),
+    );
+
+    // Fullscreen opens the active second variant
+    fireEvent.click(screen.getByAltText(mergedItem.prompt));
+    const fullscreen = screen.getByRole("dialog", { name: "全屏查看作品" });
+    expect(within(fullscreen).getByAltText(mergedItem.prompt)).toHaveAttribute(
+      "src",
+      expect.stringContaining("rm-01-2.png"),
+    );
   });
 });
