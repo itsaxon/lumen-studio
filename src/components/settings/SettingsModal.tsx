@@ -25,6 +25,9 @@ const PROVIDER_FIELD_KEYS: Record<
   "bailian-tokenplan": {
     apiKey: "DASHSCOPE_TOKENPLAN_API_KEY",
   },
+  modelgo: {
+    apiKey: "MODELGO_API_KEY",
+  },
 };
 
 interface SettingsModalProps {

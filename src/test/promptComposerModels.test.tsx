@@ -6,7 +6,13 @@ import { formatModelDisplayName } from "@/lib/utils";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { ProviderId, ProviderStatus } from "@/types";
 
-const PROVIDER_IDS: ProviderId[] = ["openai", "volcengine-ark", "bailian", "bailian-tokenplan"];
+const PROVIDER_IDS: ProviderId[] = [
+  "openai",
+  "volcengine-ark",
+  "bailian",
+  "bailian-tokenplan",
+  "modelgo",
+];
 
 function providerStatus(id: ProviderId, configured: boolean): ProviderStatus {
   return {
@@ -405,6 +411,30 @@ describe("OpenAI image parameter panel", () => {
     expect(within(dialog).getByText("生成参数")).toBeInTheDocument();
     expect(within(dialog).getByText("分辨率")).toBeInTheDocument();
     expect(within(dialog).getByRole("option", { name: "2K (默认)" })).toBeInTheDocument();
+  });
+
+  it("exposes only Seedream 5.0 Pro for ModelGo in image modes", async () => {
+    useStudioStore.setState({
+      mode: "text-to-image",
+      provider: "modelgo",
+      modelId: "doubao-seedream-5.0-pro",
+      params: {},
+      compareMode: false,
+    });
+
+    render(
+      <PromptComposer
+        models={BUILTIN_MODELS}
+        providers={PROVIDER_IDS.map((id) => providerStatus(id, id === "modelgo"))}
+        onSubmitTasks={async () => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "选择模型" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("ModelGo")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "SEEDREAM 5.0 PRO" })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button")).toHaveLength(1);
   });
 });
 

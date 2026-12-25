@@ -137,7 +137,13 @@ const VALID_MODES: GenerationMode[] = [
   "text-to-video",
   "image-to-video",
 ];
-const VALID_PROVIDERS: ProviderId[] = ["openai", "volcengine-ark", "bailian", "bailian-tokenplan"];
+const VALID_PROVIDERS: ProviderId[] = [
+  "openai",
+  "volcengine-ark",
+  "bailian",
+  "bailian-tokenplan",
+  "modelgo",
+];
 const VALID_REF_ROLES: ReferenceAsset["role"][] = [
   "reference",
   "first_frame",

@@ -1,6 +1,6 @@
 export type MediaType = "image" | "video";
 
-export type ProviderId = "openai" | "volcengine-ark" | "bailian" | "bailian-tokenplan";
+export type ProviderId = "openai" | "volcengine-ark" | "bailian" | "bailian-tokenplan" | "modelgo";
 
 export type GenerationMode =
   "text-to-image" | "image-to-image" | "text-to-video" | "image-to-video";

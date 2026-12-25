@@ -1,10 +1,10 @@
 import { AlertTriangle, CheckCircle2, Clock, Loader2, RotateCcw, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatModelDisplayName } from "@/lib/utils";
+import { formatDate, formatElapsedClock, formatModelDisplayName } from "@/lib/utils";
 import { useStudioStore } from "@/store/useStudioStore";
 import { useTaskStore } from "@/store/useTaskStore";
 import type { GenerationTask } from "@/types";
@@ -17,10 +17,10 @@ interface TasksDrawerProps {
 }
 
 const STATUS_LABELS: Record<GenerationTask["status"], string> = {
-  queued: "排队中",
-  submitting: "提交中",
-  polling: "云端生成中",
-  downloading: "下载落盘中",
+  queued: "生成中",
+  submitting: "生成中",
+  polling: "生成中",
+  downloading: "生成中",
   succeeded: "已完成",
   failed: "失败",
   cancelled: "已取消",
@@ -35,6 +35,21 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
   );
   const tasks = useTaskStore((s) => s.tasks);
   const asideRef = useRef<HTMLElement | null>(null);
+  const hasActiveTasks = tasks.some(
+    (tk) =>
+      tk.status === "queued" ||
+      tk.status === "submitting" ||
+      tk.status === "polling" ||
+      tk.status === "downloading",
+  );
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!tasksDrawerOpen || !hasActiveTasks) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [tasksDrawerOpen, hasActiveTasks]);
 
   // Dialog semantics for the custom drawer: Esc closes, Tab is trapped inside,
   // focus moves in on open and returns to the trigger on close.
@@ -187,15 +202,6 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
                         {task.prompt}
                       </p>
 
-                      {isActive && (
-                        <div className="h-1 w-full overflow-hidden rounded-full bg-[#DADADB]/18">
-                          <div
-                            className="h-full rounded-full bg-[#47C86D] transition-all duration-500"
-                            style={{ width: `${Math.max(8, task.progress)}%` }}
-                          />
-                        </div>
-                      )}
-
                       {task.error && (
                         <div className="rounded-xl border border-rose-400/25 bg-rose-500/12 p-2.5 font-mono text-[11px] text-rose-200">
                           {task.error}
@@ -205,6 +211,19 @@ export function TasksDrawer({ onRetry, onDismiss, onClearDone, onOpenItem }: Tas
                       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                         <span className="font-mono">{formatDate(task.createdAt)}</span>
                         <div className="flex items-center gap-1.5">
+                          {isActive && (
+                            <span className="font-mono tabular-nums text-foreground/70">
+                              已耗时{" "}
+                              {formatElapsedClock(
+                                Math.max(
+                                  0,
+                                  Math.floor(
+                                    (nowMs - Date.parse(task.startedAt || task.createdAt)) / 1000,
+                                  ),
+                                ),
+                              )}
+                            </span>
+                          )}
                           {task.status === "failed" && (
                             <Button
                               variant="frost"

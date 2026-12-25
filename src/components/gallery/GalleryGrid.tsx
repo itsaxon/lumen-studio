@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, RefreshCw, SearchX, Sparkles } from "lucide-react";
+import { AlertTriangle, RefreshCw, SearchX, Sparkles } from "lucide-react";
 import { motion, useMotionValue } from "motion/react";
 import {
   memo,
@@ -15,7 +15,7 @@ import { GalleryCard } from "@/components/gallery/GalleryCard";
 import { DotMatrixWordmark } from "@/components/motion/DotMatrixWordmark";
 import { Grainient } from "@/components/motion/Grainient";
 import { Button } from "@/components/ui/button";
-import { cn, formatModelDisplayName } from "@/lib/utils";
+import { cn, formatElapsedClock, formatModelDisplayName } from "@/lib/utils";
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
 import { type GridDensity, useStudioStore } from "@/store/useStudioStore";
 import { useTaskStore } from "@/store/useTaskStore";
@@ -575,6 +575,14 @@ export const GalleryGrid = memo(function GalleryGrid({
     activeView !== "favorites" &&
     activeView !== "showcase" &&
     activeTasks.length > 0;
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!showActiveCards) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [showActiveCards]);
   // The pointer-reactive wordmark fills the first-run empty canvas and
   // filtered-empty results; the showcase empty state stays neutral.
   const showEmptyWordmark =
@@ -744,15 +752,6 @@ export const GalleryGrid = memo(function GalleryGrid({
 
           if (showActiveCards) {
             activeTasks.forEach((task, taskIdx) => {
-              const statusLabel =
-                task.status === "submitting"
-                  ? "提交中"
-                  : task.status === "downloading"
-                    ? "落盘中"
-                    : task.status === "polling"
-                      ? "生成中"
-                      : "排队中";
-
               const specTag =
                 task.mediaType === "video"
                   ? `${String(task.params?.resolution || "1080P").toUpperCase()} · ${
@@ -763,7 +762,11 @@ export const GalleryGrid = memo(function GalleryGrid({
                       task.params?.custom_height
                     ? `${task.params.custom_width}X${task.params.custom_height}`
                     : String(task.params?.size || task.params?.resolution || "2K").toUpperCase();
-              const progress = Math.round(task.progress);
+              const startMs = Date.parse(task.startedAt || task.createdAt);
+              const elapsedSec = Number.isFinite(startMs)
+                ? Math.max(0, Math.floor((nowMs - startMs) / 1000))
+                : 0;
+              const elapsedClock = formatElapsedClock(elapsedSec);
               const taskAspectRatio = getTaskAspectRatio(task);
 
               cards.push(
@@ -774,7 +777,7 @@ export const GalleryGrid = memo(function GalleryGrid({
                   transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                   role="button"
                   tabIndex={0}
-                  aria-label={`${statusLabel}，进度 ${progress}%，打开任务抽屉`}
+                  aria-label={`生成中，已耗时 ${elapsedClock}，打开任务抽屉`}
                   onClick={() => setTasksDrawerOpen(true)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -815,7 +818,7 @@ export const GalleryGrid = memo(function GalleryGrid({
                   <div className="generation-card__scrim" aria-hidden="true" />
 
                   <div className="relative z-10 flex h-full flex-col justify-between p-4 sm:p-4.5 lg:p-5">
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center">
                       <div className="inline-flex items-center gap-2 text-[13px] font-medium leading-none tracking-[0.02em] text-white/90">
                         <span
                           className="generation-card__beacon relative flex h-1.5 w-1.5"
@@ -824,40 +827,22 @@ export const GalleryGrid = memo(function GalleryGrid({
                           <span className="generation-card__beacon-ring absolute inset-0 rounded-full bg-[#A4E1B4]" />
                           <span className="relative h-1.5 w-1.5 rounded-full bg-[#A4E1B4] shadow-[0_0_9px_rgba(130,218,153,0.56)]" />
                         </span>
-                        <span aria-live="polite">{statusLabel}</span>
+                        <span aria-live="polite">生成中</span>
                       </div>
-                      <ArrowUpRight
-                        className="h-4 w-4 text-white/65 transition-[color,transform] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white"
-                        aria-hidden="true"
-                      />
                     </div>
 
                     <div>
-                      <div className="flex items-center gap-3">
-                        <span className="font-brand text-[34px] font-light leading-[0.85] tracking-[-0.04em] tabular-nums text-white sm:text-[36px]">
-                          {progress}
-                          <span className="ml-0.5 align-baseline text-[17px] font-normal tracking-normal text-white/55">
-                            %
-                          </span>
-                        </span>
-                        <div
-                          role="progressbar"
-                          aria-label="生成进度"
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-valuenow={progress}
-                          className="h-[3px] min-w-0 flex-1 overflow-hidden rounded-full bg-white/14"
-                        >
-                          <motion.div
-                            className="h-full rounded-full bg-[linear-gradient(90deg,#6AB783_0%,#ADDDB8_100%)] shadow-[0_0_12px_rgba(113,193,136,0.35)]"
-                            initial={{ width: "10%" }}
-                            animate={{ width: `${Math.max(10, task.progress)}%` }}
-                            transition={{ duration: 0.5, ease: "easeOut" }}
-                          />
-                        </div>
+                      <div
+                        data-testid="generation-elapsed"
+                        className={cn(
+                          "font-brand font-light leading-none tracking-[-0.03em] tabular-nums text-white",
+                          isCompact ? "text-[26px]" : "text-[32px] sm:text-[34px]",
+                        )}
+                      >
+                        {elapsedClock}
                       </div>
 
-                      <p className="mt-3 line-clamp-2 text-xs leading-[1.7] text-white/74">
+                      <p className="mt-3 line-clamp-2 border-t border-white/10 pt-2.5 text-xs leading-[1.7] text-white/74">
                         {task.prompt}
                       </p>
 

@@ -34,6 +34,7 @@ describe("resolveProvidersFromEnv — provider labels", () => {
       "火山方舟",
       "阿里云百炼",
       "阿里云百炼 TokenPlan",
+      "ModelGo",
     ]);
     expect(statuses.every((s) => !s.name.includes("按量付费"))).toBe(true);
     expect(statuses.every((s) => !s.nameEn.includes("Pay-as-you-go"))).toBe(true);
@@ -84,6 +85,19 @@ describe("updateEnvLocal — safe incremental .env.local updates", () => {
     expect(content).toContain("OPENAI_API_KEY=sk-new-secret-1234");
     expect(content).toContain("LUMEN_AUTHOR_MODE=true");
     expect(content).toContain("DASHSCOPE_WORKSPACE_ID=ws-demo");
+  });
+
+  it("resolves and persists ModelGo API key with default https://api.modelgo.ai/v1 base URL", async () => {
+    const dir = await makeTempDir();
+    await updateEnvLocal({ MODELGO_API_KEY: "mg-secret-key-9999" }, dir);
+    const { configs, statuses } = resolveProvidersFromEnv(dir);
+    expect(configs.modelgo.configured).toBe(true);
+    expect(configs.modelgo.baseUrl).toBe("https://api.modelgo.ai/v1");
+    const status = statuses.find((s) => s.id === "modelgo");
+    expect(status?.configured).toBe(true);
+    expect(status?.supportsImage).toBe(true);
+    expect(status?.supportsVideo).toBe(false);
+    expect(status?.maskedKey).toBe("mg-s••••9999");
   });
 
   it("rejects non-whitelisted keys and newline injection", async () => {

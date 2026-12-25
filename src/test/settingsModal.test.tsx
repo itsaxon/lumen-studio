@@ -6,7 +6,13 @@ import { PROVIDER_META } from "@/config/models";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { ProviderId, ProviderStatus } from "@/types";
 
-const PROVIDER_IDS: ProviderId[] = ["openai", "volcengine-ark", "bailian", "bailian-tokenplan"];
+const PROVIDER_IDS: ProviderId[] = [
+  "openai",
+  "volcengine-ark",
+  "bailian",
+  "bailian-tokenplan",
+  "modelgo",
+];
 
 function providerStatus(id: ProviderId, configured: boolean): ProviderStatus {
   return {
@@ -65,7 +71,9 @@ describe("SettingsModal", () => {
       fireEvent.click(screen.getAllByRole("button", { name: "配置" })[0]!);
 
       expect(
-        screen.queryByText(/BASE_URL|WORKSPACE_ID|DASHSCOPE_REGION|OPENAI_API_KEY|ARK_API_KEY/),
+        screen.queryByText(
+          /BASE_URL|WORKSPACE_ID|DASHSCOPE_REGION|OPENAI_API_KEY|ARK_API_KEY|MODELGO_API_KEY/,
+        ),
       ).toBeNull();
       expect(screen.queryByText(/\.env\.local/)).toBeNull();
       expect(screen.queryByPlaceholderText(/OPENAI_API_KEY/)).toBeNull();

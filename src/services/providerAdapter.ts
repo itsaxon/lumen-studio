@@ -243,7 +243,42 @@ export async function buildProviderRequest(
     return { endpoint: "/images/generations", body };
   }
 
-  // 2. Volcengine Ark (Seedream Images & Seedance Videos)
+  // 2. ModelGo (OpenAI-compatible /images/generations for Seedream 5.0 Pro;
+  // I2I uses the JSON `image` field, never `/images/edits`, and never sends `n` or `stream`.)
+  if (task.provider === "modelgo") {
+    const rawSize = String(params.size || "2K");
+    const customW = Number(params.custom_width);
+    const customH = Number(params.custom_height);
+    const size =
+      rawSize === "custom"
+        ? `${Number.isFinite(customW) && customW > 0 ? Math.round(customW) : 1024}x${
+            Number.isFinite(customH) && customH > 0 ? Math.round(customH) : 1024
+          }`
+        : rawSize;
+    const background = params.background === "transparent" ? "transparent" : "opaque";
+    const outputFormat =
+      background === "transparent" ? "png" : String(params.output_format || "jpeg");
+
+    const body: Record<string, unknown> = {
+      model: task.model,
+      prompt: task.prompt,
+      size,
+      response_format: "url",
+      output_format: outputFormat,
+      background,
+      watermark: params.watermark ?? false,
+    };
+    if (params.optimize_prompt_mode === "standard" || params.optimize_prompt_mode === "fast") {
+      body.optimize_prompt_options = { mode: params.optimize_prompt_mode };
+    }
+    if (task.mode === "image-to-image" && resolvedRefs.length > 0) {
+      const refsLimited = resolvedRefs.slice(0, modelConfig.maxReferenceImages || 14);
+      body.image = refsLimited.length === 1 ? refsLimited[0]!.url : refsLimited.map((r) => r.url);
+    }
+    return { endpoint: modelConfig.endpoint || "/images/generations", body };
+  }
+
+  // 3. Volcengine Ark (Seedream Images & Seedance Videos)
   if (task.provider === "volcengine-ark") {
     if (modelConfig.mediaType === "image") {
       const body: Record<string, unknown> = {
@@ -520,7 +555,7 @@ function parseUsage(provider: ProviderId, raw: Record<string, unknown>): UsageIn
       raw: u,
     };
   }
-  if (provider === "volcengine-ark") {
+  if (provider === "volcengine-ark" || provider === "modelgo") {
     return {
       imageCount: Number(u.generated_images) || undefined,
       outputTokens: Number(u.output_tokens || u.completion_tokens) || undefined,
@@ -583,13 +618,15 @@ export async function submitGeneration(
         outputs.push({ sourceUrl: entry.url, sourceMimeType: mime });
       }
     }
-  } else if (task.provider === "volcengine-ark") {
+  } else if (task.provider === "volcengine-ark" || task.provider === "modelgo") {
+    const format = String(task.params.output_format || "png");
+    const fallbackMime = `image/${format === "jpg" ? "jpeg" : format}`;
     const list = (rawResponse.data as Array<Record<string, unknown>>) || [];
     for (const entry of list) {
       if (typeof entry.url === "string") {
         outputs.push({ sourceUrl: entry.url });
       } else if (typeof entry.b64_json === "string") {
-        outputs.push({ sourceBase64: entry.b64_json, sourceMimeType: "image/png" });
+        outputs.push({ sourceBase64: entry.b64_json, sourceMimeType: fallbackMime });
       }
     }
   } else {

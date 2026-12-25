@@ -50,6 +50,7 @@ const VALID_PROVIDERS = new Set<ProviderId>([
   "volcengine-ark",
   "bailian",
   "bailian-tokenplan",
+  "modelgo",
 ]);
 
 const VALID_TASK_STATUSES = new Set([
@@ -81,6 +82,7 @@ const PROXY_ALLOWLIST: Record<ProviderId, Array<{ method: string; pattern: RegEx
     { method: "POST", pattern: /^\/api\/v1\/services\/[A-Za-z0-9._/-]+$/ },
     { method: "GET", pattern: /^\/api\/v1\/tasks\/[A-Za-z0-9_-]+$/ },
   ],
+  modelgo: [{ method: "POST", pattern: /^\/images\/generations$/ }],
 };
 
 function sendJson(res: ServerResponse, status: number, data: unknown): void {

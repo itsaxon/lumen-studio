@@ -191,6 +191,92 @@ const ARK_SEEDREAM_5_PARAMS: ParamFieldSchema[] = [
   },
 ];
 
+const MODELGO_SEEDREAM_5_PRO_PARAMS: ParamFieldSchema[] = [
+  {
+    key: "size",
+    label: "分辨率",
+    labelEn: "Resolution",
+    type: "select",
+    defaultValue: "2K",
+    options: [
+      { value: "2K", label: "2K (默认)", labelEn: "2K (Default)", selectedLabel: "2K" },
+      { value: "1.5K", label: "1.5K", labelEn: "1.5K", selectedLabel: "1.5K" },
+      { value: "1K", label: "1K", labelEn: "1K", selectedLabel: "1K" },
+      {
+        value: "2048x2048",
+        label: "1:1 (2048×2048)",
+        labelEn: "1:1 (2048×2048)",
+        selectedLabel: "1:1",
+      },
+      {
+        value: "1440x2560",
+        label: "9:16 (1440×2560)",
+        labelEn: "9:16 (1440×2560)",
+        selectedLabel: "9:16",
+      },
+      {
+        value: "2560x1440",
+        label: "16:9 (2560×1440)",
+        labelEn: "16:9 (2560×1440)",
+        selectedLabel: "16:9",
+      },
+      {
+        value: "1728x2304",
+        label: "3:4 (1728×2304)",
+        labelEn: "3:4 (1728×2304)",
+        selectedLabel: "3:4",
+      },
+      {
+        value: "2304x1728",
+        label: "4:3 (2304×1728)",
+        labelEn: "4:3 (2304×1728)",
+        selectedLabel: "4:3",
+      },
+      { value: "custom", label: "自定义", labelEn: "Custom", selectedLabel: "自定义" },
+    ],
+  },
+  {
+    key: "output_format",
+    label: "格式",
+    labelEn: "Format",
+    type: "select",
+    defaultValue: "jpeg",
+    options: [
+      { value: "jpeg", label: "JPEG" },
+      { value: "png", label: "PNG" },
+    ],
+  },
+  {
+    key: "background",
+    label: "背景",
+    labelEn: "Background",
+    type: "select",
+    defaultValue: "opaque",
+    options: [
+      { value: "opaque", label: "OPAQUE", labelEn: "Opaque" },
+      { value: "transparent", label: "TRANSPARENT", labelEn: "Transparent RGBA" },
+    ],
+  },
+  {
+    key: "optimize_prompt_mode",
+    label: "提示词优化",
+    labelEn: "Prompt Optimization",
+    type: "select",
+    defaultValue: "standard",
+    options: [
+      { value: "standard", label: "STANDARD", labelEn: "Standard" },
+      { value: "fast", label: "FAST", labelEn: "Fast" },
+    ],
+  },
+  {
+    key: "watermark",
+    label: "添加水印",
+    labelEn: "Watermark",
+    type: "boolean",
+    defaultValue: false,
+  },
+];
+
 const ARK_SEEDANCE_26_PARAMS: ParamFieldSchema[] = [
   {
     key: "resolution",
@@ -1349,6 +1435,25 @@ export const BUILTIN_MODELS: ModelConfig[] = [
     descriptionEn: "Token Plan multi-reference video (1-9 images, cite as [Image 1])",
     params: BAILIAN_HAPPYHORSE_PARAMS,
   },
+
+  // ======================== ModelGo (Images) ========================
+  {
+    id: "doubao-seedream-5.0-pro",
+    name: "Seedream 5.0 Pro",
+    provider: "modelgo",
+    mediaType: "image",
+    modes: ["text-to-image", "image-to-image"],
+    endpoint: "/images/generations",
+    async: false,
+    supportsReferenceImages: true,
+    maxReferenceImages: 14,
+    supportsBatchCount: true,
+    maxBatchCount: 4,
+    badge: "Pro",
+    description: "ModelGo Seedream 5.0 Pro 生图与多图参考编辑，支持透明背景",
+    descriptionEn: "Seedream 5.0 Pro via ModelGo for image generation & multi-ref editing",
+    params: MODELGO_SEEDREAM_5_PRO_PARAMS,
+  },
 ];
 
 export function mergeModelConfigs(customModels: ModelConfig[]): ModelConfig[] {
@@ -1407,5 +1512,11 @@ export const PROVIDER_META: Record<
     nameEn: "Bailian TokenPlan",
     short: "TokenPlan",
     colorClass: "text-violet-400 bg-violet-500/12 border-violet-500/25",
+  },
+  modelgo: {
+    name: "ModelGo",
+    nameEn: "ModelGo",
+    short: "ModelGo",
+    colorClass: "text-cyan-400 bg-cyan-500/12 border-cyan-500/25",
   },
 };

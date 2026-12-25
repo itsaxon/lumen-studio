@@ -12,6 +12,7 @@ export const VALID_PROVIDER_IDS: ProviderId[] = [
   "volcengine-ark",
   "bailian",
   "bailian-tokenplan",
+  "modelgo",
 ];
 
 const VALID_MODES: GenerationMode[] = [

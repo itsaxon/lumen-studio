@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BUILTIN_MODELS, mergeModelConfigs } from "@/config/models";
-import { buildProviderRequest } from "@/services/providerAdapter";
+import { buildProviderRequest, submitGeneration } from "@/services/providerAdapter";
 
 describe("providerAdapter request builders", () => {
   it("builds OpenAI T2I and JSON I2I edit requests without deprecated input_fidelity", async () => {
@@ -145,6 +145,131 @@ describe("providerAdapter request builders", () => {
     // Seedance 2.6 enforces adaptive ratio when first_frame is present
     expect(vidReq.body.ratio).toBe("adaptive");
     expect(vidReq.body.content).toHaveLength(3);
+  });
+
+  it("builds ModelGo Seedream 5.0 Pro T2I and I2I requests via OpenAI-compatible /images/generations", async () => {
+    const modelgoModels = BUILTIN_MODELS.filter((m) => m.provider === "modelgo");
+    expect(modelgoModels.map((m) => m.id)).toEqual(["doubao-seedream-5.0-pro"]);
+    const model = modelgoModels[0]!;
+    expect(model.mediaType).toBe("image");
+    expect(model.modes).toEqual(["text-to-image", "image-to-image"]);
+
+    const t2i = await buildProviderRequest(
+      {
+        provider: "modelgo",
+        model: model.id,
+        mode: "text-to-image",
+        prompt: "A ginger cat on a windowsill, 16:9 landscape, film grain",
+        params: {
+          size: "2K",
+          output_format: "jpeg",
+          background: "opaque",
+          optimize_prompt_mode: "standard",
+          watermark: false,
+          n: 3,
+        },
+      },
+      model,
+    );
+    expect(t2i.endpoint).toBe("/images/generations");
+    expect(t2i.body).toEqual({
+      model: "doubao-seedream-5.0-pro",
+      prompt: "A ginger cat on a windowsill, 16:9 landscape, film grain",
+      size: "2K",
+      response_format: "url",
+      output_format: "jpeg",
+      background: "opaque",
+      watermark: false,
+      optimize_prompt_options: { mode: "standard" },
+    });
+    expect("n" in t2i.body).toBe(false);
+    expect("stream" in t2i.body).toBe(false);
+    expect("image" in t2i.body).toBe(false);
+
+    // Multi-reference I2I stays on /images/generations with `image` array;
+    // transparent background upgrades output_format to png, custom size formats WxH.
+    const i2i = await buildProviderRequest(
+      {
+        provider: "modelgo",
+        model: model.id,
+        mode: "image-to-image",
+        prompt: "Put the cat from the first image into the neon street from the second",
+        params: {
+          size: "custom",
+          custom_width: 1280,
+          custom_height: 720,
+          output_format: "jpeg",
+          background: "transparent",
+          optimize_prompt_mode: "fast",
+          watermark: false,
+        },
+        references: [
+          {
+            role: "reference",
+            name: "cat.jpg",
+            mimeType: "image/jpeg",
+            url: "https://example.com/cat.jpg",
+          },
+          {
+            role: "reference",
+            name: "street.jpg",
+            mimeType: "image/jpeg",
+            url: "https://example.com/street.jpg",
+          },
+        ],
+      },
+      model,
+    );
+    expect(i2i.endpoint).toBe("/images/generations");
+    expect(i2i.body.size).toBe("1280x720");
+    expect(i2i.body.output_format).toBe("png");
+    expect(i2i.body.background).toBe("transparent");
+    expect(i2i.body.optimize_prompt_options).toEqual({ mode: "fast" });
+    expect(i2i.body.image).toEqual([
+      "https://example.com/cat.jpg",
+      "https://example.com/street.jpg",
+    ]);
+
+    // Verify submitGeneration parses ModelGo's synchronous response + usage.generated_images
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          model: "doubao-seedream-5.0-pro",
+          created: 1757318400,
+          data: [{ url: "https://cdn.modelgo.ai/out.png", size: "2816x1584" }],
+          usage: { generated_images: 1 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    try {
+      const result = await submitGeneration(
+        {
+          provider: "modelgo",
+          model: model.id,
+          mode: "text-to-image",
+          prompt: "Minimal studio chair",
+          params: { size: "2K" },
+        },
+        model,
+      );
+      expect(result).toEqual({
+        kind: "immediate",
+        outputs: [{ sourceUrl: "https://cdn.modelgo.ai/out.png" }],
+        usage: {
+          imageCount: 1,
+          outputTokens: undefined,
+          totalTokens: undefined,
+          raw: { generated_images: 1 },
+        },
+      });
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/proxy/modelgo/images/generations",
+        expect.objectContaining({ method: "POST" }),
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it("builds Alibaba Bailian & TokenPlan DashScope native image and async video requests", async () => {

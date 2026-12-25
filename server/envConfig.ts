@@ -15,6 +15,8 @@ export const ALLOWED_PROVIDER_ENV_KEYS = new Set([
   "DASHSCOPE_BASE_URL",
   "DASHSCOPE_TOKENPLAN_API_KEY",
   "DASHSCOPE_TOKENPLAN_BASE_URL",
+  "MODELGO_API_KEY",
+  "MODELGO_BASE_URL",
 ]);
 
 export function maskSecret(value: string): string {
@@ -190,6 +192,13 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
     "DASHSCOPE_TOKENPLAN_BASE_URL",
   );
 
+  const modelgoKey = (env.MODELGO_API_KEY || "").trim();
+  const modelgoBase = safeBaseUrl(
+    env.MODELGO_BASE_URL,
+    "https://api.modelgo.ai/v1",
+    "MODELGO_BASE_URL",
+  );
+
   const configs: Record<ProviderId, ResolvedProviderConfig> = {
     openai: {
       id: "openai",
@@ -214,6 +223,12 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
       apiKey: tpKey,
       baseUrl: tpBase,
       configured: tpKey.length > 0,
+    },
+    modelgo: {
+      id: "modelgo",
+      apiKey: modelgoKey,
+      baseUrl: modelgoBase,
+      configured: modelgoKey.length > 0,
     },
   };
 
@@ -276,6 +291,19 @@ export function resolveProvidersFromEnv(projectRoot = process.cwd()): {
       note: "使用 sk-sp- 专属 Key（仅北京地域，无需 WorkspaceId），支持千问3.0/万相2.7/HappyWan/万相3.0/HappyHorse",
       noteEn:
         "Uses dedicated sk-sp- key (Beijing only, no WorkspaceId needed) for Qwen 3.0, Wan 2.7/3.0, HappyWan & HappyHorse",
+    },
+    {
+      id: "modelgo",
+      name: "ModelGo",
+      nameEn: "ModelGo",
+      configured: configs.modelgo.configured,
+      maskedKey: maskSecret(modelgoKey),
+      envVars: ["MODELGO_API_KEY", "MODELGO_BASE_URL"],
+      baseUrl: modelgoBase,
+      supportsImage: true,
+      supportsVideo: false,
+      note: "支持 Seedream 5.0 Pro 文生图与多图参考编辑",
+      noteEn: "Supports Seedream 5.0 Pro text-to-image & multi-reference editing",
     },
   ];
 
