@@ -109,7 +109,7 @@ export function formatModelDisplayName(modelId: string): string {
   if (id.startsWith("qwen-image-")) return id.replace(/-/g, " ").toUpperCase();
   if (id.startsWith("happywan")) return id.replace(/-/g, " ").toUpperCase();
   if (id.startsWith("happyhorse-")) return id.replace(/-/g, " ").toUpperCase();
-  if (id.startsWith("z-image-turbo")) return "Z-IMAGE TURBO";
+  if (id === "z-image turbo" || id.startsWith("z-image-turbo")) return "Z-IMAGE TURBO";
 
   return modelId.replace(/[-_]+/g, " ").toUpperCase();
 }

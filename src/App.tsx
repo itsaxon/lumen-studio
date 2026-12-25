@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BUILTIN_MODELS, getDefaultParams } from "@/config/models";
 import { resolveDetailSelection } from "@/lib/detailSelection";
-import { formatBytes } from "@/lib/utils";
+import { formatBytes, formatModelDisplayName } from "@/lib/utils";
 import {
   deleteGalleryItem,
   fetchGallery,
@@ -139,7 +139,7 @@ export function App() {
       if (activeView === "favorites" && !item.favorite) continue;
       if (activeView === "showcase" && item.isPrivate) continue;
       if (filterProvider === "all" || item.provider === filterProvider) {
-        set.add(item.model);
+        set.add(formatModelDisplayName(item.model));
       }
     }
     return Array.from(set).sort();
@@ -162,7 +162,7 @@ export function App() {
       if (activeView === "showcase" && item.isPrivate) return false;
 
       if (filterProvider !== "all" && item.provider !== filterProvider) return false;
-      if (filterModel !== "all" && item.model !== filterModel) return false;
+      if (filterModel !== "all" && formatModelDisplayName(item.model) !== filterModel) return false;
 
       if (filterDate !== "all") {
         const diffMs = now - new Date(item.createdAt).getTime();
