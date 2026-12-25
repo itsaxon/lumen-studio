@@ -122,31 +122,11 @@ export function ShowcaseHero({ items, onOpenItem }: ShowcaseHeroProps) {
     return () => io.disconnect();
   }, []);
 
-  const heroDotFadeMask =
-    "linear-gradient(to top, black 0%, black 12%, rgba(0, 0, 0, 0.58) 34%, rgba(0, 0, 0, 0.18) 58%, rgba(0, 0, 0, 0.04) 82%, transparent 100%)";
-
   return (
     <section
       ref={containerRef}
-      className="relative isolate flex w-full flex-col justify-between overflow-hidden pt-24"
+      className="relative isolate flex w-full flex-col justify-between overflow-hidden border-b border-border pt-24"
     >
-      {/* Seamless upward dot-grid continuation from #lumen-gallery: stays
-          strictly within the marquee strip height and fades softly to 0 at the
-          top edge of the scrolling plates without touching the LUMEN wordmark. */}
-      {plates.length > 0 && (
-        <div
-          aria-hidden="true"
-          data-testid="showcase-hero-dot-grid"
-          className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[220px] text-foreground opacity-[0.18] sm:h-[300px] lg:h-[340px]"
-          style={{
-            backgroundImage: "radial-gradient(circle, currentColor 1.15px, transparent 1.45px)",
-            backgroundSize: "18px 18px",
-            backgroundPosition: "0 100%",
-            maskImage: heroDotFadeMask,
-            WebkitMaskImage: heroDotFadeMask,
-          }}
-        />
-      )}
       <motion.div
         style={{ y: yTitle, opacity: opacityHero }}
         className="mx-auto w-full max-w-[1680px] px-3 pt-4 sm:px-6"

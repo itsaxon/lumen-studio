@@ -1,8 +1,21 @@
-import { Check, Globe, Heart, ImageOff, Play } from "lucide-react";
+import { Check, Copy, Globe, Heart, ImageOff, Play } from "lucide-react";
 import { motion } from "motion/react";
-import { memo, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import {
+  memo,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { toast } from "sonner";
 import { TiltCard } from "@/components/motion/TiltCard";
-import { cn, formatShortModelBadge, formatVideoClock } from "@/lib/utils";
+import {
+  cn,
+  formatAspectRatioLabel,
+  formatShortModelBadge,
+  formatVideoClock,
+} from "@/lib/utils";
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { GalleryItem } from "@/types";
@@ -48,15 +61,41 @@ function GalleryCardImpl({
   const toggleItemSelected = useStudioStore((s) => s.toggleItemSelected);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playTimerRef = useRef(0);
+  const copyTimerRef = useRef(0);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [hoveringVideo, setHoveringVideo] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  useEffect(() => () => window.clearTimeout(playTimerRef.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(playTimerRef.current);
+      window.clearTimeout(copyTimerRef.current);
+    },
+    [],
+  );
 
   const thumbUrl = resolveGalleryAssetUrl(item.thumbPath || item.filePath);
   const originalUrl = resolveGalleryAssetUrl(item.filePath);
   const uppercaseModel = formatShortModelBadge(item.model);
+  const ratioLabel = formatAspectRatioLabel(item.width, item.height, item.params);
+  const canCopyPrompt = !isAnyDragging && !selectMode;
+
+  const handleCopyPrompt = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    e.preventDefault();
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(item.prompt);
+        setCopied(true);
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => setCopied(false), 1600);
+        toast.success("已复制提示词");
+      } catch {
+        toast.error("复制失败");
+      }
+    })();
+  };
 
   const videoDurationLabel = formatVideoClock(
     item.videoDuration ??
@@ -266,23 +305,59 @@ function GalleryCardImpl({
             </div>
           )}
 
-          {/* Bottom Scrim + Model Capsule: hover on desktop, live-visible while reordering */}
+          {/* Bottom Hover Scrim: fades in smoothly on hover or while dragging */}
           <div
-            style={isAnyDragging ? { opacity: 1, transform: "none" } : undefined}
-            className={cn(
-              "hover-reveal pointer-events-none absolute inset-x-0 bottom-0 hidden items-end justify-between gap-3 bg-gradient-to-t from-[#080808]/88 via-[#080808]/32 to-transparent p-3.5 pt-16 lg:flex",
-              isAnyDragging && "flex",
-            )}
-          >
-            <span className="inline-flex items-center rounded-full border border-[#DADADB]/34 bg-[#DADADB]/20 px-2.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.07em] text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
-              {uppercaseModel}
-            </span>
+            aria-hidden="true"
+            style={isAnyDragging ? { opacity: 1 } : undefined}
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#080808]/88 via-[#080808]/36 to-transparent opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 group-focus-within:opacity-100"
+          />
+
+          {/* Bottom Bar:
+              - Index number at bottom-right is visible by default.
+              - On hover (when not dragging/selecting), model+ratio pill reveals at bottom-left
+                and the index number smoothly transitions into the circular copy-prompt button. */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-2 p-3">
             <span
-              data-testid={`card-number-${item.id}`}
-              className="font-mono text-[10px] font-medium tracking-[0.08em] text-[#F4F4F5]/75"
+              style={isAnyDragging ? { opacity: 1, transform: "none" } : undefined}
+              className="hover-reveal inline-flex h-7 max-w-[calc(100%-2.5rem)] items-center gap-2 rounded-full border border-[#DADADB]/28 bg-[#080808]/45 px-2.5 font-mono text-[10px] tracking-[0.06em] text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md"
             >
-              {formattedNumber}
+              <span className="truncate font-semibold">{uppercaseModel}</span>
+              {ratioLabel && (
+                <>
+                  <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-[#DADADB]/30" />
+                  <span className="shrink-0 font-medium text-[#F4F4F5]/72">{ratioLabel}</span>
+                </>
+              )}
             </span>
+
+            <div className="relative flex h-7 w-7 shrink-0 items-center justify-center">
+              <span
+                data-testid={`card-number-${item.id}`}
+                className={cn(
+                  "pointer-events-none font-mono text-[11px] font-medium tracking-[0.06em] text-[#F4F4F5]/85 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] transition-all duration-200 ease-out",
+                  canCopyPrompt &&
+                    "group-hover:scale-75 group-hover:opacity-0 group-focus-within:scale-75 group-focus-within:opacity-0",
+                )}
+              >
+                {formattedNumber}
+              </span>
+              {canCopyPrompt && (
+                <button
+                  type="button"
+                  aria-label="复制提示词"
+                  title="复制提示词"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  onClick={handleCopyPrompt}
+                  className={cn(
+                    "pointer-events-none absolute inset-0 flex items-center justify-center rounded-full border border-[#DADADB]/28 bg-[#080808]/45 text-[#F4F4F5] opacity-0 scale-75 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md transition-all duration-200 ease-out cursor-pointer hover:border-[#DADADB]/55 hover:bg-[#080808]/70 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:scale-100 group-focus-within:opacity-100",
+                    copied && "border-[#47C86D]/60 text-[#47C86D]",
+                  )}
+                >
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </TiltCard>

@@ -56,6 +56,80 @@ export function formatResolutionBadge(
   return "1080P";
 }
 
+const STANDARD_ASPECT_RATIOS: ReadonlyArray<readonly [string, number]> = [
+  ["1:1", 1],
+  ["9:16", 9 / 16],
+  ["16:9", 16 / 9],
+  ["2:3", 2 / 3],
+  ["3:2", 3 / 2],
+  ["3:4", 3 / 4],
+  ["4:3", 4 / 3],
+  ["4:5", 4 / 5],
+  ["5:4", 5 / 4],
+  ["9:21", 9 / 21],
+  ["21:9", 21 / 9],
+];
+
+function gcd(a: number, b: number): number {
+  let x = Math.abs(Math.round(a));
+  let y = Math.abs(Math.round(b));
+  while (y !== 0) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x || 1;
+}
+
+function ratioFromDimensions(width: number, height: number): string | null {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return null;
+  }
+  const actual = width / height;
+  let bestLabel: string | null = null;
+  let bestErr = Number.POSITIVE_INFINITY;
+  for (const [label, target] of STANDARD_ASPECT_RATIOS) {
+    const err = Math.abs(actual - target) / target;
+    if (err < bestErr) {
+      bestErr = err;
+      bestLabel = label;
+    }
+  }
+  if (bestLabel && bestErr <= 0.03) return bestLabel;
+
+  const divisor = gcd(width, height);
+  const w = Math.round(width / divisor);
+  const h = Math.round(height / divisor);
+  if (w <= 25 && h <= 25) return `${w}:${h}`;
+  return actual >= 1
+    ? `${actual.toFixed(1).replace(/\.0$/, "")}:1`
+    : `1:${(1 / actual).toFixed(1).replace(/\.0$/, "")}`;
+}
+
+export function formatAspectRatioLabel(
+  width?: number,
+  height?: number,
+  params?: Record<string, unknown>,
+): string | null {
+  if (width && height) {
+    const fromDims = ratioFromDimensions(width, height);
+    if (fromDims) return fromDims;
+  }
+
+  const rawRatio = typeof params?.aspect_ratio === "string" ? params.aspect_ratio.trim() : "";
+  if (/^\d+\s*:\s*\d+$/.test(rawRatio)) {
+    return rawRatio.replace(/\s+/g, "");
+  }
+
+  const rawSize = typeof params?.size === "string" ? params.size.trim() : "";
+  const sizeMatch = rawSize.match(/^(\d+)\s*[xX×*]\s*(\d+)$/);
+  if (sizeMatch) {
+    return ratioFromDimensions(Number(sizeMatch[1]), Number(sizeMatch[2]));
+  }
+
+  return null;
+}
+
 /**
  * Formats any provider model ID into clean ALL-CAPS English display form:
  * e.g. "doubao-seedream-5-5-261028" -> "SEEDREAM 5.5"

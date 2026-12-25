@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 
 describe("GalleryGrid card numbering", () => {
-  it("numbers cards from the current result count down and reveals numbers on hover", () => {
+  it("numbers cards from the current result count down, shows numbers by default, and fades them out on hover", () => {
     render(
       <GalleryGrid
         items={[item("a"), item("b"), item("c")]}
@@ -52,9 +52,11 @@ describe("GalleryGrid card numbering", () => {
       />,
     );
 
-    expect(screen.getByText("03")).toBeInTheDocument();
+    const num03 = screen.getByText("03");
+    expect(num03).toBeInTheDocument();
     expect(screen.getByText("02")).toBeInTheDocument();
     expect(screen.getByText("01")).toBeInTheDocument();
-    expect(screen.getByText("03").parentElement).toHaveClass("hover-reveal");
+    expect(num03).not.toHaveClass("opacity-0");
+    expect(num03).toHaveClass("group-hover:opacity-0");
   });
 });
