@@ -32,7 +32,7 @@ const item: GalleryItem = {
   usage: { imageCount: 1 },
 };
 
-function renderDetail(onClose = vi.fn()) {
+function renderDetail() {
   return render(
     <DetailModal
       item={item}
@@ -40,7 +40,7 @@ function renderDetail(onClose = vi.fn()) {
       totalCount={1}
       hasPrev={false}
       hasNext={false}
-      onClose={onClose}
+      onClose={() => {}}
       onPrev={() => {}}
       onNext={() => {}}
       onToggleFavorite={() => {}}
@@ -93,40 +93,20 @@ describe("DetailModal showcase trimming", () => {
     expect(image.compareDocumentPosition(prev) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("opens a fullscreen viewer from the image, closes fullscreen on backdrop click, and closes detail on stage blank click", () => {
-    const onClose = vi.fn();
-    renderDetail(onClose);
+  it("opens a fullscreen viewer from the image, shows aspect ratio in the spec pill, and exposes a top-right close control", () => {
+    renderDetail();
 
-    // Top-left pill displays aspect ratio instead of "原图"
     const specPill = screen.getByTestId("detail-spec-pill");
     expect(specPill).toHaveTextContent("9:16");
     expect(specPill).not.toHaveTextContent("原图");
 
-    // Clicking the photo opens fullscreen without closing detail modal
     fireEvent.click(screen.getByAltText(item.prompt));
-    expect(onClose).not.toHaveBeenCalled();
-
     const fullscreen = screen.getByRole("dialog", { name: "全屏查看作品" });
     const close = screen.getByRole("button", { name: "关闭全屏" });
-    const fsImage = within(fullscreen).getByAltText(item.prompt);
     expect(fullscreen).toContainElement(close);
-    expect(fsImage).toBeInTheDocument();
-    expect(fsImage).toHaveClass("max-h-full", "max-w-full", "object-contain");
-    expect(fsImage).not.toHaveClass("w-full", "h-full");
+    expect(within(fullscreen).getByAltText(item.prompt)).toBeInTheDocument();
 
-    // Clicking the fullscreen photo keeps fullscreen open
-    fireEvent.click(fsImage);
-    expect(screen.getByRole("dialog", { name: "全屏查看作品" })).toBeInTheDocument();
-    expect(onClose).not.toHaveBeenCalled();
-
-    // Clicking blank backdrop around the fullscreen photo exits fullscreen back to detail
-    fireEvent.click(fullscreen);
-    expect(screen.queryByRole("dialog", { name: "全屏查看作品" })).toBeNull();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByAltText(item.prompt)).toBeInTheDocument();
-
-    // Clicking blank stage area in detail modal closes the modal
-    fireEvent.click(screen.getByTestId("detail-stage"));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(close);
+    expect(screen.queryByRole("button", { name: "关闭全屏" })).toBeNull();
   });
 });

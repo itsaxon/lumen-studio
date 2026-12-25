@@ -155,9 +155,9 @@ export function DetailModal({
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="flex h-full w-full flex-col lg:flex-row"
             >
-              {/* Left Darkroom Stage: Clicking empty stage space closes DetailModal */}
+              {/* Left Darkroom Stage: Always Displays 100% ORIGINAL Full-Resolution Asset */}
               <div
-                data-testid="detail-stage"
+                onClick={(e) => e.stopPropagation()}
                 data-lenis-prevent
                 className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto overscroll-contain p-4 pt-14 sm:p-10"
               >
@@ -174,10 +174,7 @@ export function DetailModal({
                 )}
 
                 {/* Top-Right Stage Controls */}
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="absolute right-3 top-3 z-10 flex items-center gap-2 sm:right-6 sm:top-5"
-                >
+                <div className="absolute right-3 top-3 z-10 flex items-center gap-2 sm:right-6 sm:top-5">
                   {item.mediaType === "image" && !mediaFailed && (
                     <button
                       type="button"
@@ -209,12 +206,11 @@ export function DetailModal({
                       "flex items-center justify-center",
                       zoomed ? "min-w-max cursor-zoom-out" : "max-h-full max-w-full",
                     )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (item.mediaType === "image" && !mediaFailed) {
-                        setFullscreen(true);
-                      }
-                    }}
+                    onClick={
+                      item.mediaType === "image" && !mediaFailed
+                        ? () => setFullscreen(true)
+                        : undefined
+                    }
                   >
                   {mediaFailed ? (
                     <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#DADADB]/20 bg-[#121214] px-10 py-12 text-[#8A8A92]">
@@ -263,10 +259,7 @@ export function DetailModal({
                     />
                   )}
                   </motion.div>
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="mt-3 flex items-center gap-2"
-                  >
+                  <div className="mt-3 flex items-center gap-2">
                     <button
                       type="button"
                       aria-label="上一件作品"
@@ -418,20 +411,14 @@ export function DetailModal({
               role="dialog"
               aria-modal="true"
               aria-label="全屏查看作品"
-              className="fixed inset-0 z-[100] flex items-center justify-center bg-[#050507] p-2 pt-12 sm:p-8"
-              onClick={(e) => {
-                e.stopPropagation();
-                setFullscreen(false);
-              }}
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-[#050507]"
+              onClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
                 aria-label="关闭全屏"
                 title="关闭全屏"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setFullscreen(false);
-                }}
+                onClick={() => setFullscreen(false)}
                 className="frost-pill absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-[#F4F4F5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:right-6 sm:top-6 sm:h-10 sm:w-10"
               >
                 <X className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -441,8 +428,7 @@ export function DetailModal({
                 alt={altText}
                 width={item.width}
                 height={item.height}
-                onClick={(e) => e.stopPropagation()}
-                className="max-h-full max-w-full object-contain"
+                className="h-full w-full object-contain p-2 pt-12 sm:p-8"
               />
             </div>
           )}
