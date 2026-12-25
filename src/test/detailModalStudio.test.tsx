@@ -32,6 +32,7 @@ const item: GalleryItem = {
 describe("DetailModal studio layout parity with showcase", () => {
   it("matches showcase actions (wide copy prompt + download) and only adds the favorite button", () => {
     const onToggleFavorite = vi.fn();
+    const onClose = vi.fn();
 
     render(
       <DetailModal
@@ -40,12 +41,16 @@ describe("DetailModal studio layout parity with showcase", () => {
         totalCount={1}
         hasPrev={false}
         hasNext={false}
-        onClose={() => {}}
+        onClose={onClose}
         onPrev={() => {}}
         onNext={() => {}}
         onToggleFavorite={onToggleFavorite}
       />,
     );
+
+    const specPill = screen.getByTestId("detail-spec-pill");
+    expect(specPill).toHaveTextContent("9:16");
+    expect(specPill).not.toHaveTextContent("原图");
 
     const modelTitle = screen.getByText("SEEDREAM 5.0 PRO");
     const favoriteBtn = screen.getByRole("button", { name: "收藏" });
@@ -68,5 +73,17 @@ describe("DetailModal studio layout parity with showcase", () => {
 
     fireEvent.click(favoriteBtn);
     expect(onToggleFavorite).toHaveBeenCalledWith(item);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Clicking the photo enters fullscreen; clicking fullscreen backdrop returns to detail
+    fireEvent.click(screen.getByAltText(item.prompt));
+    const fullscreen = screen.getByRole("dialog", { name: "全屏查看作品" });
+    fireEvent.click(fullscreen);
+    expect(screen.queryByRole("dialog", { name: "全屏查看作品" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Clicking blank stage area closes detail modal
+    fireEvent.click(screen.getByTestId("detail-stage"));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

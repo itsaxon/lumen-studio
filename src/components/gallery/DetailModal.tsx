@@ -15,7 +15,12 @@ import { motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { cn, formatBytes, formatModelDisplayName } from "@/lib/utils";
+import {
+  cn,
+  formatAspectRatioLabel,
+  formatBytes,
+  formatModelDisplayName,
+} from "@/lib/utils";
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
 import type { GalleryItem } from "@/types";
 
@@ -110,6 +115,17 @@ export function DetailModal({
 
   const fileExt = item?.filePath.split(".").pop()?.toUpperCase() || "";
   const altText = item ? item.prompt.slice(0, 100) : "";
+  const ratioLabel = item
+    ? formatAspectRatioLabel(item.width, item.height, item.params)
+    : null;
+  const specParts = item
+    ? [
+        ratioLabel,
+        item.width && item.height ? `${item.width} × ${item.height}` : null,
+        item.fileSize > 0 ? formatBytes(item.fileSize) : null,
+        fileExt || null,
+      ].filter((part): part is string => Boolean(part))
+    : [];
 
   return (
     <DialogPrimitive.Root
@@ -139,26 +155,29 @@ export function DetailModal({
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="flex h-full w-full flex-col lg:flex-row"
             >
-              {/* Left Darkroom Stage: Always Displays 100% ORIGINAL Full-Resolution Asset */}
+              {/* Left Darkroom Stage: Clicking empty stage space closes DetailModal */}
               <div
-                onClick={(e) => e.stopPropagation()}
+                data-testid="detail-stage"
                 data-lenis-prevent
                 className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto overscroll-contain p-4 pt-14 sm:p-10"
               >
-                {/* Top-Left Original Spec Pill */}
-                <div className="frost-pill pointer-events-none absolute left-3 top-3 z-10 hidden max-w-[60vw] truncate items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11px] text-[#F4F4F5] sm:left-6 sm:top-5 sm:flex sm:px-3.5">
-                  <span>原图</span>
-                  {item.width && item.height && (
-                    <span>
-                      · {item.width} × {item.height}
-                    </span>
-                  )}
-                  {item.fileSize > 0 && <span>· {formatBytes(item.fileSize)}</span>}
-                  {fileExt && <span>· {fileExt}</span>}
-                </div>
+                {/* Top-Left Spec Pill (aspect ratio + dimensions + file size + format) */}
+                {specParts.length > 0 && (
+                  <div
+                    data-testid="detail-spec-pill"
+                    className="frost-pill pointer-events-none absolute left-3 top-3 z-10 hidden max-w-[60vw] truncate items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11px] text-[#F4F4F5] sm:left-6 sm:top-5 sm:flex sm:px-3.5"
+                  >
+                    {specParts.map((part, idx) => (
+                      <span key={`${idx}-${part}`}>{idx === 0 ? part : `· ${part}`}</span>
+                    ))}
+                  </div>
+                )}
 
                 {/* Top-Right Stage Controls */}
-                <div className="absolute right-3 top-3 z-10 flex items-center gap-2 sm:right-6 sm:top-5">
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-3 top-3 z-10 flex items-center gap-2 sm:right-6 sm:top-5"
+                >
                   {item.mediaType === "image" && !mediaFailed && (
                     <button
                       type="button"
@@ -190,11 +209,12 @@ export function DetailModal({
                       "flex items-center justify-center",
                       zoomed ? "min-w-max cursor-zoom-out" : "max-h-full max-w-full",
                     )}
-                    onClick={
-                      item.mediaType === "image" && !mediaFailed
-                        ? () => setFullscreen(true)
-                        : undefined
-                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (item.mediaType === "image" && !mediaFailed) {
+                        setFullscreen(true);
+                      }
+                    }}
                   >
                   {mediaFailed ? (
                     <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#DADADB]/20 bg-[#121214] px-10 py-12 text-[#8A8A92]">
@@ -243,7 +263,10 @@ export function DetailModal({
                     />
                   )}
                   </motion.div>
-                  <div className="mt-3 flex items-center gap-2">
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-3 flex items-center gap-2"
+                  >
                     <button
                       type="button"
                       aria-label="上一件作品"
@@ -395,14 +418,20 @@ export function DetailModal({
               role="dialog"
               aria-modal="true"
               aria-label="全屏查看作品"
-              className="fixed inset-0 z-[100] flex items-center justify-center bg-[#050507]"
-              onClick={(e) => e.stopPropagation()}
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-[#050507] p-2 pt-12 sm:p-8"
+              onClick={(e) => {
+                e.stopPropagation();
+                setFullscreen(false);
+              }}
             >
               <button
                 type="button"
                 aria-label="关闭全屏"
                 title="关闭全屏"
-                onClick={() => setFullscreen(false)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setFullscreen(false);
+                }}
                 className="frost-pill absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-[#F4F4F5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:right-6 sm:top-6 sm:h-10 sm:w-10"
               >
                 <X className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -412,7 +441,8 @@ export function DetailModal({
                 alt={altText}
                 width={item.width}
                 height={item.height}
-                className="h-full w-full object-contain p-2 pt-12 sm:p-8"
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-full max-w-full object-contain"
               />
             </div>
           )}
