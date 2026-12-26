@@ -13,6 +13,7 @@ import {
   uploadVideoPoster,
 } from "@/services/api";
 import {
+  formatUserFacingError,
   type GeneratedMediaOutput,
   pollAsyncTask,
   submitGeneration,
@@ -258,13 +259,15 @@ async function pollLoop(task: GenerationTask, ctl: AbortController): Promise<voi
         if (ctl.signal.aborted) break;
         const msg = err instanceof Error ? err.message : String(err);
         if (isFatalPollError(msg)) {
-          await updateTask({ ...current, status: "failed", error: msg });
-          toast.error(msg);
+          const displayMsg = formatUserFacingError(msg, current.provider);
+          await updateTask({ ...current, status: "failed", error: displayMsg });
+          toast.error(displayMsg);
           break;
         }
         transientErrors += 1;
         if (transientErrors >= MAX_TRANSIENT_ERRORS || Date.now() > deadline) {
-          const failMsg = `轮询连续失败 ${transientErrors} 次，已停止：${msg}`;
+          const displayMsg = formatUserFacingError(msg, current.provider);
+          const failMsg = `轮询连续失败 ${transientErrors} 次，已停止：${displayMsg}`;
           await updateTask({ ...current, status: "failed", error: failMsg });
           toast.error(failMsg);
           break;
@@ -291,14 +294,17 @@ async function pollLoop(task: GenerationTask, ctl: AbortController): Promise<voi
         break;
       }
       if (poll.status === "failed") {
+        const displayError = poll.error
+          ? formatUserFacingError(poll.error, current.provider)
+          : undefined;
         await updateTask({
           ...current,
           status: "failed",
           remoteStatus: poll.remoteStatus,
-          error: poll.error || "生成失败",
+          error: displayError || "生成失败",
         });
         toast.error(
-          poll.error || (current.mediaType === "video" ? "视频生成失败" : "图片生成失败"),
+          displayError || (current.mediaType === "video" ? "视频生成失败" : "图片生成失败"),
         );
         break;
       }
@@ -363,7 +369,8 @@ async function runTask(task: GenerationTask, ctl: AbortController): Promise<void
     }
   } catch (err) {
     if (ctl.signal.aborted) return;
-    const message = err instanceof Error ? err.message : String(err);
+    const rawMessage = err instanceof Error ? err.message : String(err);
+    const message = formatUserFacingError(rawMessage, task.provider);
     await updateTask({ ...submitting, status: "failed", error: message });
     toast.error(message);
   }

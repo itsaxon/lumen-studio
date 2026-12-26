@@ -1,5 +1,12 @@
 import { motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+} from "react";
 import { cn } from "@/lib/utils";
 
 interface TiltCardProps {
@@ -7,7 +14,7 @@ interface TiltCardProps {
   className?: string;
   maxTilt?: number;
   disableTilt?: boolean;
-  onClick?: () => void;
+  onClick?: (e?: MouseEvent<HTMLDivElement>) => void;
   "aria-label"?: string;
   "aria-pressed"?: boolean;
 }

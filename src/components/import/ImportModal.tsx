@@ -20,8 +20,11 @@ import {
   getImportableImageModels,
   groupModelsByProvider,
   type ImportEntryDraft,
+  type ImportGenerationMode,
   type ImportPhotoItem,
   MAX_IMPORT_IMAGE_BYTES,
+  MAX_IMPORT_REFERENCE_BYTES,
+  MAX_IMPORT_REFERENCES,
   resolveImportModel,
   validateImportDraft,
 } from "@/components/import/importUtils";
@@ -29,9 +32,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PROVIDER_META } from "@/config/models";
 import { cn, formatAspectRatioLabel, formatModelDisplayName } from "@/lib/utils";
-import { saveMediaToDisk } from "@/services/api";
+import { saveMediaToDisk, uploadReferenceAsset } from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
-import type { ModelConfig } from "@/types";
+import type { ModelConfig, ReferenceAsset } from "@/types";
 
 interface ImportModalProps {
   models: ModelConfig[];
@@ -50,6 +53,7 @@ function createBlankEntry(): ImportEntryDraft {
     negativePrompt: "",
     showNegative: false,
     photos: [],
+    references: [],
   };
 }
 
@@ -86,6 +90,11 @@ function revokePhotoUrls(entries: ImportEntryDraft[]) {
         URL.revokeObjectURL(photo.previewUrl);
       }
     }
+    for (const ref of entry.references ?? []) {
+      if (ref.previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(ref.previewUrl);
+      }
+    }
   }
 }
 
@@ -103,6 +112,7 @@ export function ImportModal({ models }: ImportModalProps) {
   const groupedModels = useMemo(() => groupModelsByProvider(imageModels), [imageModels]);
   const defaultModelKey = useMemo(() => getDefaultImportModelKey(models), [models]);
 
+  const [importMode, setImportMode] = useState<ImportGenerationMode>("text-to-image");
   const [modelKey, setModelKey] = useState<string>(defaultModelKey);
   const [customModelName, setCustomModelName] = useState("");
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -115,7 +125,9 @@ export function ImportModal({ models }: ImportModalProps) {
   entriesRef.current = entries;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const refFileInputRef = useRef<HTMLInputElement | null>(null);
   const pendingPickerEntryUidRef = useRef<string | null>(null);
+  const pendingRefPickerEntryUidRef = useRef<string | null>(null);
   const customModelInputRef = useRef<HTMLInputElement | null>(null);
   const modelDropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -155,6 +167,7 @@ export function ImportModal({ models }: ImportModalProps) {
 
   const resetDraft = useCallback(() => {
     revokePhotoUrls(entriesRef.current);
+    setImportMode("text-to-image");
     setEntries([createBlankEntry()]);
     setDraggingEntryUid(null);
     setSaveProgress(null);
@@ -167,8 +180,8 @@ export function ImportModal({ models }: ImportModalProps) {
   );
 
   const validation = useMemo(
-    () => validateImportDraft(entries, resolvedModel),
-    [entries, resolvedModel],
+    () => validateImportDraft(entries, resolvedModel, importMode),
+    [entries, resolvedModel, importMode],
   );
 
   const appendFilesToEntry = useCallback((entryUid: string, rawFiles: File[]) => {
@@ -224,12 +237,62 @@ export function ImportModal({ models }: ImportModalProps) {
     }
   }, []);
 
+  const appendReferencesToEntry = useCallback((entryUid: string, rawFiles: File[]) => {
+    const existingCount =
+      entriesRef.current.find((e) => e.uid === entryUid)?.references?.length ?? 0;
+    const accepted: ImportPhotoItem[] = [];
+    for (const file of rawFiles) {
+      const name = file.name || "reference.png";
+      if (!file.type.startsWith("image/")) {
+        toast.error(`「${name}」不是图片文件，已跳过`);
+        continue;
+      }
+      if (file.size > MAX_IMPORT_REFERENCE_BYTES) {
+        toast.error(`「${name}」超过 10 MB 限制，已跳过`);
+        continue;
+      }
+      if (existingCount + accepted.length >= MAX_IMPORT_REFERENCES) {
+        toast.error(`参考图最多 ${MAX_IMPORT_REFERENCES} 张`);
+        break;
+      }
+      const previewUrl =
+        typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+          ? URL.createObjectURL(file)
+          : "";
+      accepted.push({
+        id: nextUid("ref"),
+        file,
+        name,
+        mimeType: file.type,
+        previewUrl,
+      });
+    }
+    if (accepted.length === 0) return;
+
+    setEntries((prev) =>
+      prev.map((entry) =>
+        entry.uid === entryUid
+          ? { ...entry, references: [...(entry.references ?? []), ...accepted] }
+          : entry,
+      ),
+    );
+  }, []);
+
   const handleTriggerFilePicker = (entryUid: string) => {
     if (saving) return;
     pendingPickerEntryUidRef.current = entryUid;
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
       fileInputRef.current.click();
+    }
+  };
+
+  const handleTriggerRefPicker = (entryUid: string) => {
+    if (saving) return;
+    pendingRefPickerEntryUidRef.current = entryUid;
+    if (refFileInputRef.current) {
+      refFileInputRef.current.value = "";
+      refFileInputRef.current.click();
     }
   };
 
@@ -240,6 +303,30 @@ export function ImportModal({ models }: ImportModalProps) {
     pendingPickerEntryUidRef.current = null;
     if (!targetUid || files.length === 0) return;
     appendFilesToEntry(targetUid, files);
+  };
+
+  const handleRefFileInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    const targetUid = pendingRefPickerEntryUidRef.current;
+    pendingRefPickerEntryUidRef.current = null;
+    if (!targetUid || files.length === 0) return;
+    appendReferencesToEntry(targetUid, files);
+  };
+
+  const handleRemoveReference = (entryUid: string, refId: string) => {
+    if (saving) return;
+    setEntries((prev) =>
+      prev.map((entry) => {
+        if (entry.uid !== entryUid) return entry;
+        const refs = entry.references ?? [];
+        const target = refs.find((r) => r.id === refId);
+        if (target?.previewUrl.startsWith("blob:")) {
+          URL.revokeObjectURL(target.previewUrl);
+        }
+        return { ...entry, references: refs.filter((r) => r.id !== refId) };
+      }),
+    );
   };
 
   const handleEntryDragOver = (e: DragEvent<HTMLFieldSetElement>, entryUid: string) => {
@@ -364,9 +451,31 @@ export function ImportModal({ models }: ImportModalProps) {
 
     const succeededPhotoIds = new Set<string>();
     const failedErrors = new Map<string, string>();
+    const uploadedRefsByEntry = new Map<string, ReferenceAsset[]>();
     let done = 0;
 
     try {
+      // Upload each entry's reference images once when importing image-to-image works
+      // so multi-photo entries share the exact same persisted reference files on disk.
+      if (importMode === "image-to-image") {
+        for (const entry of entries) {
+          const refs = entry.references ?? [];
+          if (refs.length === 0) continue;
+          const savedRefs: ReferenceAsset[] = [];
+          for (const refItem of refs) {
+            const refDataUrl = await fileToDataUrl(refItem.file);
+            const savedRef = await uploadReferenceAsset({
+              dataUrl: refDataUrl,
+              name: refItem.name,
+              role: "reference",
+              mimeType: refItem.mimeType,
+            });
+            savedRefs.push(savedRef);
+          }
+          uploadedRefsByEntry.set(entry.uid, savedRefs);
+        }
+      }
+
       for (const job of orderedJobs) {
         try {
           const dataUrl = await fileToDataUrl(job.photo.file);
@@ -376,6 +485,8 @@ export function ImportModal({ models }: ImportModalProps) {
             resolvedModel,
             dataUrl,
             batchId: job.batchId,
+            mode: importMode,
+            references: uploadedRefsByEntry.get(job.entry.uid),
           });
           await saveMediaToDisk(payload);
           succeededPhotoIds.add(job.photo.id);
@@ -425,6 +536,10 @@ export function ImportModal({ models }: ImportModalProps) {
           : "录入失败",
         firstErr ? { description: firstErr } : undefined,
       );
+    } catch (err) {
+      toast.error("录入失败", {
+        description: err instanceof Error ? err.message : "上传参考图失败",
+      });
     } finally {
       setSaving(false);
       setSaveProgress(null);
@@ -453,15 +568,60 @@ export function ImportModal({ models }: ImportModalProps) {
           className="hidden"
           onChange={handleFileInputChange}
         />
+        <input
+          ref={refFileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          aria-label="选择参考图"
+          className="hidden"
+          onChange={handleRefFileInputChange}
+        />
 
         {/* Header */}
         <DialogHeader className="mb-0 shrink-0 rounded-t-[22px] border-b border-border px-5 py-5 pr-14 sm:px-6">
           <DialogTitle className="leading-[34px]">录入本地作品</DialogTitle>
         </DialogHeader>
 
-        {/* Model Selector Bar (Built-in grouped menu + Custom model name) */}
+        {/* Mode + Model Selector Bar */}
         <div className="relative z-20 shrink-0 border-b border-border bg-foreground/[0.02] px-5 py-3.5 sm:px-6">
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Generation Mode Toggle */}
+            <div
+              role="tablist"
+              aria-label="录入模式"
+              className="frost-track flex h-8.5 shrink-0 items-center gap-0.5 rounded-full p-[3px]"
+            >
+              {(
+                [
+                  { id: "text-to-image", label: "文生图" },
+                  { id: "image-to-image", label: "图生图" },
+                ] as const
+              ).map((m) => {
+                const active = importMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    disabled={saving}
+                    onClick={() => setImportMode(m.id)}
+                    className={cn(
+                      "flex h-full items-center rounded-full px-3 text-xs transition-colors cursor-pointer disabled:opacity-50",
+                      active
+                        ? "bg-[#DADADB] font-semibold text-[#080808]"
+                        : "text-foreground/72 hover:bg-[#DADADB]/12 hover:text-foreground",
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
+
             <span className="shrink-0 text-xs font-medium text-muted-foreground">模型</span>
 
             <div ref={modelDropdownRef} className="relative">
@@ -476,7 +636,7 @@ export function ImportModal({ models }: ImportModalProps) {
               >
                 <ModelGlyph className="h-3.5 w-3.5 shrink-0 text-foreground/85" />
                 <span className="max-w-[220px] truncate font-mono text-[11px] font-medium tracking-[0.04em]">
-                  {modelKey === CUSTOM_MODEL_KEY ? "自定义模型" : resolvedModel.displayLabel}
+                  {modelKey === CUSTOM_MODEL_KEY ? "CUSTOM MODEL" : resolvedModel.displayLabel}
                 </span>
                 <ChevronDown
                   className={cn(
@@ -550,9 +710,9 @@ export function ImportModal({ models }: ImportModalProps) {
                             : "hover:bg-[#DADADB]/10",
                         )}
                       >
-                        <span className="flex items-center gap-2 text-xs font-medium text-foreground">
+                        <span className="flex items-center gap-2 font-mono text-xs font-medium tracking-[0.04em] text-foreground">
                           <PencilLine className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          <span>自定义模型</span>
+                          <span>CUSTOM MODEL</span>
                         </span>
                         {modelKey === CUSTOM_MODEL_KEY && (
                           <Check className="h-3.5 w-3.5 shrink-0 text-[#47C86D]" />
@@ -571,9 +731,9 @@ export function ImportModal({ models }: ImportModalProps) {
                 aria-label="自定义模型名称"
                 value={customModelName}
                 onChange={(e) => setCustomModelName(e.target.value)}
-                placeholder="输入自定义模型名称，如 Midjourney v7"
+                placeholder="输入自定义模型名称"
                 disabled={saving}
-                className="h-8.5 min-w-[12rem] flex-1 rounded-full border border-border bg-surface-elevated px-3.5 font-mono text-xs text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-border-strong"
+                className="h-8.5 min-w-[11rem] flex-1 rounded-full border border-border bg-surface-elevated px-3.5 font-mono text-xs text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-border-strong"
               />
             )}
           </div>
@@ -609,6 +769,8 @@ export function ImportModal({ models }: ImportModalProps) {
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {entry.photos.length} 张照片
+                      {importMode === "image-to-image" &&
+                        ` · ${(entry.references ?? []).length} 张参考图`}
                     </span>
                   </div>
 
@@ -626,9 +788,71 @@ export function ImportModal({ models }: ImportModalProps) {
                   )}
                 </div>
 
-                {/* Entry Body: Left Multi-Photo Grid | Right Prompt */}
-                <div className="grid grid-cols-1 items-start gap-3.5 sm:grid-cols-[14rem_1fr]">
-                  {/* Adaptive Photo Grid: full-width dropzone when 0 photos, 2-col for 1 photo, 3-col for 2+ */}
+                {/* Image-to-Image Reference Strip */}
+                {importMode === "image-to-image" && (
+                  <fieldset
+                    aria-label={`第 ${idx + 1} 组参考图`}
+                    data-testid={`import-entry-refs-${idx}`}
+                    onDragOver={(e) => {
+                      if (saving) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDraggingEntryUid(null);
+                      if (saving) return;
+                      const files = Array.from(e.dataTransfer?.files ?? []);
+                      if (files.length > 0) appendReferencesToEntry(entry.uid, files);
+                    }}
+                    className="mb-3 flex flex-wrap items-center gap-2 border-0 p-0"
+                  >
+                    {(entry.references ?? []).map((ref) => (
+                      <div
+                        key={ref.id}
+                        title={ref.name}
+                        className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-border bg-surface-elevated"
+                      >
+                        {ref.previewUrl ? (
+                          <img
+                            src={ref.previewUrl}
+                            alt={ref.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center px-1 text-center font-mono text-[9px] text-muted-foreground">
+                            {ref.name}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          disabled={saving}
+                          aria-label={`移除参考图 ${ref.name}`}
+                          onClick={() => handleRemoveReference(entry.uid, ref.id)}
+                          className="absolute right-0.5 top-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#080808]/80 text-[#F4F4F5] transition-colors hover:bg-rose-500 cursor-pointer disabled:opacity-45"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {(entry.references ?? []).length < MAX_IMPORT_REFERENCES && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => handleTriggerRefPicker(entry.uid)}
+                        className="flex h-12 items-center gap-1.5 rounded-xl border border-dashed border-border-strong bg-surface-elevated/40 px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/45 hover:bg-surface-elevated/75 hover:text-foreground cursor-pointer disabled:opacity-45"
+                      >
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        <span>上传参考图</span>
+                      </button>
+                    )}
+                  </fieldset>
+                )}
+
+                {/* Entry Body: Equal-Sized Left Photo Box | Right Prompt Box */}
+                <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2">
+                  {/* Adaptive Photo Grid: matches prompt box size when 0 photos, 2-col for 1, 3-col for 2+ */}
                   <div
                     className={cn(
                       "grid gap-2",
@@ -687,7 +911,7 @@ export function ImportModal({ models }: ImportModalProps) {
                       onClick={() => handleTriggerFilePicker(entry.uid)}
                       className={cn(
                         "flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-strong bg-surface-elevated/40 text-muted-foreground transition-colors hover:border-foreground/45 hover:bg-surface-elevated/75 hover:text-foreground cursor-pointer disabled:opacity-45",
-                        entry.photos.length === 0 ? "h-[6.5rem] w-full" : "aspect-[3/4]",
+                        entry.photos.length === 0 ? "h-[7.25rem] w-full" : "aspect-[3/4]",
                       )}
                     >
                       <ImagePlus className="h-4 w-4" />
@@ -695,8 +919,8 @@ export function ImportModal({ models }: ImportModalProps) {
                     </button>
                   </div>
 
-                  {/* Prompt + Optional Negative Prompt */}
-                  <div className="min-w-0 space-y-2">
+                  {/* Prompt Box: matches empty photo dropzone and stretches flush with multi-row photo grids */}
+                  <div className="relative min-w-0">
                     <textarea
                       rows={4}
                       aria-label={`第 ${idx + 1} 组提示词`}
@@ -706,31 +930,33 @@ export function ImportModal({ models }: ImportModalProps) {
                       onPaste={(e) => handleEntryPaste(e, entry.uid)}
                       placeholder="输入提示词…"
                       data-lenis-prevent
-                      className="min-h-[6.5rem] w-full resize-y rounded-xl border border-border bg-surface-elevated/70 px-3.5 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/75 outline-none transition-colors focus:border-border-strong disabled:opacity-60"
+                      className="block h-[7.25rem] w-full resize-none rounded-xl border border-border bg-surface-elevated/70 px-3.5 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/75 outline-none transition-colors focus:border-border-strong disabled:opacity-60 sm:absolute sm:inset-0 sm:h-full"
                     />
+                  </div>
+                </div>
 
-                    {entry.showNegative && (
-                      <input
-                        type="text"
-                        aria-label={`第 ${idx + 1} 组反向提示词`}
-                        value={entry.negativePrompt}
-                        disabled={saving}
-                        onChange={(e) => handleNegativePromptChange(entry.uid, e.target.value)}
-                        placeholder="反向提示词（可选）"
-                        className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated/70 px-3 text-xs text-foreground placeholder:text-muted-foreground/75 outline-none transition-colors focus:border-border-strong disabled:opacity-60"
-                      />
-                    )}
-
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => handleToggleNegative(entry.uid)}
-                        className="text-[11px] text-muted-foreground transition-colors hover:text-foreground cursor-pointer disabled:opacity-45"
-                      >
-                        {entry.showNegative ? "收起反向提示词" : "+ 反向提示词（可选）"}
-                      </button>
-                    </div>
+                {/* Optional Negative Prompt */}
+                <div className="mt-2 space-y-2">
+                  {entry.showNegative && (
+                    <input
+                      type="text"
+                      aria-label={`第 ${idx + 1} 组反向提示词`}
+                      value={entry.negativePrompt}
+                      disabled={saving}
+                      onChange={(e) => handleNegativePromptChange(entry.uid, e.target.value)}
+                      placeholder="反向提示词（可选）"
+                      className="h-8.5 w-full rounded-xl border border-border bg-surface-elevated/70 px-3 text-xs text-foreground placeholder:text-muted-foreground/75 outline-none transition-colors focus:border-border-strong disabled:opacity-60"
+                    />
+                  )}
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleToggleNegative(entry.uid)}
+                      className="text-[11px] text-muted-foreground transition-colors hover:text-foreground cursor-pointer disabled:opacity-45"
+                    >
+                      {entry.showNegative ? "收起反向提示词" : "+ 反向提示词（可选）"}
+                    </button>
                   </div>
                 </div>
               </fieldset>
@@ -799,7 +1025,7 @@ export function ImportModal({ models }: ImportModalProps) {
               disabled={!validation.canSubmit || saving}
               onClick={() => void handleSubmit()}
             >
-              {saving ? "录入中…" : `开始录入（${validation.totalPhotos} 张）`}
+              {saving ? "录入中…" : "开始录入"}
             </Button>
           </div>
         </div>

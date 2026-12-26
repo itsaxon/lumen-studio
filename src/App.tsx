@@ -58,6 +58,10 @@ export function App() {
   const sortOrder = useStudioStore((s) => s.sortOrder);
   const selectedItemId = useStudioStore((s) => s.selectedItemId);
   const setSelectedItemId = useStudioStore((s) => s.setSelectedItemId);
+  const selectMode = useStudioStore((s) => s.selectMode);
+  const selectedIds = useStudioStore((s) => s.selectedIds);
+  const setSelectedIds = useStudioStore((s) => s.setSelectedIds);
+  const clearSelection = useStudioStore((s) => s.clearSelection);
 
   const [draggingCard, setDraggingCard] = useState(false);
 
@@ -209,6 +213,32 @@ export function App() {
     return list;
   }, [allItems, activeView, filterProvider, filterModel, filterDate, searchQuery, sortOrder]);
 
+  const visibleItemIds = useMemo(() => filteredItems.map((i) => i.id), [filteredItems]);
+
+  // Prune selection to currently visible items so filtered-out works can never be deleted blindly,
+  // and automatically exit multi-select mode if the library becomes empty.
+  useEffect(() => {
+    if (!selectMode) return;
+    if (galleryQuery.isSuccess && allItems.length === 0) {
+      clearSelection();
+      return;
+    }
+    if (selectedIds.length === 0) return;
+    const visibleSet = new Set(visibleItemIds);
+    const pruned = selectedIds.filter((id) => visibleSet.has(id));
+    if (pruned.length !== selectedIds.length) {
+      setSelectedIds(pruned);
+    }
+  }, [
+    allItems.length,
+    clearSelection,
+    galleryQuery.isSuccess,
+    selectMode,
+    selectedIds,
+    setSelectedIds,
+    visibleItemIds,
+  ]);
+
   // Selection stays consistent with filters/deletes: resolve against the
   // filtered list first, then all items (hero can open any item).
   const detail = useMemo(
@@ -289,6 +319,66 @@ export function App() {
         });
     },
     [invalidateGallery, queryClient, selectedItemId, setSelectedItemId],
+  );
+
+  const handleBatchDelete = useCallback(
+    async (ids: string[]) => {
+      if (IS_SHOWCASE_MODE || ids.length === 0) return;
+      const queryKey = ["gallery", "studio"] as const;
+      const targetIds = Array.from(new Set(ids));
+      const succeeded: string[] = [];
+      const failed: string[] = [];
+      let firstError: string | null = null;
+
+      // Delete sequentially so .order.json updates and orphaned ref cleanup never race.
+      for (const id of targetIds) {
+        try {
+          await deleteGalleryItem(id);
+          succeeded.push(id);
+        } catch (err) {
+          failed.push(id);
+          if (!firstError) {
+            firstError = err instanceof Error ? err.message : "删除作品失败";
+          }
+        }
+      }
+
+      if (succeeded.length > 0) {
+        const deletedSet = new Set(succeeded);
+        const previous = queryClient.getQueryData<GalleryResponse>(queryKey);
+        if (previous) {
+          queryClient.setQueryData<GalleryResponse>(queryKey, {
+            ...previous,
+            items: previous.items.filter((i) => !deletedSet.has(i.id)),
+          });
+        }
+        if (selectedItemId && deletedSet.has(selectedItemId)) {
+          setSelectedItemId(null);
+        }
+        await invalidateGallery();
+      }
+
+      if (failed.length === 0) {
+        clearSelection();
+        toast.success(`已删除 ${succeeded.length} 张作品`);
+      } else {
+        setSelectedIds(failed);
+        toast.error(
+          succeeded.length > 0
+            ? `已删除 ${succeeded.length} 张，${failed.length} 张失败`
+            : "批量删除失败",
+          firstError ? { description: firstError } : undefined,
+        );
+      }
+    },
+    [
+      clearSelection,
+      invalidateGallery,
+      queryClient,
+      selectedItemId,
+      setSelectedIds,
+      setSelectedItemId,
+    ],
   );
 
   const handleReorderItems = useCallback(
@@ -389,7 +479,13 @@ export function App() {
 
             {!IS_SHOWCASE_MODE && (
               <Suspense fallback={null}>
-                <StudioLayer models={models} providers={providers} onOpenItem={handleOpenItem} />
+                <StudioLayer
+                  models={models}
+                  providers={providers}
+                  visibleItemIds={visibleItemIds}
+                  onOpenItem={handleOpenItem}
+                  onBatchDelete={handleBatchDelete}
+                />
               </Suspense>
             )}
 

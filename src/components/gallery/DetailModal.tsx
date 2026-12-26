@@ -434,7 +434,7 @@ export function DetailModal({
                   </div>
 
                   {/* Scrollable Inspector Body */}
-                  <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5" data-lenis-prevent>
+                  <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5" data-lenis-prevent>
                     {/* Action Row */}
                     <div className="flex flex-wrap items-center gap-2">
                       <Button
@@ -457,6 +457,28 @@ export function DetailModal({
                       </Button>
                     </div>
 
+                    {/* Reference Thumbnails (studio only — showcase builds must not request private refs) */}
+                    {!IS_SHOWCASE_MODE && item.references && item.references.length > 0 && (
+                      <div
+                        data-testid="detail-references"
+                        className="flex flex-wrap items-center gap-2"
+                      >
+                        {item.references.map((ref, idx) => {
+                          const src = ref.savedPath || ref.url;
+                          if (!src) return null;
+                          return (
+                            <img
+                              key={`${ref.name}-${idx}`}
+                              src={resolveGalleryAssetUrl(src)}
+                              alt={ref.name}
+                              loading="lazy"
+                              className="h-14 w-14 rounded-xl border border-border object-cover"
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {/* Prompt Section */}
                     <p className="frost-track rounded-xl p-3.5 text-[13px] leading-relaxed text-foreground whitespace-pre-wrap">
                       {item.prompt}
@@ -468,33 +490,6 @@ export function DetailModal({
                         <p className="frost-track rounded-xl p-3 text-xs leading-relaxed text-muted-foreground">
                           {item.negativePrompt}
                         </p>
-                      </div>
-                    )}
-
-                    {/* References (studio only — showcase builds must not request private refs) */}
-                    {!IS_SHOWCASE_MODE && item.references && item.references.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="text-xs font-medium text-muted-foreground">参考素材</div>
-                        <div className="grid grid-cols-3 gap-2">
-                          {item.references.map((ref, idx) => (
-                            <div
-                              key={`${ref.name}-${idx}`}
-                              className="overflow-hidden rounded-xl border border-border bg-[#DADADB]/8"
-                            >
-                              {(ref.savedPath || ref.url) && (
-                                <img
-                                  src={resolveGalleryAssetUrl(ref.savedPath || ref.url)}
-                                  alt={ref.name}
-                                  loading="lazy"
-                                  className="h-20 w-full object-cover"
-                                />
-                              )}
-                              <div className="truncate px-2 py-1 font-mono text-[10px] text-muted-foreground">
-                                {ref.role}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
                       </div>
                     )}
                   </div>

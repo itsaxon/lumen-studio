@@ -1,9 +1,13 @@
 import { formatModelDisplayName } from "@/lib/utils";
-import type { ModelConfig, ProviderId } from "@/types";
+import type { ModelConfig, ProviderId, ReferenceAsset } from "@/types";
 
 export const CUSTOM_MODEL_KEY = "__custom__";
 /** Server JSON cap is 80 MB; base64 expands binary by ~33%, so cap source files at 50 MB. */
 export const MAX_IMPORT_IMAGE_BYTES = 50 * 1024 * 1024;
+export const MAX_IMPORT_REFERENCE_BYTES = 10 * 1024 * 1024;
+export const MAX_IMPORT_REFERENCES = 8;
+
+export type ImportGenerationMode = "text-to-image" | "image-to-image";
 
 export interface ImportPhotoItem {
   id: string;
@@ -22,6 +26,7 @@ export interface ImportEntryDraft {
   negativePrompt: string;
   showNegative: boolean;
   photos: ImportPhotoItem[];
+  references?: ImportPhotoItem[];
 }
 
 export interface ResolvedImportModel {
@@ -89,7 +94,7 @@ export function resolveImportModel(
       provider: inferCustomModelProvider(trimmed),
       model: trimmed,
       modelName: trimmed,
-      displayLabel: trimmed ? formatModelDisplayName(trimmed) : "自定义模型",
+      displayLabel: trimmed ? formatModelDisplayName(trimmed) : "CUSTOM MODEL",
       isCustom: true,
       valid: trimmed.length > 0,
     };
@@ -130,6 +135,7 @@ export function inferOutputFormat(mimeType: string, fileName: string): string {
 export function validateImportDraft(
   entries: ImportEntryDraft[],
   resolvedModel: ResolvedImportModel,
+  mode: ImportGenerationMode = "text-to-image",
 ): ImportValidationResult {
   let totalPhotos = 0;
   let hasAnyContent = false;
@@ -143,15 +149,19 @@ export function validateImportDraft(
     totalPhotos += entry.photos.length;
     const hasPrompt = entry.prompt.trim().length > 0;
     const hasPhotos = entry.photos.length > 0;
-    if (hasPrompt || hasPhotos) hasAnyContent = true;
+    const hasRefs = (entry.references?.length ?? 0) > 0;
+    if (hasPrompt || hasPhotos || (mode === "image-to-image" && hasRefs)) {
+      hasAnyContent = true;
+    }
 
     const label = `#${String(idx + 1).padStart(2, "0")}`;
-    if (!hasPhotos && !hasPrompt) {
+    const needsRefs = mode === "image-to-image";
+    if (!hasPhotos && !hasPrompt && (!needsRefs || !hasRefs)) {
       issues.push(`${label} 尚未填写`);
-    } else if (!hasPhotos) {
-      issues.push(`${label} 缺少照片`);
-    } else if (!hasPrompt) {
-      issues.push(`${label} 缺少提示词`);
+    } else {
+      if (needsRefs && !hasRefs) issues.push(`${label} 缺少参考图`);
+      if (!hasPhotos) issues.push(`${label} 缺少照片`);
+      if (!hasPrompt) issues.push(`${label} 缺少提示词`);
     }
   });
 
@@ -170,8 +180,18 @@ export function buildImportSavePayload(args: {
   resolvedModel: ResolvedImportModel;
   dataUrl: string;
   batchId?: string;
+  mode?: ImportGenerationMode;
+  references?: ReferenceAsset[];
 }): Record<string, unknown> {
-  const { entry, photo, resolvedModel, dataUrl, batchId } = args;
+  const {
+    entry,
+    photo,
+    resolvedModel,
+    dataUrl,
+    batchId,
+    mode = "text-to-image",
+    references,
+  } = args;
   const params: Record<string, unknown> = {
     output_format: inferOutputFormat(photo.mimeType, photo.name),
   };
@@ -180,16 +200,19 @@ export function buildImportSavePayload(args: {
   }
 
   const trimmedNegative = entry.negativePrompt.trim();
+  const effectiveRefs =
+    mode === "image-to-image" && references && references.length > 0 ? references : undefined;
 
   return {
     mediaType: "image",
-    mode: "text-to-image",
+    mode,
     provider: resolvedModel.provider,
     model: resolvedModel.model,
     modelName: resolvedModel.modelName,
     prompt: entry.prompt.trim(),
     ...(trimmedNegative ? { negativePrompt: trimmedNegative } : {}),
     params,
+    ...(effectiveRefs ? { references: effectiveRefs } : {}),
     isPrivate: true,
     albums: [],
     tags: [],

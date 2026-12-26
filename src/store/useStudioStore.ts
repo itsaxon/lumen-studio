@@ -55,6 +55,7 @@ interface StudioState {
   setSelectedItemId: (id: string | null) => void;
   toggleSelectMode: (force?: boolean) => void;
   toggleItemSelected: (id: string) => void;
+  setSelectedIds: (ids: string[]) => void;
   clearSelection: () => void;
   setSettingsOpen: (open: boolean) => void;
   setImportOpen: (open: boolean) => void;
@@ -191,6 +192,7 @@ export const useStudioStore = create<StudioState>()(
             ? s.selectedIds.filter((x) => x !== id)
             : [...s.selectedIds, id],
         })),
+      setSelectedIds: (ids) => set({ selectedIds: Array.from(new Set(ids)) }),
       clearSelection: () => set({ selectedIds: [], selectMode: false }),
       setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
       setImportOpen: (importOpen) => set({ importOpen }),

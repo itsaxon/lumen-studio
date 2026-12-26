@@ -72,13 +72,61 @@ function extractApiError(data: Record<string, unknown>, status: number): string 
   if (typeof err === "string" && err) return `${status}: ${err}`;
   if (err && typeof err === "object") {
     const msg = err.message || err.code || JSON.stringify(err);
-    return `${status}: ${String(msg)}`;
+    const code =
+      typeof err.code === "string" && err.code && !String(msg).includes(err.code)
+        ? `[${err.code}] `
+        : "";
+    return `${status}: ${code}${String(msg)}`;
   }
   if (typeof data.message === "string" && data.message) {
     const code = typeof data.code === "string" ? `[${data.code}] ` : "";
     return `${status}: ${code}${data.message}`;
   }
   return `HTTP ${status}`;
+}
+
+/**
+ * Translate noisy upstream English API errors into concise Chinese copy for
+ * user-facing toasts and task cards while keeping raw errors for unknown cases.
+ */
+export function formatUserFacingError(message: string, provider?: ProviderId): string {
+  const trimmed = message.trim();
+  if (!trimmed) return message;
+  if (provider === "openai") {
+    const lower = trimmed.toLowerCase();
+    if (
+      lower.includes("rejected by the safety system") ||
+      lower.includes("safety_violations") ||
+      lower.includes("safety system") ||
+      lower.includes("moderation_blocked") ||
+      lower.includes("content_policy_violation") ||
+      lower.includes("content policy")
+    ) {
+      return "内容未通过安全审核";
+    }
+    if (
+      /^401\b|^http 401\b/.test(lower) ||
+      lower.includes("invalid_api_key") ||
+      lower.includes("incorrect api key")
+    ) {
+      return "API 密钥无效或已过期，请在设置中检查";
+    }
+    if (
+      lower.includes("insufficient_quota") ||
+      lower.includes("billing_hard_limit_reached") ||
+      lower.includes("exceeded your current quota")
+    ) {
+      return "账户额度不足，请检查账单余额";
+    }
+    if (
+      /^429\b|^http 429\b/.test(lower) ||
+      lower.includes("rate_limit_exceeded") ||
+      lower.includes("rate limit reached")
+    ) {
+      return "请求过于频繁，请稍后再试";
+    }
+  }
+  return message;
 }
 
 async function proxyFetchJson(

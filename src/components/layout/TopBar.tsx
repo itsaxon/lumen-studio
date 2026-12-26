@@ -1,4 +1,4 @@
-import { Github, Menu, Moon, Search, Settings, Sun, Upload, X } from "lucide-react";
+import { CopyCheck, Github, Menu, Moon, Search, Settings, Sun, Upload, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -21,6 +21,8 @@ export function TopBar({ hasItems = true }: TopBarProps) {
   const setSearchQuery = useStudioStore((s) => s.setSearchQuery);
   const setImportOpen = useStudioStore((s) => s.setImportOpen);
   const setSettingsOpen = useStudioStore((s) => s.setSettingsOpen);
+  const selectMode = useStudioStore((s) => s.selectMode);
+  const toggleSelectMode = useStudioStore((s) => s.toggleSelectMode);
   const gridDensity = useStudioStore((s) => s.gridDensity);
   const setGridDensity = useStudioStore((s) => s.setGridDensity);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -240,6 +242,23 @@ export function TopBar({ hasItems = true }: TopBarProps) {
 
           {!IS_SHOWCASE_MODE && (
             <>
+              {hasItems && (
+                <button
+                  type="button"
+                  aria-label={selectMode ? "退出多选" : "多选删除"}
+                  title={selectMode ? "退出多选" : "多选删除"}
+                  aria-pressed={selectMode}
+                  onClick={() => toggleSelectMode()}
+                  className={cn(
+                    "flex h-8.5 w-8.5 items-center justify-center rounded-full transition-colors cursor-pointer",
+                    selectMode
+                      ? "bg-[#DADADB] text-[#080808] shadow-[0_2px_10px_rgba(218,218,219,0.28)]"
+                      : "frost-pill text-foreground/90",
+                  )}
+                >
+                  <CopyCheck className="h-3.5 w-3.5" />
+                </button>
+              )}
               <button
                 type="button"
                 aria-label="录入本地作品"

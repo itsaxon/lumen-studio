@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { BUILTIN_MODELS, mergeModelConfigs } from "@/config/models";
-import { buildProviderRequest, submitGeneration } from "@/services/providerAdapter";
+import {
+  buildProviderRequest,
+  formatUserFacingError,
+  submitGeneration,
+} from "@/services/providerAdapter";
 
 describe("providerAdapter request builders", () => {
   it("builds OpenAI T2I and JSON I2I edit requests without deprecated input_fidelity", async () => {
@@ -436,5 +440,36 @@ describe("providerAdapter request builders", () => {
       },
     ]);
     expect(merged.some((m) => m.id === "custom-model-v1")).toBe(true);
+  });
+
+  it("translates OpenAI safety, auth, quota, and rate-limit errors into concise Chinese", () => {
+    expect(
+      formatUserFacingError(
+        "400: Your request was rejected by the safety system. If you believe this is an error, contact us at help.openai.com and include the request ID req_0563e68cc05743b09b2bc82f1185fb4f.",
+        "openai",
+      ),
+    ).toBe("内容未通过安全审核");
+
+    expect(formatUserFacingError("400: [moderation_blocked] blocked", "openai")).toBe(
+      "内容未通过安全审核",
+    );
+    expect(formatUserFacingError("401: Incorrect API key provided", "openai")).toBe(
+      "API 密钥无效或已过期，请在设置中检查",
+    );
+    expect(
+      formatUserFacingError("429: [insufficient_quota] You exceeded your current quota", "openai"),
+    ).toBe("账户额度不足，请检查账单余额");
+    expect(formatUserFacingError("429: Rate limit reached for images", "openai")).toBe(
+      "请求过于频繁，请稍后再试",
+    );
+    expect(formatUserFacingError("500: upstream unknown failure", "openai")).toBe(
+      "500: upstream unknown failure",
+    );
+    expect(
+      formatUserFacingError(
+        "400: Your request was rejected by the safety system.",
+        "volcengine-ark",
+      ),
+    ).toBe("400: Your request was rejected by the safety system.");
   });
 });

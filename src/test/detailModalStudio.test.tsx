@@ -73,4 +73,48 @@ describe("DetailModal studio layout parity with showcase", () => {
     fireEvent.click(favoriteBtn);
     expect(onToggleFavorite).toHaveBeenCalledWith(item);
   });
+
+  it("renders reference thumbnails above the prompt without label chrome or dark role bar", () => {
+    const i2iItem: GalleryItem = {
+      ...item,
+      id: "i2i-1",
+      mode: "image-to-image",
+      references: [
+        {
+          role: "reference",
+          name: "ref-portrait.png",
+          mimeType: "image/png",
+          url: "refs/2026-12/ref-portrait.png",
+          savedPath: "refs/2026-12/ref-portrait.png",
+        },
+      ],
+    };
+
+    render(
+      <DetailModal
+        item={i2iItem}
+        currentIndex={0}
+        totalCount={1}
+        hasPrev={false}
+        hasNext={false}
+        onClose={() => {}}
+        onPrev={() => {}}
+        onNext={() => {}}
+        onToggleFavorite={() => {}}
+      />,
+    );
+
+    const refsBlock = screen.getByTestId("detail-references");
+    const promptEl = screen.getByText(i2iItem.prompt);
+    const copyBtn = screen.getByRole("button", { name: "复制提示词" });
+
+    expect(
+      copyBtn.compareDocumentPosition(refsBlock) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      refsBlock.compareDocumentPosition(promptEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText("参考素材")).toBeNull();
+    expect(screen.queryByText("reference")).toBeNull();
+  });
 });

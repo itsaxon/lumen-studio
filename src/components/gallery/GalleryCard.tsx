@@ -36,6 +36,7 @@ interface GalleryCardProps {
   cardRef?: (el: HTMLDivElement | null) => void;
   onCardPointerDown?: (item: GalleryItem, event: ReactPointerEvent<HTMLDivElement>) => void;
   shouldSuppressClick?: (itemId: string) => boolean;
+  onSelectToggle?: (id: string, shiftKey: boolean) => void;
   onOpen: (id: string) => void;
   onToggleFavorite: (item: GalleryItem) => void;
   onToggleShowcase?: (item: GalleryItem) => void;
@@ -52,6 +53,7 @@ function GalleryCardImpl({
   cardRef,
   onCardPointerDown,
   shouldSuppressClick,
+  onSelectToggle,
   onOpen,
   onToggleFavorite,
   onToggleShowcase,
@@ -122,10 +124,14 @@ function GalleryCardImpl({
     }
   };
 
-  const handleClick = () => {
+  const handleClick = (e?: ReactMouseEvent<HTMLDivElement>) => {
     if (shouldSuppressClick?.(item.id)) return;
     if (selectMode) {
-      toggleItemSelected(item.id);
+      if (onSelectToggle) {
+        onSelectToggle(item.id, Boolean(e?.shiftKey));
+      } else {
+        toggleItemSelected(item.id);
+      }
       return;
     }
     onOpen(item.id);
@@ -169,8 +175,12 @@ function GalleryCardImpl({
     >
       <TiltCard
         onClick={handleClick}
-        disableTilt={isAnyDragging}
-        aria-label={`${altText || "作品"}，打开详情`}
+        disableTilt={isAnyDragging || selectMode}
+        aria-label={
+          selectMode
+            ? `${isSelected ? "取消选择" : "选择"} ${altText || "作品"}`
+            : `${altText || "作品"}，打开详情`
+        }
         aria-pressed={selectMode ? isSelected : undefined}
         className={cn(
           "group relative overflow-hidden rounded-[18px] border bg-surface transition-colors duration-300",
@@ -234,7 +244,7 @@ function GalleryCardImpl({
               onError={() => setFailed(true)}
               className={cn(
                 "block h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out",
-                !isAnyDragging && "group-hover:scale-[1.035]",
+                !isAnyDragging && !selectMode && "group-hover:scale-[1.035]",
                 isDragging ? "opacity-20" : loaded ? "opacity-100" : "opacity-0",
               )}
             />
@@ -253,10 +263,10 @@ function GalleryCardImpl({
             <div
               aria-hidden="true"
               className={cn(
-                "absolute right-3.5 top-3.5 z-20 flex h-6 w-6 items-center justify-center rounded-full border transition-colors",
+                "absolute right-3.5 top-3.5 z-20 flex h-6 w-6 items-center justify-center rounded-full border backdrop-blur-md transition-colors",
                 isSelected
                   ? "border-[#47C86D] bg-[#47C86D] text-[#080808]"
-                  : "border-[#DADADB]/45 bg-[#DADADB]/18 text-transparent",
+                  : "border-[#DADADB]/60 bg-[#080808]/35 text-transparent",
               )}
             >
               <Check className="h-3.5 w-3.5 stroke-[2.5]" />

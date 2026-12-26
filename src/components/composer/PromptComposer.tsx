@@ -8,7 +8,16 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type ChangeEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type KeyboardEvent,
+  type ClipboardEvent as ReactClipboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { GenerateGlyph, ModelGlyph } from "@/components/composer/ComposerGlyphs";
@@ -54,6 +63,24 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
+function extractClipboardImages(clipboardData: DataTransfer | null | undefined): File[] {
+  if (!clipboardData) return [];
+  const files: File[] = [];
+  const items = Array.from(clipboardData.items ?? []);
+  for (const item of items) {
+    if (item.kind === "file" && item.type.startsWith("image/")) {
+      const f = item.getAsFile();
+      if (f) files.push(f);
+    }
+  }
+  if (files.length === 0) {
+    for (const f of Array.from(clipboardData.files ?? [])) {
+      if (f.type.startsWith("image/")) files.push(f);
+    }
+  }
+  return files;
+}
+
 /** Flat, single-layer add control for reference images. */
 function ReferenceUploadButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -92,6 +119,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
     compareModelKeys,
     toggleCompareModel,
     setSettingsOpen,
+    hasOpenModal,
   } = useStudioStore(
     useShallow((s) => ({
       mode: s.mode,
@@ -116,6 +144,8 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
       compareModelKeys: s.compareModelKeys,
       toggleCompareModel: s.toggleCompareModel,
       setSettingsOpen: s.setSettingsOpen,
+      hasOpenModal:
+        s.settingsOpen || s.importOpen || s.tasksDrawerOpen || Boolean(s.selectedItemId),
     })),
   );
 
@@ -183,43 +213,91 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
     }
   }, [providers.length, compareMode, hasAvailableModels, setCompareMode]);
 
+  const uploadReferenceFiles = useCallback(
+    async (files: File[], role: ReferenceAsset["role"]) => {
+      let added = 0;
+      const currentCount = useStudioStore.getState().references.length;
+      for (const file of files) {
+        const ext = (file.type.split("/")[1] || "png").replace(/[^a-z0-9]/gi, "") || "png";
+        const fileName = file.name?.trim() || `pasted-${Date.now().toString(36)}.${ext}`;
+        if (!file.type.startsWith("image/")) {
+          toast.error(`「${fileName}」不是图片文件，已跳过`);
+          continue;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          toast.error(`「${fileName}」超过 10 MB 限制，已跳过`);
+          continue;
+        }
+        if (currentCount + added >= 8) {
+          toast.error("参考图最多 8 张");
+          break;
+        }
+        try {
+          const dataUrl = await fileToDataUrl(file);
+          // Persist once under gallery/refs; tasks then carry only the path,
+          // keeping .tasks.json small and refresh-resume cheap.
+          const saved = await uploadReferenceAsset({
+            dataUrl,
+            name: fileName,
+            role,
+            mimeType: file.type,
+          });
+          addReference(saved);
+          added += 1;
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : `上传「${fileName}」失败`);
+        }
+      }
+    },
+    [addReference],
+  );
+
   const handleFileUpload = async (
     e: ChangeEvent<HTMLInputElement>,
     role: ReferenceAsset["role"],
   ) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
-    let added = 0;
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) {
-        toast.error(`「${file.name}」不是图片文件，已跳过`);
-        continue;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error(`「${file.name}」超过 10 MB 限制，已跳过`);
-        continue;
-      }
-      if (references.length + added >= 8) {
-        toast.error("参考图最多 8 张");
-        break;
-      }
-      try {
-        const dataUrl = await fileToDataUrl(file);
-        // Persist once under gallery/refs; tasks then carry only the path,
-        // keeping .tasks.json small and refresh-resume cheap.
-        const saved = await uploadReferenceAsset({
-          dataUrl,
-          name: file.name,
-          role,
-          mimeType: file.type,
-        });
-        addReference(saved);
-        added += 1;
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : `上传「${file.name}」失败`);
-      }
-    }
+    await uploadReferenceFiles(files, role);
   };
+
+  const resolvePasteRole = useCallback((): ReferenceAsset["role"] => {
+    if (mode !== "image-to-video") return "reference";
+    const refs = useStudioStore.getState().references;
+    if (!refs.some((r) => r.role === "first_frame")) return "first_frame";
+    if (selectedModel?.supportsFirstLastFrame && !refs.some((r) => r.role === "last_frame")) {
+      return "last_frame";
+    }
+    return "reference";
+  }, [mode, selectedModel?.supportsFirstLastFrame]);
+
+  const handleDockPaste = (e: ReactClipboardEvent<HTMLDivElement>) => {
+    if (!needsReferences) return;
+    const imageFiles = extractClipboardImages(e.clipboardData);
+    if (imageFiles.length === 0) return;
+    e.preventDefault();
+    void uploadReferenceFiles(imageFiles, resolvePasteRole());
+  };
+
+  useEffect(() => {
+    if (!needsReferences || hasOpenModal) return;
+    const onWindowPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return;
+      }
+      const imageFiles = extractClipboardImages(e.clipboardData);
+      if (imageFiles.length === 0) return;
+      e.preventDefault();
+      void uploadReferenceFiles(imageFiles, resolvePasteRole());
+    };
+    window.addEventListener("paste", onWindowPaste);
+    return () => window.removeEventListener("paste", onWindowPaste);
+  }, [needsReferences, hasOpenModal, uploadReferenceFiles, resolvePasteRole]);
 
   const handleGenerate = async () => {
     if (!selectedModel) {
@@ -364,6 +442,7 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
         <div
           className="frost-dock overflow-y-auto overscroll-contain rounded-[22px] p-3.5 transition-colors duration-200 sm:p-4"
           style={{ maxHeight: COMPOSER_MAX_HEIGHT }}
+          onPaste={handleDockPaste}
           data-lenis-prevent
         >
           {/* Top Rail: Mode Switcher + Model / Params / Batch / Compare */}

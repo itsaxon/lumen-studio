@@ -163,6 +163,8 @@ export const GalleryGrid = memo(function GalleryGrid({
   const setTasksDrawerOpen = useStudioStore((s) => s.setTasksDrawerOpen);
   const gridDensity = useStudioStore((s) => s.gridDensity);
   const selectMode = useStudioStore((s) => s.selectMode);
+  const toggleItemSelected = useStudioStore((s) => s.toggleItemSelected);
+  const setSelectedIds = useStudioStore((s) => s.setSelectedIds);
   const tasks = useTaskStore((s) => s.tasks);
 
   const canDrag = !IS_SHOWCASE_MODE && !selectMode && Boolean(onReorderItems || onDropDelete);
@@ -196,6 +198,33 @@ export const GalleryGrid = memo(function GalleryGrid({
   const pointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const autoScrollRafRef = useRef(0);
   const detachListenersRef = useRef<(() => void) | null>(null);
+  const lastSelectedIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!selectMode) lastSelectedIdRef.current = null;
+  }, [selectMode]);
+
+  const handleSelectToggle = useCallback(
+    (id: string, shiftKey: boolean) => {
+      const currentItems = itemsRef.current;
+      const anchorId = lastSelectedIdRef.current;
+      if (shiftKey && anchorId && anchorId !== id) {
+        const anchorIdx = currentItems.findIndex((i) => i.id === anchorId);
+        const targetIdx = currentItems.findIndex((i) => i.id === id);
+        if (anchorIdx !== -1 && targetIdx !== -1) {
+          const [start, end] = anchorIdx < targetIdx ? [anchorIdx, targetIdx] : [targetIdx, anchorIdx];
+          const rangeIds = currentItems.slice(start, end + 1).map((i) => i.id);
+          const existing = useStudioStore.getState().selectedIds;
+          setSelectedIds([...existing, ...rangeIds]);
+          lastSelectedIdRef.current = id;
+          return;
+        }
+      }
+      toggleItemSelected(id);
+      lastSelectedIdRef.current = id;
+    },
+    [setSelectedIds, toggleItemSelected],
+  );
 
   const registerCardRef = useCallback((id: string) => {
     let cb = cardRefCallbacksRef.current.get(id);
@@ -909,6 +938,7 @@ export const GalleryGrid = memo(function GalleryGrid({
                 cardRef={registerCardRef(item.id)}
                 onCardPointerDown={handleCardPointerDown}
                 shouldSuppressClick={shouldSuppressClick}
+                onSelectToggle={handleSelectToggle}
                 onOpen={onOpenItem}
                 onToggleFavorite={onToggleFavorite}
                 onToggleShowcase={onToggleShowcase}

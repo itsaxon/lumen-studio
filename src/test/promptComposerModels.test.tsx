@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PromptComposer } from "@/components/composer/PromptComposer";
 import { BUILTIN_MODELS, PROVIDER_META } from "@/config/models";
 import { formatModelDisplayName } from "@/lib/utils";
+import * as api from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
 import type { ProviderId, ProviderStatus } from "@/types";
 
@@ -266,6 +267,64 @@ describe("PromptComposer reference upload", () => {
     expect(upload.closest(".frost-track")).toBeNull();
     expect(upload).not.toHaveClass("frost-pill");
     expect(upload.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("uploads pasted clipboard images into references in image-to-image mode", async () => {
+    const uploadSpy = vi.spyOn(api, "uploadReferenceAsset").mockResolvedValue({
+      role: "reference",
+      name: "clipboard.png",
+      mimeType: "image/png",
+      url: "refs/2026-12/clipboard.png",
+      savedPath: "refs/2026-12/clipboard.png",
+    });
+
+    try {
+      useStudioStore.setState({
+        mode: "image-to-image",
+        provider: "openai",
+        modelId: "gpt-image-2.6-sunburst",
+        params: {},
+        references: [],
+        compareMode: false,
+        settingsOpen: false,
+        importOpen: false,
+        tasksDrawerOpen: false,
+        selectedItemId: null,
+      });
+
+      render(
+        <PromptComposer
+          models={BUILTIN_MODELS}
+          providers={[providerStatus("openai", true)]}
+          onSubmitTasks={async () => {}}
+        />,
+      );
+
+      const pastedFile = new File(["fake-png"], "clipboard.png", { type: "image/png" });
+      const textarea = screen.getByPlaceholderText("唤醒你的下一副作品...");
+      fireEvent.paste(textarea, {
+        clipboardData: {
+          items: [
+            {
+              kind: "file",
+              type: "image/png",
+              getAsFile: () => pastedFile,
+            },
+          ],
+          files: [pastedFile],
+        },
+      });
+
+      await waitFor(() => expect(uploadSpy).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(useStudioStore.getState().references).toHaveLength(1));
+      expect(useStudioStore.getState().references[0]).toMatchObject({
+        role: "reference",
+        name: "clipboard.png",
+        savedPath: "refs/2026-12/clipboard.png",
+      });
+    } finally {
+      uploadSpy.mockRestore();
+    }
   });
 });
 
