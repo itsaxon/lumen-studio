@@ -47,7 +47,9 @@ describe("PromptComposer model picker", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "选择模型" }));
+    const trigger = screen.getByRole("button", { name: "选择模型" });
+    expect(trigger).toHaveTextContent("GPT IMAGE 2.6 SUNBURST");
+    fireEvent.click(trigger);
     const dialog = await screen.findByRole("dialog");
 
     const compatibleModels = BUILTIN_MODELS.filter((m) => m.modes.includes("text-to-image"));
@@ -434,7 +436,9 @@ describe("OpenAI image parameter panel", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "选择模型" }));
+    const trigger = screen.getByRole("button", { name: "选择模型" });
+    expect(trigger).toHaveTextContent("SEEDREAM 5.0 PRO");
+    fireEvent.click(trigger);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("ModelGo")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "SEEDREAM 5.0 PRO" })).toBeInTheDocument();

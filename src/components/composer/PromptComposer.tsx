@@ -15,7 +15,7 @@ import { GenerateGlyph, ModelGlyph } from "@/components/composer/ComposerGlyphs"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { getDefaultParams, PROVIDER_META } from "@/config/models";
-import { cn, formatModelDisplayName, formatShortModelBadge } from "@/lib/utils";
+import { cn, formatModelDisplayName } from "@/lib/utils";
 import { resolveGalleryAssetUrl, uploadReferenceAsset } from "@/services/api";
 import { useStudioStore } from "@/store/useStudioStore";
 import type {
@@ -419,8 +419,8 @@ export function PromptComposer({ models, providers, onSubmitTasks }: PromptCompo
                           未配置
                         </span>
                       ) : (
-                        <span className="max-w-[180px] truncate font-mono text-[11px] font-medium tracking-[0.04em]">
-                          {formatShortModelBadge(selectedModel.id)}
+                        <span className="max-w-[220px] truncate font-mono text-[11px] font-medium tracking-[0.04em]">
+                          {formatModelDisplayName(selectedModel.id)}
                         </span>
                       )}
                     </button>

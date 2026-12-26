@@ -14,7 +14,9 @@ describe("display formatting utilities", () => {
     expect(formatModelDisplayName("doubao-seedance-2-6-261215")).toBe("SEEDANCE 2.6");
     expect(formatModelDisplayName("wan2.7-image-pro")).toBe("WAN 2.7 PRO");
     expect(formatModelDisplayName("gpt-image-2.6-sunburst")).toBe("GPT IMAGE 2.6 SUNBURST");
+    expect(formatModelDisplayName("gpt-image-2.6-flare")).toBe("GPT IMAGE 2.6 FLARE");
     expect(formatShortModelBadge("gpt-image-2.6-sunburst")).toBe("GPT IMAGE 2.6");
+    expect(formatShortModelBadge("gpt-image-2.6-flare")).toBe("GPT IMAGE 2.6");
     expect(formatModelDisplayName("qwen-image-3.0-pro")).toBe("QWEN IMAGE 3.0 PRO");
     expect(formatModelDisplayName("happywan")).toBe("HAPPYWAN");
   });

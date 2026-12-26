@@ -188,10 +188,10 @@ export function formatModelDisplayName(modelId: string): string {
   return modelId.replace(/[-_]+/g, " ").toUpperCase();
 }
 
-/** Shorter model label for compact hover pills */
+/** Shorter model label for gallery cards, detail headers, and filter pills */
 export function formatShortModelBadge(modelId: string): string {
   const full = formatModelDisplayName(modelId);
-  return full.replace(" SUNBURST", "").replace(" FLARE", "");
+  return full.replace(/^GPT IMAGE 2\.6\s+.+$/, "GPT IMAGE 2.6");
 }
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("zh-CN", {

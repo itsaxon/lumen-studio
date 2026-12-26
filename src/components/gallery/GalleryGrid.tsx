@@ -15,7 +15,12 @@ import { GalleryCard } from "@/components/gallery/GalleryCard";
 import { DotMatrixWordmark } from "@/components/motion/DotMatrixWordmark";
 import { Grainient } from "@/components/motion/Grainient";
 import { Button } from "@/components/ui/button";
-import { cn, formatElapsedClock, formatModelDisplayName } from "@/lib/utils";
+import {
+  cn,
+  formatElapsedClock,
+  formatModelDisplayName,
+  formatShortModelBadge,
+} from "@/lib/utils";
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
 import { type GridDensity, useStudioStore } from "@/store/useStudioStore";
 import { useTaskStore } from "@/store/useTaskStore";
@@ -676,7 +681,7 @@ export const GalleryGrid = memo(function GalleryGrid({
                       : "frost-pill text-foreground/75",
                   )}
                 >
-                  {formatModelDisplayName(m)}
+                  {formatShortModelBadge(m)}
                 </button>
               );
             })}

@@ -57,6 +57,7 @@ beforeEach(() => {
       makeItem("mg-1", "modelgo", "doubao-seedream-5.0-pro"),
       makeItem("ark-1", "volcengine-ark", "doubao-seedream-5-0-pro-260628"),
       makeItem("gpt-1", "openai", "gpt-image-2.6"),
+      makeItem("gpt-2", "openai", "gpt-image-2.6-sunburst"),
     ],
     albums: [],
     tags: [],
@@ -102,16 +103,25 @@ describe("Showcase model filter deduplication", () => {
 
     const seedreamButtons = await screen.findAllByRole("button", { name: "SEEDREAM 5.0 PRO" });
     expect(seedreamButtons).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "GPT IMAGE 2.6" })).toBeInTheDocument();
+    const gptButtons = screen.getAllByRole("button", { name: "GPT IMAGE 2.6" });
+    expect(gptButtons).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "GPT IMAGE 2.6 SUNBURST" })).toBeNull();
 
     // Selecting SEEDREAM 5.0 PRO includes both ModelGo and Volcengine Ark works, excluding GPT.
     fireEvent.click(seedreamButtons[0]!);
     expect(screen.getByRole("button", { name: "work-mg-1，打开详情" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "work-ark-1，打开详情" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "work-gpt-1，打开详情" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "work-gpt-2，打开详情" })).toBeNull();
+
+    // Selecting GPT IMAGE 2.6 includes both gpt-image-2.6 and gpt-image-2.6-sunburst works.
+    fireEvent.click(gptButtons[0]!);
+    expect(screen.getByRole("button", { name: "work-gpt-1，打开详情" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "work-gpt-2，打开详情" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "work-mg-1，打开详情" })).toBeNull();
 
     // Clicking the active pill again clears the filter back to all items.
-    fireEvent.click(seedreamButtons[0]!);
-    expect(screen.getByRole("button", { name: "work-gpt-1，打开详情" })).toBeInTheDocument();
+    fireEvent.click(gptButtons[0]!);
+    expect(screen.getByRole("button", { name: "work-mg-1，打开详情" })).toBeInTheDocument();
   });
 });

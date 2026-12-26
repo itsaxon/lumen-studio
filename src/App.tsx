@@ -9,7 +9,7 @@ import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BUILTIN_MODELS } from "@/config/models";
 import { resolveDetailSelection } from "@/lib/detailSelection";
-import { formatModelDisplayName } from "@/lib/utils";
+import { formatShortModelBadge } from "@/lib/utils";
 import {
   deleteGalleryItem,
   fetchGallery,
@@ -133,7 +133,7 @@ export function App() {
       if (activeView === "favorites" && !item.favorite) continue;
       if (activeView === "showcase" && item.isPrivate) continue;
       if (filterProvider === "all" || item.provider === filterProvider) {
-        set.add(formatModelDisplayName(item.model));
+        set.add(formatShortModelBadge(item.model));
       }
       if (item.variants) {
         for (const variant of item.variants) {
@@ -141,7 +141,7 @@ export function App() {
             variant.model &&
             (filterProvider === "all" || (variant.provider ?? item.provider) === filterProvider)
           ) {
-            set.add(formatModelDisplayName(variant.model));
+            set.add(formatShortModelBadge(variant.model));
           }
         }
       }
@@ -173,9 +173,9 @@ export function App() {
       }
       if (filterModel !== "all") {
         const matchesModel =
-          formatModelDisplayName(item.model) === filterModel ||
+          formatShortModelBadge(item.model) === filterModel ||
           Boolean(
-            item.variants?.some((v) => v.model && formatModelDisplayName(v.model) === filterModel),
+            item.variants?.some((v) => v.model && formatShortModelBadge(v.model) === filterModel),
           );
         if (!matchesModel) return false;
       }

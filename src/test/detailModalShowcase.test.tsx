@@ -180,7 +180,8 @@ describe("DetailModal showcase trimming", () => {
     expect(tabs[1]).toHaveAttribute("aria-selected", "true");
     expect(specPill).toHaveTextContent("1440 × 2560");
     expect(specPill).toHaveTextContent("PNG");
-    expect(screen.getByText("GPT IMAGE 2.6 SUNBURST")).toBeInTheDocument();
+    expect(screen.getByText("GPT IMAGE 2.6")).toBeInTheDocument();
+    expect(screen.queryByText("GPT IMAGE 2.6 SUNBURST")).toBeNull();
     expect(screen.getByRole("link", { name: "下载" })).toHaveAttribute("download", "rm-01-2.png");
     expect(screen.getByAltText(mergedItem.prompt)).toHaveAttribute(
       "src",

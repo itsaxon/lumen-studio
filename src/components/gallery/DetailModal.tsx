@@ -19,7 +19,7 @@ import {
   cn,
   formatAspectRatioLabel,
   formatBytes,
-  formatModelDisplayName,
+  formatShortModelBadge,
 } from "@/lib/utils";
 import { IS_SHOWCASE_MODE, resolveGalleryAssetUrl } from "@/services/api";
 import type { GalleryItem, GalleryMediaVariant } from "@/types";
@@ -388,7 +388,7 @@ export function DetailModal({
                   <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
                     <div className="min-w-0">
                       <div className="truncate font-mono text-[15px] font-semibold tracking-[0.04em] text-foreground">
-                        {formatModelDisplayName(activeModel)}
+                        {formatShortModelBadge(activeModel)}
                       </div>
                     </div>
                     <div className="-my-2 flex shrink-0 items-center gap-2">
