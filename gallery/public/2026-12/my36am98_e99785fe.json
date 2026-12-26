@@ -3,8 +3,8 @@
   "mediaType": "image",
   "mode": "text-to-image",
   "provider": "openai",
-  "model": "gpt-image-2.6-sunburst",
-  "modelName": "GPT Image 2.6 Sunburst",
+  "model": "gpt-image-2.6",
+  "modelName": "GPT Image 2.6",
   "prompt": "A candid, unedited vertical smartphone mirror selfie taken in a modern bathroom, with an off-center composition. A slender young East Asian woman with fair skin is positioned on the right half of the frame, cropped from the upper thighs up with her face out of frame. Her long, straight, jet-black hair drapes down over her right shoulder. In her raised left hand at the top right, she holds a smartphone in a beige-tan monogram-patterned case to take the photo; her right hand, wearing a thin gold band on the ring finger, rests gently near her chest, lightly touching the ends of her hair. She is wearing a delicate sheer blush-pink and cream floral lace corset bodysuit, detailed with sheer lace cups, a small peach-pink satin bow with tiny rosebud accents at the center bust, wide glossy peach-pink satin ribbon criss-cross lacing running down the center of the torso tied in a bow at the bottom, and white lace trim bordering the lacing and high-cut leg openings. The left half of the frame shows a dark grey-brown veined marble vanity countertop piled casually with clothes, including a cream knit garment with a brown leather strap resting on top, a dark navy pinstriped garment underneath, and long white satin ribbons hanging down over the front edge of the counter. The background wall is covered in large, glossy taupe-grey marbled tiles, with the dark edge of the mirror slightly visible on the far left. Illuminated by warm, slightly dim overhead indoor bathroom lighting that casts soft natural shadows along her collarbone, torso, and the marble surfaces. Authentic smartphone camera quality with natural skin texture, slight indoor grain, realistic reflections on the tiles and countertop, and a raw, everyday aesthetic without studio lighting or heavy filters.",
   "params": {
     "size": "864x1536",

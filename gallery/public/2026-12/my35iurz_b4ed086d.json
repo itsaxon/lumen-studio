@@ -3,8 +3,8 @@
   "mediaType": "image",
   "mode": "text-to-image",
   "provider": "openai",
-  "model": "gpt-image-2.6-sunburst",
-  "modelName": "GPT Image 2.6 Sunburst",
+  "model": "gpt-image-2.6",
+  "modelName": "GPT Image 2.6",
   "prompt": "一名明确成年的二十多岁年轻亚洲女性，韩系偶像感长相，流畅V型鹅蛋脸，下半身穿着牛仔热裤，正在成都的地铁上看着她的手机，一张抓拍照片，画面只有一个主体人物，要有偷拍感。",
   "params": {
     "size": "864x1536",
