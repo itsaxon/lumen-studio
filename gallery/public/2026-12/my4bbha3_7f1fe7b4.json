@@ -1,0 +1,94 @@
+{
+  "id": "my4bbha3_7f1fe7b4",
+  "mediaType": "image",
+  "mode": "text-to-image",
+  "provider": "openai",
+  "model": "MUSE",
+  "modelName": "MUSE",
+  "prompt": "1:1 正方形画幅，从近距离略微俯视拍摄的女性上半身人像。这是一张浓郁呈现早期互联网独特氛围的韩国网红风格头像，营造出老式 Instagram 的感觉、强烈的明暗对比、略微过曝的画面，以及老式数码相机特有的朦胧细腻氛围。\n\n人物是一位二十多岁的成年东亚女性，五官精致而美丽。头颅和脸部较小，骨骼立体分明，脸型是窄而光滑的鹅蛋脸，下巴尖端略尖，下颌线干净利落。面部立体感极强，鼻梁高而细，鼻尖小巧且略微上翘。鼻翼窄而精致，从眉骨到鼻梁的线条自然流畅。皮肤是瓷娃娃般的冷调白皙肌肤，泛着淡淡的杏色粉红血色。双颊自然晕染着浅粉色腮红，肌理柔软细腻。部分高光处亮得接近纯白色。\n\n清纯却又暗藏性感的韩式妆容。浅棕色柔和一字眉，保留自然毛流；横向修长清澈的杏仁眼，配上如玻璃珠般通透的深灰棕色美瞳，瞳孔中有细小而鲜明的反光点。眼尾略微上扬，用极细清晰的黑色眼线自然延伸至眼尾外侧。睫毛像漫画里的玩偶一样，一根根分明，又长又浓密，卷翘分明，下睫毛纤长细密。淡灰粉色眼影，自然明艳的粉色卧蚕，眼下隐约泛着红晕。浅桃粉色水润通透的亮泽唇妆。嘴唇自然微张，露出一点点白牙，嘴角放松。表情若有若无，暗藏魅惑，又略显迷离，营造出冷艳清纯、纤细明艳的氛围，眼神仿佛藏着些许故事。\n\n头发是冷黑色的长直发，发量极多，浓密丰盈。发根蓬松，头顶自然隆起。发缝偏向一侧，长刘海自然拨向一侧，露出宽阔的额头。没有齐刘海。长长的黑发自然垂向画面右侧，浓密的头发层层叠叠地覆在右肩和胸前，填满画面右侧边缘。头发的暗部形成大片近乎纯黑的区域。整体是顺滑的直发，只有极其细微的自然弧度，质感如同带有淡淡光泽的黑色丝绸。部分头发松松地拨到耳后，几缕极细的碎发从额头垂下，自然拂过眉心、鼻梁和眼周。耳后和后颈周围也留着些许微乱的碎发，仿佛刚把头发拨向一侧的瞬间。\n\n佩戴极小的白色珍珠耳钉，身穿浅香槟米色的简约抹胸上衣。面料是柔软细腻、带有淡淡光泽的缎面，没有肩带和显眼的装饰，画面底部只能隐约看到衣服的一部分。纤长的颈部线条、清晰立体的锁骨、纤细精致的肩线和苗条的体型。",
+  "params": {
+    "output_format": "webp",
+    "size": "1600x1600"
+  },
+  "createdAt": "2026-12-26T11:04:45.627Z",
+  "filePath": "public/2026-12/my4bbha3_7f1fe7b4.webp",
+  "thumbPath": "public/2026-12/my4bbha3_7f1fe7b4.thumb.webp",
+  "fileSize": 723158,
+  "width": 1600,
+  "height": 1600,
+  "favorite": false,
+  "isPrivate": false,
+  "albums": [],
+  "tags": [],
+  "batchId": "batch_my4bbgsf_4",
+  "variants": [
+    {
+      "id": "my4bbha3_7f1fe7b4",
+      "mediaType": "image",
+      "provider": "openai",
+      "model": "MUSE",
+      "modelName": "MUSE",
+      "params": {
+        "output_format": "webp",
+        "size": "1600x1600"
+      },
+      "createdAt": "2026-12-26T11:04:45.627Z",
+      "filePath": "public/2026-12/my4bbha3_7f1fe7b4.webp",
+      "thumbPath": "public/2026-12/my4bbha3_7f1fe7b4.thumb.webp",
+      "fileSize": 723158,
+      "width": 1600,
+      "height": 1600
+    },
+    {
+      "id": "my4bbh4q_dbf277fa",
+      "mediaType": "image",
+      "provider": "openai",
+      "model": "MUSE",
+      "modelName": "MUSE",
+      "params": {
+        "output_format": "webp",
+        "size": "1600x1600"
+      },
+      "createdAt": "2026-12-26T11:04:45.434Z",
+      "filePath": "public/2026-12/my4bbh4q_dbf277fa.webp",
+      "thumbPath": "public/2026-12/my4bbh4q_dbf277fa.thumb.webp",
+      "fileSize": 660564,
+      "width": 1600,
+      "height": 1600
+    },
+    {
+      "id": "my4bbgzh_be49f3db",
+      "mediaType": "image",
+      "provider": "openai",
+      "model": "MUSE",
+      "modelName": "MUSE",
+      "params": {
+        "output_format": "webp",
+        "size": "1600x1600"
+      },
+      "createdAt": "2026-12-26T11:04:45.245Z",
+      "filePath": "public/2026-12/my4bbgzh_be49f3db.webp",
+      "thumbPath": "public/2026-12/my4bbgzh_be49f3db.thumb.webp",
+      "fileSize": 654888,
+      "width": 1600,
+      "height": 1600
+    },
+    {
+      "id": "my4bbgtz_6468cab8",
+      "mediaType": "image",
+      "provider": "openai",
+      "model": "MUSE",
+      "modelName": "MUSE",
+      "params": {
+        "output_format": "webp",
+        "size": "1600x1600"
+      },
+      "createdAt": "2026-12-26T11:04:45.054Z",
+      "filePath": "public/2026-12/my4bbgtz_6468cab8.webp",
+      "thumbPath": "public/2026-12/my4bbgtz_6468cab8.thumb.webp",
+      "fileSize": 523454,
+      "width": 1600,
+      "height": 1600
+    }
+  ]
+}

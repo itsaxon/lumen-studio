@@ -1,5 +1,5 @@
 {
-  "id": "my4928ee_7e7ed098",
+  "id": "my4bbhsi_4e0c4905",
   "mediaType": "image",
   "mode": "text-to-image",
   "provider": "openai",
@@ -10,14 +10,50 @@
     "output_format": "webp",
     "size": "1152x2048"
   },
-  "createdAt": "2026-12-26T10:01:34.982Z",
-  "filePath": "public/2026-12/my4928ee_7e7ed098.webp",
-  "thumbPath": "public/2026-12/my4928ee_7e7ed098.thumb.webp",
+  "createdAt": "2026-12-26T11:04:46.290Z",
+  "filePath": "public/2026-12/my4bbhsi_4e0c4905.webp",
+  "thumbPath": "public/2026-12/my4bbhsi_4e0c4905.thumb.webp",
   "fileSize": 393768,
   "width": 1152,
   "height": 2048,
   "favorite": false,
   "isPrivate": false,
   "albums": [],
-  "tags": []
+  "tags": [],
+  "variants": [
+    {
+      "id": "my4bbhsi_4e0c4905",
+      "mediaType": "image",
+      "provider": "openai",
+      "model": "MUSE",
+      "modelName": "MUSE",
+      "params": {
+        "output_format": "webp",
+        "size": "1152x2048"
+      },
+      "createdAt": "2026-12-26T11:04:46.290Z",
+      "filePath": "public/2026-12/my4bbhsi_4e0c4905.webp",
+      "thumbPath": "public/2026-12/my4bbhsi_4e0c4905.thumb.webp",
+      "fileSize": 393768,
+      "width": 1152,
+      "height": 2048
+    },
+    {
+      "id": "my4928ee_7e7ed098",
+      "mediaType": "image",
+      "provider": "openai",
+      "model": "MUSE",
+      "modelName": "MUSE",
+      "params": {
+        "output_format": "webp",
+        "size": "1152x2048"
+      },
+      "createdAt": "2026-12-26T10:01:34.982Z",
+      "filePath": "public/2026-12/my4928ee_7e7ed098.webp",
+      "thumbPath": "public/2026-12/my4928ee_7e7ed098.thumb.webp",
+      "fileSize": 393768,
+      "width": 1152,
+      "height": 2048
+    }
+  ]
 }
