@@ -1,0 +1,23 @@
+{
+  "id": "my48zu6w_b61019a8",
+  "mediaType": "image",
+  "mode": "text-to-image",
+  "provider": "openai",
+  "model": "MUSE",
+  "modelName": "MUSE",
+  "prompt": "A candid outdoor 35mm film portrait photograph, vertical 2:3 aspect ratio, three-quarter length shot from mid-thigh up, eye-level straight-on perspective. A slender young East Asian woman in her early 20s stands quietly along a shaded tropical garden pathway, looking directly into the camera with a calm, dreamy, slightly melancholic expression. She has very fair, cool-toned porcelain skin, a delicate small V-shaped oval face, soft straight brows, fine curled doll-like eyelashes with subtle pink under-eye blush and delicate aegyo-sal, and soft muted coral-red lips. Her long, sleek, jet-black straight hair is parted cleanly in the center and falls symmetrically forward over both shoulders down to her waist. On her head, she wears a romantic dusty-rose crochet lace bonnet-style headband adorned across the crown with tiny cream-white, pale yellow, and blush-pink miniature flowers, featuring delicate lace ruffles framing the sides of her face and thin pink ribbons trailing down. She wears a vintage dusty-pink fairycore tiered slip dress with thin spaghetti straps, a fitted corset-style bodice embellished with vertical ruffled lace trim and long criss-cross satin ribbon lacing down the center front with loose dangling ties, subtle side lacing, and a multi-tiered ruffled chiffon and slightly sheer lace skirt. She stands naturally with relaxed shoulders, her right arm hanging straight down at her side and her left arm softly bent with her hand resting lightly against the front of her ruffled skirt. Lush, overarching dark-green broad tropical foliage and branches frame the top and left sides of the composition, with a few dried brown leaves hanging in the deep shadow on the far left; behind her to the right, a sunlit gray stone-tiled garden path recedes into soft creamy bokeh. Strong natural midday sunlight filters through the dense canopy above, casting sharp, high-contrast dappled sunlight and leaf shadows across her forehead, cheek, black hair, bare shoulders, chest, arms, dress, and the stone path behind her, with bright slightly blooming highlights on her right shoulder, upper chest, and the sunlit patches on the pavement. Shot on a 50mm f/1.8 lens with shallow depth of field, authentic analog film aesthetics, deep cool emerald-green shadows, muted dusty-rose tones, gentle halation around bright highlights, fine organic film grain, natural skin texture, unretouched candid photography feel.\n\n3d render, CGI, digital painting, anime, illustration, plastic skin, overly airbrushed, heavy HDR, studio lighting, flat lighting, oversaturated, neon colors, artificial sharpening, deformed hands, extra fingers, watermark, text",
+  "params": {
+    "output_format": "webp",
+    "size": "1280x1920"
+  },
+  "createdAt": "2026-12-26T09:59:43.256Z",
+  "filePath": "public/2026-12/my48zu6w_b61019a8.webp",
+  "thumbPath": "public/2026-12/my48zu6w_b61019a8.thumb.webp",
+  "fileSize": 786824,
+  "width": 1280,
+  "height": 1920,
+  "favorite": false,
+  "isPrivate": false,
+  "albums": [],
+  "tags": []
+}
