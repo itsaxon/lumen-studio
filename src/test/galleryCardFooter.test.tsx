@@ -48,6 +48,7 @@ describe("GalleryCard hover footer and prompt copy", () => {
     expect(numEl).toHaveTextContent("76");
     expect(numEl).not.toHaveClass("opacity-0");
     expect(numEl).toHaveClass("group-hover:opacity-0", "group-hover:scale-75");
+    expect(numEl).not.toHaveClass("group-focus-within:opacity-0");
 
     // Model badge + aspect ratio sit inside a hover-reveal pill
     const modelText = screen.getByText("GPT IMAGE 2.6");
@@ -63,6 +64,7 @@ describe("GalleryCard hover footer and prompt copy", () => {
       "group-hover:opacity-100",
       "group-hover:scale-100",
     );
+    expect(copyBtn).not.toHaveClass("group-focus-within:opacity-100");
     expect(copyBtn.parentElement).toBe(numEl.parentElement);
 
     // Clicking copy copies the prompt without opening detail modal

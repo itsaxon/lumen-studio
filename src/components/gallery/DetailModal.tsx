@@ -63,12 +63,21 @@ export function DetailModal({
   // opens programmatically (no Trigger), so the default would drop focus to
   // <body>. Capture the opener element on the open transition and restore it.
   const openerRef = useRef<HTMLElement | null>(null);
+  const openerWasKeyboardRef = useRef(false);
   const wasOpenRef = useRef(false);
   useLayoutEffect(() => {
     const isOpen = Boolean(item);
     if (isOpen && !wasOpenRef.current) {
-      openerRef.current =
+      const active =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      openerRef.current = active;
+      let isKeyboard = false;
+      try {
+        isKeyboard = Boolean(active?.matches(":focus-visible"));
+      } catch {
+        isKeyboard = false;
+      }
+      openerWasKeyboardRef.current = isKeyboard;
     }
     wasOpenRef.current = isOpen;
   }, [item]);
@@ -186,7 +195,9 @@ export function DetailModal({
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const opener = openerRef.current;
-            if (opener?.isConnected) opener.focus({ preventScroll: true });
+            if (openerWasKeyboardRef.current && opener?.isConnected) {
+              opener.focus({ preventScroll: true });
+            }
           }}
           className="fixed inset-0 z-50 h-[100dvh] w-screen overflow-hidden outline-none"
         >

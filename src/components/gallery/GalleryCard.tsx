@@ -309,7 +309,7 @@ function GalleryCardImpl({
           <div
             aria-hidden="true"
             style={isAnyDragging ? { opacity: 1 } : undefined}
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#080808]/88 via-[#080808]/36 to-transparent opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 group-focus-within:opacity-100"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#080808]/88 via-[#080808]/36 to-transparent opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100"
           />
 
           {/* Bottom Bar:
@@ -336,7 +336,7 @@ function GalleryCardImpl({
                 className={cn(
                   "pointer-events-none font-mono text-[11px] font-medium tracking-[0.06em] text-[#F4F4F5]/85 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] transition-all duration-200 ease-out",
                   canCopyPrompt &&
-                    "group-hover:scale-75 group-hover:opacity-0 group-focus-within:scale-75 group-focus-within:opacity-0",
+                    "group-hover:scale-75 group-hover:opacity-0 group-focus-visible:scale-75 group-focus-visible:opacity-0 group-has-[:focus-visible]:scale-75 group-has-[:focus-visible]:opacity-0",
                 )}
               >
                 {formattedNumber}
@@ -350,7 +350,7 @@ function GalleryCardImpl({
                   onKeyDown={(e) => e.stopPropagation()}
                   onClick={handleCopyPrompt}
                   className={cn(
-                    "pointer-events-none absolute inset-0 flex items-center justify-center rounded-full border border-[#DADADB]/28 bg-[#080808]/45 text-[#F4F4F5] opacity-0 scale-75 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md transition-all duration-200 ease-out cursor-pointer hover:border-[#DADADB]/55 hover:bg-[#080808]/70 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:scale-100 group-focus-within:opacity-100",
+                    "pointer-events-none absolute inset-0 flex items-center justify-center rounded-full border border-[#DADADB]/28 bg-[#080808]/45 text-[#F4F4F5] opacity-0 scale-75 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md transition-all duration-200 ease-out cursor-pointer hover:border-[#DADADB]/55 hover:bg-[#080808]/70 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 group-focus-visible:pointer-events-auto group-focus-visible:scale-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:scale-100 group-has-[:focus-visible]:opacity-100",
                     copied && "border-[#47C86D]/60 text-[#47C86D]",
                   )}
                 >

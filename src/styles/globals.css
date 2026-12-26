@@ -310,7 +310,8 @@
 }
 
 .group:hover .hover-reveal,
-.group:focus-within .hover-reveal {
+.group:focus-visible .hover-reveal,
+.group:has(:focus-visible) .hover-reveal {
   opacity: 1;
   transform: none;
 }
