@@ -25,6 +25,7 @@ interface StudioState {
   selectMode: boolean;
   selectedIds: string[];
   settingsOpen: boolean;
+  importOpen: boolean;
   tasksDrawerOpen: boolean;
 
   // Composer State
@@ -56,6 +57,7 @@ interface StudioState {
   toggleItemSelected: (id: string) => void;
   clearSelection: () => void;
   setSettingsOpen: (open: boolean) => void;
+  setImportOpen: (open: boolean) => void;
   setTasksDrawerOpen: (open: boolean) => void;
 
   setMode: (mode: GenerationMode) => void;
@@ -152,6 +154,7 @@ export const useStudioStore = create<StudioState>()(
       selectMode: false,
       selectedIds: [],
       settingsOpen: false,
+      importOpen: false,
       tasksDrawerOpen: false,
 
       mode: "text-to-image",
@@ -190,6 +193,7 @@ export const useStudioStore = create<StudioState>()(
         })),
       clearSelection: () => set({ selectedIds: [], selectMode: false }),
       setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+      setImportOpen: (importOpen) => set({ importOpen }),
       setTasksDrawerOpen: (tasksDrawerOpen) => set({ tasksDrawerOpen }),
 
       // Switching modes drops leftover reference images so they can never

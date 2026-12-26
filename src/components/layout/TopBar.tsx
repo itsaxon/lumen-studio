@@ -1,4 +1,4 @@
-import { Github, Menu, Moon, Search, Settings, Sun, X } from "lucide-react";
+import { Github, Menu, Moon, Search, Settings, Sun, Upload, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -19,6 +19,7 @@ export function TopBar({ hasItems = true }: TopBarProps) {
   const setActiveView = useStudioStore((s) => s.setActiveView);
   const searchQuery = useStudioStore((s) => s.searchQuery);
   const setSearchQuery = useStudioStore((s) => s.setSearchQuery);
+  const setImportOpen = useStudioStore((s) => s.setImportOpen);
   const setSettingsOpen = useStudioStore((s) => s.setSettingsOpen);
   const gridDensity = useStudioStore((s) => s.gridDensity);
   const setGridDensity = useStudioStore((s) => s.setGridDensity);
@@ -157,7 +158,7 @@ export function TopBar({ hasItems = true }: TopBarProps) {
         </nav>
 
         {/* Right Controls */}
-        <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
+        <div className="ml-auto flex min-w-0 items-center justify-end gap-1 sm:gap-2 lg:ml-0">
           {/* Search (desktop): icon expands an inline field to its left */}
           <div ref={searchAreaRef} className="hidden items-center lg:flex">
             {searchOpen && (
@@ -238,15 +239,26 @@ export function TopBar({ hasItems = true }: TopBarProps) {
           )}
 
           {!IS_SHOWCASE_MODE && (
-            <button
-              type="button"
-              aria-label="设置"
-              title="设置"
-              onClick={() => setSettingsOpen(true)}
-              className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
-            >
-              <Settings className="h-3.5 w-3.5" />
-            </button>
+            <>
+              <button
+                type="button"
+                aria-label="录入本地作品"
+                title="录入本地作品"
+                onClick={() => setImportOpen(true)}
+                className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
+              >
+                <Upload className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="设置"
+                title="设置"
+                onClick={() => setSettingsOpen(true)}
+                className="frost-pill flex h-8.5 w-8.5 items-center justify-center rounded-full text-foreground/90 cursor-pointer"
+              >
+                <Settings className="h-3.5 w-3.5" />
+              </button>
+            </>
           )}
 
           {IS_SHOWCASE_MODE && (

@@ -1,4 +1,5 @@
 import { PromptComposer } from "@/components/composer/PromptComposer";
+import { ImportModal } from "@/components/import/ImportModal";
 import { SettingsModal } from "@/components/settings/SettingsModal";
 import { TasksDrawer } from "@/components/tasks/TasksDrawer";
 import { useTaskRunner } from "@/services/taskRunner";
@@ -27,6 +28,8 @@ export default function StudioLayer({ models, providers, onOpenItem }: StudioLay
         onClearDone={() => void clearDone()}
         onOpenItem={onOpenItem}
       />
+
+      <ImportModal models={models} />
 
       <SettingsModal providers={providers} />
     </>

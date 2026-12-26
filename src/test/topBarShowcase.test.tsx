@@ -29,6 +29,7 @@ describe("TopBar in showcase mode", () => {
 
     expect(screen.queryByText("收藏")).toBeNull();
     expect(screen.queryByRole("button", { name: "筛选作品" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "录入本地作品" })).toBeNull();
     expect(screen.getAllByText("全部").length).toBeGreaterThan(0);
     expect(screen.getAllByText("图片").length).toBeGreaterThan(0);
     expect(screen.getAllByText("视频").length).toBeGreaterThan(0);

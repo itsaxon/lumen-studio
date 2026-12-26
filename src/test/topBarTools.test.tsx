@@ -35,6 +35,12 @@ describe("TopBar utility controls", () => {
     expect(screen.queryByRole("button", { name: "任务队列" })).toBeNull();
     expect(screen.getByTitle("设置")).toBeInTheDocument();
     expect(screen.getByTitle("切换主题")).toBeInTheDocument();
+
+    const importBtn = screen.getByRole("button", { name: "录入本地作品" });
+    expect(importBtn).toHaveTextContent("");
+    expect(importBtn).toHaveClass("frost-pill", "h-8.5", "w-8.5", "rounded-full");
+    fireEvent.click(importBtn);
+    expect(useStudioStore.getState().importOpen).toBe(true);
   });
 
   it("hides density tools for an empty library", () => {
@@ -42,6 +48,7 @@ describe("TopBar utility controls", () => {
 
     expect(screen.queryByLabelText("图片视图大小")).toBeNull();
     expect(screen.getByTitle("设置")).toBeInTheDocument();
+    expect(screen.getByTitle("录入本地作品")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "搜索" })).toBeInTheDocument();
     expect(screen.getByTitle("切换主题")).toBeInTheDocument();
   });
